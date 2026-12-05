@@ -49,6 +49,10 @@ The app uses the ContentApp web app's design language, not stock macOS (Sankalp,
 - Commit messages follow `/Users/sankalpsinha/Coding projects/NextDoorCompanyCode/README-Commands-Give-Commit-Message.md`: base the message on the full diff, and keep it free of parentheses, quotes, slashes, exclamation marks and the other characters that file lists. Commit or push only when Sankalp asks, and only in this repo.
 - Durable decisions go in this file, `README.md` or the PRD, not in Claude Code's cross-session memory.
 
+## Working with the background agent
+
+Small interface tweaks (one element at a time, checked in the browser) are made directly in the session Sankalp is talking to. Bigger tasks (a whole phase of the WebApp plan, a new feature across files, packaging) go to the background agent "💻 MacBook / Support / ReelEditor", the one in the ReelEditor folder, through LiveAssistant's `send_to_agent` with a full brief: the goal, the files, what done looks like and these rules (Sankalp, 5 Dec 2026). Its reply comes back as a message; check its work before reporting it done.
+
 ## Screenshots
 
 When Sankalp pastes a screenshot path that does not exist, the tilde characters of the iCloud folder were dropped: the real folder is `/Users/sankalpsinha/Library/Mobile Documents/com~apple~CloudDocs/Ongoing projects/Screenshots/`. Find the file there with a case-insensitive name match on the time in its name, then read it.

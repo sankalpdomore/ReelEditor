@@ -1,0 +1,528 @@
+/* Reel Editor web. Two interface styles, each in light and dark, as theme variables on <html>:
+   data-ui="classic" is the Mac app's own look (Design.swift's Ink greys, pills, the grey segmented tabs, #ddd borders),
+   data-ui="framer" is Canvas Studio's Framer style (Inter 12 at 550, soft grey 30 high fields with 8 corners, the
+   #0099FF accent, and the window as a soft grey shell holding each zone as a card 24 rounded, 8 apart).
+   Every value below is copied from Design.swift's Ink, so the two apps draw the same colours. */
+@import '@fontsource-variable/inter';
+
+:root {
+  --font: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  --red: #ef4444; --green: #2f7d3b; --amber: #b45309; --yellow: #eab308;
+}
+
+/* ---------------------------------------------------------------- Classic, light and dark */
+:root[data-ui='classic'] {
+  --page: #ffffff; --sunken: #f7f7f7; --shell: #eeeeee; --segment: #f0f0f0; --raised: #ffffff; --hover: #f5f5f5;
+  --border: #dddddd; --border-hover: #cccccc; --hairline: #dddddd;
+  --strong: #111111; --text: #333333; --secondary: #666666; --muted: #777777; --faint: #999999; --ghost: #bbbbbb;
+  --primary-top: #333333; --primary-bottom: #111111; --on-primary: #ffffff;
+  --focus: #007bff; --select: rgba(0, 123, 255, 0.18); --accent: #111111; --track: #dddddd;
+  --window: #ffffff; --zone-line: #dddddd;
+  --size: 14px; --size-sm: 13px; --weight: 400; --weight-ui: 500;
+  --pill-r: 999px; --pill-h: 32px; --pill-h-md: 40px; --pill-h-xs: 28px; --field-h: 32px;
+  --bar-h: 56px; --head-h: 52px; --tabs-h: 40px; --gap: 0px; --zone-r: 0px;
+  color-scheme: light;
+}
+:root[data-ui='classic'][data-scheme='dark'] {
+  --page: #111111; --sunken: #1c1c1c; --shell: #222222; --segment: #222222; --raised: #333333; --hover: #2a2a2a;
+  --border: #333333; --border-hover: #444444; --hairline: #333333;
+  --strong: #eeeeee; --text: #dddddd; --secondary: #aaaaaa; --muted: #999999; --faint: #777777; --ghost: #555555;
+  --primary-top: #ffffff; --primary-bottom: #dddddd; --on-primary: #111111;
+  --accent: #eeeeee; --track: #333333; --window: #111111; --zone-line: #333333;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- Framer, light and dark (Canvas Studio's tokens) */
+:root[data-ui='framer'] {
+  --page: #ffffff; --sunken: #f6f6f6; --shell: #f3f3f3; --segment: #f3f3f3; --raised: #ffffff; --hover: #f3f3f3;
+  --border: #e6e6e6; --border-hover: #dddddd; --hairline: #ededed;
+  --strong: #111111; --text: #222222; --secondary: #666666; --muted: #777777; --faint: #999999; --ghost: #aaaaaa;
+  --primary-top: #0099ff; --primary-bottom: #0099ff; --on-primary: #ffffff;
+  --focus: #0099ff; --select: rgba(0, 153, 255, 0.18); --accent: #0099ff; --track: #e8e8e8;
+  --window: #ececee; --zone-line: #ededed; --bar-control: #ffffff; --bar-control-on: #f3f3f3;
+  --size: 12px; --size-sm: 12px; --weight: 550; --weight-ui: 550;
+  --pill-r: 12px; --pill-h: 30px; --pill-h-md: 32px; --pill-h-xs: 26px; --field-h: 30px;
+  --bar-h: 48px; --head-h: 48px; --tabs-h: 42px; --gap: 8px; --card-gap: 12px; --zone-r: 24px;
+  color-scheme: light;
+}
+:root[data-ui='framer'][data-scheme='dark'] {
+  --page: #171717; --sunken: #1f1f1f; --shell: #222222; --segment: #222222; --raised: #2c2c2c; --hover: #222222;
+  --border: #2a2a2a; --border-hover: #3a3a3a; --hairline: #242424;
+  --strong: #ffffff; --text: #dddddd; --secondary: #bbbbbb; --muted: #999999; --faint: #888888; --ghost: #666666;
+  --on-primary: #171717; --track: #2c2c2c; --window: #0c0c0c; --zone-line: #1e1e1e;
+  --bar-control: #171717; --bar-control-on: #2c2c2c;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- Base */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--font); font-size: var(--size); font-weight: var(--weight); color: var(--text);
+  background: var(--window); letter-spacing: -0.2px; -webkit-font-smoothing: antialiased; overflow: hidden;
+}
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(127, 127, 127, 0.3); border-radius: 4px; }
+
+.app { height: 100%; display: flex; flex-direction: column; background: var(--window); }
+
+/* ---------------------------------------------------------------- Buttons: the pill (Classic) or Framer's 8 rounded */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--pill-h); padding: 0 12px;
+  border-radius: var(--pill-r); border: 1px solid var(--border); background: var(--raised); color: var(--text);
+  font-size: var(--size); font-weight: var(--weight-ui); white-space: nowrap; cursor: pointer;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06); transition: background 0.15s, border-color 0.15s;
+}
+.btn:hover { background: var(--hover); border-color: var(--border-hover); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.md { height: var(--pill-h-md); padding: 0 16px; }
+.btn.xs { height: var(--pill-h-xs); padding: 0 12px; font-size: 12px; }
+.btn.icon { width: 36px; height: 36px; padding: 0; }
+.btn.icon.sm { width: var(--pill-h-xs); height: var(--pill-h-xs); }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+.btn.ghost:hover, .btn.ghost.on { background: var(--hover); }
+.btn.ghost.on { border-color: var(--border); }
+.btn.primary { background: linear-gradient(var(--primary-top), var(--primary-bottom)); border-color: var(--primary-bottom); color: var(--on-primary); }
+.btn.primary:hover { filter: brightness(1.15); }
+:root[data-ui='framer'] .btn { border: 0; box-shadow: none; background: var(--shell); }
+:root[data-ui='framer'] .btn:hover { background: var(--track); }
+:root[data-ui='framer'] .btn.icon { width: 32px; height: 32px; }
+:root[data-ui='framer'] .btn.icon.sm { width: 26px; height: 26px; }
+:root[data-ui='framer'] .btn.xs { padding: 0 10px; }
+:root[data-ui='framer'] .btn.ghost { background: transparent; color: var(--secondary); }
+:root[data-ui='framer'] .btn.ghost:hover, :root[data-ui='framer'] .btn.ghost.on { background: var(--shell); color: var(--text); }
+:root[data-ui='framer'] .btn.primary { background: #0099ff; color: #fff; filter: none; }
+:root[data-ui='framer'] .btn.primary:hover { background: #0088e6; }
+
+/* ---------------------------------------------------------------- Segmented tabs */
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--segment); }
+.seg button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 0;
+  border-radius: 8px; background: transparent; color: var(--faint); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.seg button.on { background: var(--raised); color: var(--text); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); }
+.seg.full { display: flex; } .seg.full button { flex: 1; }
+:root[data-ui='framer'] .seg { gap: 2px; padding: 2px; border-radius: 8px; }
+:root[data-ui='framer'] .seg button { height: 26px; padding: 0 11px; border-radius: 6px; font-size: 12px; font-weight: 550; color: var(--secondary); }
+:root[data-ui='framer'] .seg button.on { color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+/* Framer's top bar: white controls on the grey bar, with grey marking the selected layout (dark: card colour and a
+   lighter grey). Export keeps its blue. */
+:root[data-ui='framer'] .topbar .right .seg { background: var(--bar-control); }
+:root[data-ui='framer'] .topbar .right .seg button.on { background: var(--bar-control-on); } /* keeps the segmented control's own shadow */
+:root[data-ui='framer'] .topbar .right .btn.md:not(.primary) { background: var(--bar-control); }
+/* every top bar control is 32px tall with 12px each side: App settings, Export, and the layout group (24px options
+   inside its 4px padding) */
+:root[data-ui='framer'] .topbar .right .btn.md { height: 32px; padding: 0 12px; }
+:root[data-ui='framer'] .topbar .right .seg { padding: 4px; border-radius: 12px; } /* 4px inset, so the 32px group holds 24px options */
+:root[data-ui='framer'] .topbar .right .seg button { height: 24px; padding: 0 12px; border-radius: 8px; } /* 12px group less its 4px inset */
+:root[data-ui='framer'] .topbar .right .btn.md.primary { background: var(--strong); color: var(--bar-control); } /* Export in black, white in dark mode (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .topbar .right .btn.md.primary:hover { background: var(--text); }
+:root[data-ui='framer'] .topbar .right .btn.md:not(.primary):hover { background: var(--bar-control-on); } /* Chat stays white while open, as the others (Sankalp, 5 Dec 2026) */
+
+/* ---------------------------------------------------------------- Top bar and tabs */
+.topbar { position: relative; display: flex; align-items: center; gap: 16px; height: var(--bar-h); padding: 0 20px 0 84px; border-bottom: 1px solid var(--hairline); background: var(--page); flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--strong); white-space: nowrap; }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--strong); color: var(--on-primary); display: flex; align-items: center; justify-content: center; }
+.topbar .title { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; color: var(--secondary); }
+.topbar .title span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .right { display: flex; align-items: center; gap: 12px; }
+:root[data-ui='framer'] .topbar { background: transparent; border-bottom: 0; padding: 0 10px 0 84px; }
+:root[data-ui='framer'] .brand { font-size: 13px; }
+:root[data-ui='framer'] .brand-mark { width: 22px; height: 22px; border-radius: 6px; }
+:root[data-ui='framer'] .topbar .title { color: var(--text); }
+
+.status-pill { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 8px; border-radius: 8px; font-size: 12px; font-weight: 500; border: 1px solid; white-space: nowrap; cursor: pointer; }
+.status-pill.draft { color: #5b3fa0; background: #f4f0fb; border-color: #ddd2f3; }
+.status-pill.live { color: #2f7d3b; background: #eef8f0; border-color: #cfe8d4; }
+
+.tabstrip { display: flex; align-items: flex-end; gap: 4px; height: var(--tabs-h); padding: 0 16px; background: var(--sunken); border-bottom: 1px solid var(--hairline); flex-shrink: 0; }
+.tab { display: flex; align-items: center; gap: 8px; max-width: 240px; height: 36px; padding: 0 8px 0 16px; border-radius: 8px 8px 0 0; border: 1px solid transparent; border-bottom: 0; margin-bottom: -1px; color: var(--secondary); cursor: pointer; }
+.tab:hover { background: var(--hover); }
+.tab.on { background: var(--page); color: var(--strong); font-weight: 500; border-color: var(--border); }
+.tab .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.tab .x { opacity: 0; display: flex; padding: 3px; border-radius: 50%; } .tab:hover .x, .tab.on .x { opacity: 1; }
+.tab-new { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--faint); cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 13px; }
+/* Framer tabs: the open tab is a real tab, white with rounded top corners, joined to the card below it (it
+   overlaps the card's top edge by 1px, just enough to cover its border, so its side borders stop at the card's edge); the others float
+   on the shell. The strip sits above the editor so the open tab draws over the card. */
+:root[data-ui='framer'] .tabstrip { position: relative; z-index: 3; background: transparent; border-bottom: 0; padding: 0 8px 0 40px; align-items: flex-end; }
+:root[data-ui='framer'] .tab { height: 30px; border-radius: 8px; border: 0; margin: 0 0 3px; padding: 0 4px 0 10px; font-weight: 550; } /* centred on the open tab's text line */
+:root[data-ui='framer'] .tab:hover { background: rgba(255, 255, 255, 0.5); }
+:root[data-ui='framer'] .tab.on { height: 37px; margin: 0 0 -1px; padding: 0 6px 1px 12px; border-radius: 12px 12px 0 0; border: 1px solid var(--zone-line); border-bottom: 0; background: var(--page); box-shadow: none; }
+:root[data-ui='framer'] .tab-new { margin-bottom: 2px; font-size: 12px; color: var(--secondary); font-weight: 550; }
+
+/* ---------------------------------------------------------------- The editor's zones */
+.editor { flex: 1; min-height: 0; display: flex; padding: 0 var(--gap) var(--gap); gap: var(--gap); }
+.zone { background: var(--page); min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+:root[data-ui='framer'] .zone { border-radius: var(--zone-r); border: 1px solid var(--zone-line); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+:root[data-ui='classic'] .split-v { width: 1px; background: var(--hairline); }
+:root[data-ui='classic'] .split-h { height: 1px; background: var(--hairline); }
+.split-v, .split-h { flex-shrink: 0; position: relative; }
+.split-v { cursor: col-resize; } .split-h { cursor: row-resize; }
+.split-v::after, .split-h::after { content: ''; position: absolute; inset: -4px; }
+/* Framer: the divider itself is the 12px gap between the cards (the layout's own gap is 0, so it is not added twice),
+   and its invisible hit area reaches 4px onto each card edge, above them, so dragging is as easy as before. */
+:root[data-ui='framer'] .editor, :root[data-ui='framer'] .row, :root[data-ui='framer'] .col { gap: 0; }
+:root[data-ui='framer'] .split-v { width: var(--card-gap); z-index: 5; }
+:root[data-ui='framer'] .split-h { height: var(--card-gap); z-index: 5; }
+.col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
+.row { display: flex; gap: var(--gap); min-width: 0; min-height: 0; }
+
+.panel-head { display: flex; align-items: center; gap: 12px; height: var(--head-h); padding: 0 20px 0 32px; border-bottom: 1px solid var(--hairline); flex-shrink: 0; }
+.panel-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.96px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.meta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--faint); white-space: nowrap; }
+.grow { flex: 1; }
+:root[data-ui='framer'] .panel-head { padding: 0 16px 0 20px; }
+:root[data-ui='framer'] .panel-label { text-transform: none; letter-spacing: -0.2px; color: var(--text); }
+
+/* ---------------------------------------------------------------- Transcript */
+.transcript { flex: 1; overflow-y: auto; padding: 0 24px 24px; }
+.reel-title { font-size: 28px; font-weight: 700; color: var(--strong); padding: 20px 8px 8px; outline: none; border-radius: 8px; }
+.para { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 8px 0; }
+.para-time { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; padding-top: 4px; }
+.words { line-height: 1.75; font-size: 16px; color: var(--text); user-select: none; }
+.word { padding: 2px 3px; border-radius: 4px; cursor: text; }
+.word:hover { background: var(--sunken); }
+.word.cut { color: var(--ghost); text-decoration: line-through; opacity: 0.7; }
+.word.pending { color: var(--amber); opacity: 0.6; text-decoration: line-through; }
+.word.sel { background: var(--select); }
+.word.now { background: var(--strong); color: var(--on-primary); }
+.sel-menu { position: sticky; bottom: 12px; display: flex; justify-content: center; pointer-events: none; }
+.sel-menu .inner { pointer-events: auto; display: flex; gap: 4px; padding: 4px; background: var(--page); border: 1px solid var(--hairline); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+:root[data-ui='framer'] .sel-menu .inner { border-radius: 12px; border-color: var(--border); }
+:root[data-ui='framer'] .words { font-weight: 550; letter-spacing: -0.6px; word-spacing: -2px; line-height: 1.6; }
+:root[data-ui='framer'] .word { padding: 2px; } /* with the tighter space, about 6px between words instead of 10px */
+:root[data-ui='framer'] .word.now { font-weight: 650; } /* the word at the playhead, 100 heavier than the rest */
+:root[data-ui='framer']:not([data-scheme='dark']) .words { color: #666666; } /* dark keeps its own light text */
+
+/* ---------------------------------------------------------------- Preview */
+.preview { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--sunken); }
+.stage { flex: 1; min-height: 0; padding: 24px 24px 8px; display: flex; align-items: center; justify-content: center; position: relative; }
+.stage video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000; cursor: pointer; }
+.caption-line { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); max-width: 80%; text-align: center; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); pointer-events: none; }
+.transport { height: 72px; display: flex; align-items: center; justify-content: center; gap: 24px; flex-shrink: 0; }
+.transport .time { font-size: 16px; font-variant-numeric: tabular-nums; color: var(--strong); }
+.transport .time .total, .transport .orig { color: var(--faint); font-size: 16px; font-variant-numeric: tabular-nums; }
+.play-big { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--strong); color: var(--on-primary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+/* ---------------------------------------------------------------- Timeline */
+.tl-bar { display: flex; align-items: center; gap: 4px; height: var(--head-h); padding: 0 12px; border-bottom: 1px solid var(--hairline); flex-shrink: 0; }
+.stepper { display: inline-flex; align-items: center; height: 32px; padding: 0 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); }
+.stepper button { width: 28px; height: 28px; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.stepper .val { min-width: 52px; display: inline-flex; gap: 4px; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.toggle { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--faint); font-size: 13px; font-weight: 500; cursor: pointer; }
+.toggle.on { background: var(--accent); color: var(--on-primary); }
+:root[data-ui='framer'] .stepper { border: 0; border-radius: 8px; background: var(--shell); height: 30px; }
+:root[data-ui='framer'] .stepper .val { font-size: 12px; }
+:root[data-ui='framer'] .toggle { height: 26px; border-radius: 6px; font-size: 12px; }
+:root[data-ui='framer'] .toggle.on { color: #fff; }
+/* Follow on its own: the steppers' height and the buttons' corners, grey when off, blue when on */
+.toggle.solo { height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--pill-r); background: var(--raised); color: var(--text); }
+.toggle.solo.on { border-color: transparent; background: var(--accent); color: var(--on-primary); }
+:root[data-ui='framer'] .toggle.solo { height: 30px; border: 0; border-radius: var(--pill-r); background: var(--shell); }
+:root[data-ui='framer'] .toggle.solo.on { background: var(--accent); color: #fff; }
+
+.tl-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.lane-names { width: 160px; flex-shrink: 0; border-right: 1px solid var(--hairline); }
+.lane-name { display: flex; align-items: center; gap: 8px; padding-left: 16px; color: var(--text); }
+.lane-name svg { color: var(--muted); }
+:root[data-ui='framer'] .lane-name { font-size: 12px; }
+.tl-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; }
+.tl-scroll::-webkit-scrollbar-track { margin-left: 40px; } /* the scroll bar starts at 0:00, past the 40px of room before it (LEAD in Timeline.tsx) */
+.tl-canvas { position: relative; height: 100%; }
+.ruler { position: absolute; left: 0; right: 0; top: 0; height: 32px; border-bottom: 1px solid var(--hairline); font-size: 11px; color: var(--faint); }
+.ruler span { position: absolute; top: 9px; transform: translateX(4px); font-variant-numeric: tabular-nums; }
+.ruler i { position: absolute; top: 22px; width: 1px; height: 9px; background: var(--border); }
+.clip-block { position: absolute; border-radius: 6px; overflow: hidden; background: #3b3b3b linear-gradient(90deg, #5b7cfa 0%, #9b5bfa 50%, #fa5b8c 100%); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 8px; cursor: pointer; }
+.cut-block { position: absolute; z-index: 2; cursor: pointer; background: repeating-linear-gradient(-45deg, rgba(239, 68, 68, 0.55) 0 4px, rgba(239, 68, 68, 0.25) 4px 8px); border-left: 1px solid var(--red); border-right: 1px solid var(--red); }
+/* Looks for a cut, tried side by side (Sankalp, 5 Dec 2026). Framer uses the soft tint; Classic keeps the stripes. All four
+   stay here to try again: data-cut on the root (stripes, tint, dim or gap) picks one over the default. */
+.cut-chip { display: none; }
+:root[data-ui='framer']:not([data-cut]) .cut-chip, :root[data-cut]:not([data-cut='stripes']) .cut-chip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: 6px; font-size: 10px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+:root[data-ui='framer']:not([data-cut]) .cut-block, :root[data-cut='tint'] .cut-block { background: rgba(239, 68, 68, 0.14); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); border-left: 2px solid var(--red); border-right: 2px solid var(--red); }
+:root[data-ui='framer']:not([data-cut]) .cut-chip, :root[data-cut='tint'] .cut-chip { background: var(--red); color: #fff; }
+:root[data-cut='dim'] .cut-block { background: rgba(255, 255, 255, 0.7); backdrop-filter: grayscale(1); border-left: 1px dashed var(--red); border-right: 1px dashed var(--red); }
+:root[data-cut='dim'] .cut-chip { background: #fff; color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+:root[data-cut='gap'] .cut-block { background: var(--page); border: 1px dashed var(--ghost); border-radius: 6px; }
+:root[data-cut='gap'] .cut-chip { top: 50%; transform: translate(-50%, -50%); background: var(--shell); color: var(--secondary); }
+/* A selected cut: a red box, a handle at each end to drag, and the menu above it (the Mac app's cut lane) */
+.cut-sel { position: absolute; z-index: 3; border: 2px solid var(--red); border-radius: 4px; pointer-events: none; }
+.cut-handle { position: absolute; z-index: 4; width: 12px; height: 40px; border-radius: 4px; background: var(--red); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: ew-resize; touch-action: none; }
+.cut-handle::before { content: ''; position: absolute; inset: -4px; }
+.cut-handle i { width: 4px; height: 2px; border-radius: 1px; background: #fff; pointer-events: none; }
+.cut-menu { position: absolute; z-index: 5; display: flex; gap: 4px; padding: 4px; background: var(--page); border: 1px solid var(--hairline); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); white-space: nowrap; }
+:root[data-ui='framer'] .cut-menu { border-radius: 12px; border-color: var(--border); }
+.cut-block.pending { background: repeating-linear-gradient(-45deg, rgba(180, 83, 9, 0.5) 0 4px, rgba(180, 83, 9, 0.2) 4px 8px); border-color: var(--amber); }
+.word-block { position: absolute; height: 22px; border-radius: 4px; background: var(--shell); font-size: 11px; padding: 3px 4px; overflow: hidden; white-space: nowrap; color: var(--secondary); }
+.word-block.cut { opacity: 0.35; text-decoration: line-through; }
+.wave { position: absolute; border-radius: 4px; background: var(--sunken); }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--strong); pointer-events: none; }
+.playhead::before { content: ''; position: absolute; top: 0; left: -5px; width: 12px; height: 14px; border-radius: 3px; background: var(--strong); }
+.range-sel { position: absolute; top: 32px; bottom: 0; background: var(--select); pointer-events: none; }
+
+/* ---------------------------------------------------------------- Cards, menus, settings */
+.card { background: var(--page); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 12px 24px rgba(0, 0, 0, 0.14); }
+:root[data-ui='framer'] .card { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); }
+.popover-layer { position: fixed; inset: 0; z-index: 50; }
+.settings-card { position: absolute; top: 56px; right: 20px; width: 400px; padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: pop 0.18s ease-out; transform-origin: top right; }
+@keyframes pop { from { transform: scale(0.94); opacity: 0; } }
+.card-head { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--strong); }
+:root[data-ui='framer'] .card-head { font-size: 14px; }
+.inset { background: var(--shell); border-radius: 16px; }
+.inset-title { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--text); }
+.inset-title svg { color: var(--muted); }
+.inset-body { margin: 0 4px 4px; padding: 12px; background: var(--raised); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
+:root[data-ui='framer'] .inset { background: var(--page); border: 1px solid var(--border); border-radius: 12px; }
+:root[data-ui='framer'] .inset-title { font-size: 12px; color: var(--strong); }
+:root[data-ui='framer'] .inset-body { margin: 0; padding: 0 12px 12px; background: transparent; border: 0; gap: 10px; }
+.note { font-size: 12px; color: var(--faint); line-height: 1.45; }
+.menu { position: absolute; min-width: 220px; padding: 4px; }
+.menu-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer; color: var(--text); }
+.menu-item:hover { background: var(--hover); }
+.menu-item.on { font-weight: 500; }
+.menu-item .tick { margin-left: auto; }
+:root[data-ui='framer'] .menu { padding: 6px; }
+:root[data-ui='framer'] .menu-item { height: 30px; padding: 0 10px; border-radius: 7px; }
+:root[data-ui='framer'] .menu-item.on { color: #0099ff; }
+.menu-label { font-size: 11px; color: var(--faint); padding: 6px 12px 3px; }
+
+/* ---------------------------------------------------------------- Welcome */
+.welcome { flex: 1; overflow-y: auto; padding: 48px; display: flex; flex-direction: column; gap: 24px; align-items: center; }
+.welcome h1 { font-size: 28px; color: var(--strong); margin: 0; }
+.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; width: 100%; max-width: 1000px; }
+.project-card { padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--raised); cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.project-card:hover { border-color: var(--border-hover); background: var(--hover); }
+.project-card .name { font-weight: 600; color: var(--strong); }
+:root[data-ui='framer'] .project-card { border-radius: 12px; background: var(--page); }
+.error-pill { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--red); font-size: 12px; margin-left: 8px; }
+
+/* ---------------------------------------------------------------- The macOS window buttons, browser copy only
+   12 point circles 8 apart, 16 from the left, centred in the bar, each with a faint darker ring. */
+.traffic-lights { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; pointer-events: none; }
+.traffic-lights span { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+
+/* ---------------------------------------------------------------- New takes (Record new audio)
+   In the transcript the words a take says again are grey and cannot be selected; the take's own words follow them on
+   one green band with a microphone. On the timeline a take is a green New audio override on the Voice and face lane. */
+.word.under-take { color: var(--faint); cursor: default; text-decoration: line-through; text-decoration-color: var(--faint); }
+.word.under-take:hover { background: transparent; } /* they cannot be selected, so no hover */
+.take-band { display: inline; gap: 4px; padding: 0 6px; border-radius: 6px; background: rgba(34, 165, 90, 0.14); color: #17803f; cursor: pointer; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.take-band.now { background: #22a55a; color: #fff; }
+/* each of the take's words is padded like a transcript word, so the spaces between them match the script */
+.take-word { padding: 2px 3px; }
+:root[data-ui='framer'] .take-word { padding: 2px; }
+.take-band svg { margin-right: 2px; vertical-align: -1px; }
+:root[data-scheme='dark'] .take-band { background: rgba(34, 165, 90, 0.24); color: #6fdc9b; }
+.overlay-block { position: absolute; display: flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 6px; overflow: hidden; white-space: nowrap; font-size: 11px; font-weight: 600; background: #f08a3c; color: #fff; cursor: pointer; }
+.overlay-block.take { background: #22a55a; }
+.overlay-block span { overflow: hidden; text-overflow: ellipsis; }
+
+/* the Record new audio card, in the middle of the window */
+.retake-scrim { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.18); }
+.retake-card { width: 360px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.retake-head { display: flex; align-items: center; justify-content: space-between; }
+.retake-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--strong); }
+.retake-sub { margin: 0; color: var(--secondary); font-size: 12px; }
+.retake-words { padding: 8px 12px; border-radius: 12px; background: var(--shell); color: var(--text); font-size: 14px; line-height: 1.4; }
+.retake-label { font-size: 12px; color: var(--faint); }
+.retake-mics { display: flex; flex-direction: column; gap: 4px; margin-top: -8px; }
+.retake-mic { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.retake-mic:hover { background: var(--hover); }
+.retake-mic.on { background: var(--shell); }
+.retake-mic span { flex: 1; }
+.retake-tick { color: var(--accent); }
+.retake-meter { display: flex; gap: 3px; height: 16px; align-items: flex-end; }
+.retake-meter i { flex: 1; height: 100%; border-radius: 2px; background: var(--shell); }
+.retake-meter i.lit { background: #22a55a; animation: retake-level 0.7s ease-in-out infinite alternate; transform-origin: bottom; }
+@keyframes retake-level { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+.retake-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.retake-count { display: flex; align-items: center; justify-content: center; height: 96px; font-size: 56px; font-weight: 700; color: var(--strong); }
+.retake-rec { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--strong); }
+.retake-dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; animation: retake-blink 1s ease-in-out infinite; }
+@keyframes retake-blink { 50% { opacity: 0.3; } }
+.retake-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--secondary); font-weight: 500; }
+.retake-matched { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 12px; background: rgba(34, 165, 90, 0.1); color: var(--text); font-size: 12px; line-height: 1.4; }
+
+/* the timeline toolbar keeps 8px corners on its buttons, Follow and the speed and zoom boxes (their minus and plus
+   stay square inside the box) */
+:root[data-ui='framer'] .tl-bar > .btn, :root[data-ui='framer'] .tl-bar > .toggle.solo, :root[data-ui='framer'] .tl-bar > .stepper { border-radius: 8px; }
+
+/* ---------------------------------------------------------------- Tooltips
+   NextDoor Company's tooltip (NextDoorCompanyCode/components/tooltip/tooltip.css): black, white text, 12px corners,
+   a 4px arrow, in its short fit-content size since these name buttons. */
+.tip { position: fixed; z-index: 99999; pointer-events: none; animation: tip-in 0.12s ease-out; }
+.tip-content { width: max-content; max-width: 240px; padding: 6px 10px; border-radius: 12px; background: #000; color: #fff; font-size: 12px; font-weight: 500; letter-spacing: -0.1px; line-height: 1.35; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); text-align: left; white-space: normal; }
+.tip-arrow { position: absolute; left: 50%; width: 0; height: 0; border: 4px solid transparent; transform: translateX(-50%); }
+.tip-arrow-top { top: 100%; border-top-color: #000; }
+.tip-arrow-bottom { bottom: 100%; border-bottom-color: #000; }
+@keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- Divider handles
+   Hovering a divider that resizes the panels shows a small grip in its middle, a rounded bar along the divider, so it
+   reads as something to drag. */
+.split-v::before, .split-h::before { content: ''; position: absolute; left: 50%; top: 50%; z-index: 1; border-radius: 999px; background: var(--faint); opacity: 0; transform: translate(-50%, -50%) scale(0.8); transition: opacity 0.15s ease, transform 0.15s ease; pointer-events: none; }
+.split-v::before { width: 4px; height: 40px; }
+.split-h::before { width: 40px; height: 4px; }
+.split-v:hover::before, .split-h:hover::before, .split-v:active::before, .split-h:active::before { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+/* ---------------------------------------------------------------- Chat with Claude, on the right
+   As the Mac app's chat: the account, model and effort pickers, the rule books, the conversation (your messages as
+   dark bubbles on the right, Claude's tool steps on a rail then its reply), what the chat has used, and the box. */
+.chat { flex: 1; }
+.chat-setup { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--hairline); }
+.chat-row { display: flex; gap: 8px; }
+:root[data-ui='framer'] .chat-status { display: flex; align-items: center; gap: 6px; margin-right: 4px; font-size: 12px; font-weight: 450; color: var(--faint); white-space: nowrap; }
+.chat-status i { width: 6px; height: 6px; border-radius: 50%; background: #22a55a; }
+.chat-rules { display: flex; align-items: center; gap: 4px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--hairline); }
+.chat-rules-count { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.chat-rules-count svg { color: var(--muted); }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 8px 12px; }
+.chat-you { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 16px 16px 4px 16px; background: var(--strong); color: var(--on-primary); font-size: 13px; line-height: 1.4; }
+.chat-claude { display: flex; flex-direction: column; gap: 8px; max-width: 95%; }
+.chat-steps { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 2px solid var(--hairline); }
+.chat-step { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--secondary); }
+.chat-step svg { color: var(--muted); }
+.chat-text { font-size: 13px; line-height: 1.5; color: var(--text); }
+.chat-foot { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--hairline); }
+.chat-used { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--faint); padding: 0 4px; }
+.chat-used b { color: var(--text); font-weight: 600; }
+.chat-used svg { color: var(--muted); }
+.chat-box { display: flex; align-items: flex-end; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 16px; background: var(--raised); }
+:root[data-ui='framer'] .chat-box { border-color: transparent; background: var(--shell); }
+.chat-box textarea { flex: 1; min-height: 28px; max-height: 120px; padding: 5px 4px; border: 0; outline: 0; resize: none; background: transparent; font-size: 13px; line-height: 1.4; }
+.chat-box textarea::placeholder { color: var(--faint); }
+.chat-send { width: 28px; height: 28px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--track); color: #fff; cursor: pointer; }
+.chat-send.ready { background: var(--accent); }
+:root[data-ui='framer'] .chat-send.ready { background: #0099ff; }
+
+/* ---------------------------------------------------------------- Segmented tabs: the sliding thumb
+   The picked option's background is one piece that slides under the option picked, so switching glides instead of
+   jumping. The options sit over it with no background of their own; only their text colour changes. */
+.seg { position: relative; }
+.seg-thumb { position: absolute; z-index: 0; border-radius: inherit; background: var(--raised); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); transition: left 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.28s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.28s ease, height 0.28s ease; pointer-events: none; }
+.seg.has-thumb button { position: relative; z-index: 1; transition: color 0.2s ease; }
+.seg.has-thumb button.on { background: transparent; box-shadow: none; }
+:root[data-ui='framer'] .seg-thumb { border-radius: 6px; background: var(--raised); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+:root[data-ui='framer'] .topbar .right .seg-thumb { border-radius: 8px; background: var(--bar-control-on); }
+:root[data-ui='framer'] .seg.has-thumb button.on { background: transparent; box-shadow: none; }
+:root[data-ui='framer'] .topbar .right .seg.has-thumb button.on { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .seg-thumb { transition: none; } }
+
+/* ---------------------------------------------------------------- Chat timeline
+   Copied from Canvas Studio's chat timeline (DesignApp/MacApp/src/styles.css, "chat timeline", with its Framer colours):
+   a rail of 16px icons joined by a 1px line, 12px rows whose first line is 20px tall, times on the right in 11px,
+   your messages as grey bubbles on the right with your icon, Claude's replies in a bordered bubble with its mark. */
+.ctl { --ctl-bg: var(--page); --ctl-2: #f6f6f6; --ctl-line: #e6e6e6; --ctl-line-2: #dddddd; --ctl-faint: #888888; --ctl-text: #333333; --ctl-ghost: #aaaaaa; --ctl-strong: #111111; --ctl-icon: #777777;
+  display: flex; flex-direction: column; padding: 4px 0 8px; }
+:root[data-scheme='dark'] .ctl { --ctl-2: #1f1f1f; --ctl-line: #2c2c2c; --ctl-line-2: #3a3a3a; --ctl-faint: #8a8a8a; --ctl-text: #dddddd; --ctl-ghost: #666666; --ctl-strong: #ffffff; --ctl-icon: #999999; }
+.ctl-row { display: flex; align-items: flex-start; gap: 8px; position: relative; }
+.ctl-mark { position: relative; width: 16px; flex-shrink: 0; align-self: stretch; display: flex; justify-content: center; }
+.ctl-line { position: absolute; left: 7.5px; width: 1px; background: var(--ctl-line-2); }
+.ctl-icon { position: relative; z-index: 1; width: 16px; height: 20px; background: var(--ctl-bg); display: flex; align-items: center; justify-content: center; color: var(--ctl-icon); }
+.ctl-content { flex: 1; min-width: 0; padding-bottom: 12px; font-size: 12px; }
+.ctl-time { font-size: 11px; line-height: 20px; color: var(--ctl-ghost); font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; font-weight: 450; }
+.ctl-tool { display: flex; align-items: center; gap: 6px; height: 20px; line-height: 20px; min-width: 0; max-width: 100%; }
+.ctl-one { display: block; line-height: 20px; }
+.ctl-tool-name { font-weight: 500; color: var(--ctl-text); white-space: nowrap; }
+.ctl-faint { color: var(--ctl-faint); font-weight: 450; }
+.ctl-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ctl-you { display: flex; flex-direction: column; align-items: flex-end; width: 100%; gap: 4px; padding-bottom: 12px; }
+.ctl-you-line { display: flex; align-items: flex-start; gap: 8px; justify-content: flex-end; width: 100%; }
+.ctl-you-bubble { max-width: 80%; background: #111111; color: #ffffff; padding: 9px 14px; border-radius: 16px; font-size: 13px; font-weight: 550; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ctl-you-icon { margin-top: 8px; }
+.ctl-under { padding-right: 24px; }
+.ctl-claude { display: flex; flex-direction: column; gap: 4px; max-width: 92%; }
+.ctl-bubble { background: var(--ctl-2); border: 1px solid var(--ctl-line); border-radius: 16px; padding: 8px 14px; font-size: 13px; font-weight: 550; line-height: 1.5; color: var(--ctl-text); }
+.ctl-under-left { padding-left: 8px; }
+.ctl-claude-mark { color: #d97757; }
+
+/* ---------------------------------------------------------------- Dropdown (ui/Dropdown.tsx)
+   One picker for every choice: icon, value and caret on the button; a menu under it with the picked option ticked. */
+.dd { position: relative; flex: 1; min-width: 0; }
+.dd-button { width: 100%; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--pill-r); background: var(--raised); color: var(--text); cursor: pointer; }
+.dd-button svg { color: var(--muted); flex-shrink: 0; }
+.dd-value { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-caret { transition: transform 0.15s ease; }
+.dd-button.open .dd-caret { transform: rotate(180deg); }
+:root[data-ui='framer'] .dd-button { height: 32px; border: 0; border-radius: 12px; background: var(--shell); }
+:root[data-ui='framer'] .dd-button:hover, :root[data-ui='framer'] .dd-button.open { background: var(--track); }
+.dd-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; min-width: 160px; display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--page); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+.dd-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.dd-item:hover:not(:disabled) { background: var(--hover); }
+.dd-item:disabled { opacity: 0.5; cursor: default; }
+.dd-item { justify-content: flex-start; } .dd-item > svg:last-child:not(:first-child) { margin-left: auto; }
+.dd-item-text { flex: 1; min-width: 0; }
+.dd-item.on svg { color: #0099ff; }
+.dd-item-text { display: flex; flex-direction: column; }
+.dd-note { font-size: 11px; color: var(--faint); font-weight: 450; }
+.chat-setup > .dd { flex: none; } /* full width in the column, at its own height */
+
+/* ---------------------------------------------------------------- Usage card and message box
+   Copied from Canvas Studio (DesignApp/MacApp/src/styles.css: usage card, chat composer, composer shell, with the later
+   overrides it applies to the card's head), with its Framer colours: an #EEE shell with 18px corners and 4px inset
+   holding the usage card on top and the white message box (14px corners) under it. */
+.composer-shell { --uc-bg: var(--page); --uc-2: #f6f6f6; --uc-3: #eeeeee; --uc-line: #e6e6e6; --uc-line-2: #dddddd; --uc-faint: #888888; --uc-text: #333333; --uc-text-2: #555555; --uc-ghost: #aaaaaa; --uc-strong: #111111; --uc-icon: #777777;
+  margin: 0 12px 12px; background: var(--uc-3); border-radius: 18px; padding: 4px; display: flex; flex-direction: column; flex-shrink: 0; }
+:root[data-scheme='dark'] .composer-shell { --uc-2: #1f1f1f; --uc-3: #262626; --uc-line: #2c2c2c; --uc-line-2: #3a3a3a; --uc-faint: #8a8a8a; --uc-text: #dddddd; --uc-text-2: #bbbbbb; --uc-ghost: #666666; --uc-strong: #ffffff; --uc-icon: #999999; }
+.usage-card { font-size: 11.5px; }
+.uc-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px 6px 10px; cursor: pointer; min-width: 0; font-size: 12px; }
+.uc-icon { color: var(--uc-icon); flex-shrink: 0; }
+.uc-title { font-weight: 700; font-size: 12px; color: var(--uc-strong); flex-shrink: 0; }
+.uc-account { color: var(--uc-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 12px; font-weight: 450; }
+.uc-plan { flex-shrink: 0; font-size: 12px; font-weight: 700; color: #d97757; border: 1px solid rgba(217, 119, 87, 0.5); border-radius: 8px; padding: 0 6px; line-height: 17px; }
+.uc-btn { width: 24px; height: 24px; border: 0; padding: 0; border-radius: 8px; background: transparent; color: var(--uc-text-2); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; }
+.uc-btn:hover { background: var(--uc-line); }
+.uc-inner { padding: 2px 10px 10px; display: flex; flex-direction: column; gap: 9px; }
+.uc-row { display: flex; flex-direction: column; gap: 4px; }
+.uc-line { display: flex; justify-content: space-between; align-items: center; color: var(--uc-text-2); }
+.uc-label { display: inline-flex; align-items: center; gap: 6px; color: var(--uc-text); }
+.uc-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 1px; }
+.uc-dot.orange, .uc-fill.orange { background: #f08a3c; }
+.uc-dot.peach, .uc-fill.peach { background: #f2b8a0; }
+.uc-dot.blue, .uc-fill.blue { background: #3b8bf5; }
+.uc-dot.green, .uc-fill.green { background: #4cb868; }
+.uc-num { font-variant-numeric: tabular-nums; color: var(--uc-strong); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+.uc-mini { color: var(--uc-text); font-weight: 700; font-size: 12px; white-space: nowrap; }
+.uc-mini-of { margin-left: 4px; font-weight: 500; color: var(--uc-faint); }
+.uc-faint { color: var(--uc-faint); }
+.uc-bar { height: 6px; border-radius: 3px; background: var(--uc-line); overflow: hidden; }
+.uc-fill { display: block; height: 100%; border-radius: 3px; transition: width 0.4s; }
+.uc-sub { color: var(--uc-faint); font-size: 10.5px; font-weight: 450; }
+.uc-note { display: flex; gap: 5px; color: var(--secondary); font-size: 11px; line-height: 1.25; font-weight: 450; }
+.uc-note svg { flex-shrink: 0; margin-top: 2px; }
+.chat-composer { background: var(--uc-bg); border: 1px solid var(--uc-line); border-radius: 14px; padding: 8px 8px 6px 12px; display: flex; flex-direction: column; gap: 4px; }
+.chat-composer:focus-within { border-color: var(--uc-line-2); }
+.chat-composer textarea { background: transparent; border: 0; outline: none; resize: none; font-size: 13px; font-weight: 450; line-height: 1.45; color: var(--text); padding: 2px 0; }
+.chat-composer textarea::placeholder { color: var(--uc-faint); }
+.composer-bar { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
+.composer-attach { margin-left: -6px; }
+.send-btn { margin-left: auto; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; border: 0; background: #d97757; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.send-btn:disabled { opacity: 0.45; cursor: default; }
+
+:root[data-scheme='dark'] .ctl-you-bubble { background: #ffffff; color: #111111; } /* the opposite on dark, so it still stands out */
+/* The speed and zoom steppers and Follow sit 6px apart: the bar's 4px gap and 2px more (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .tl-bar .stepper + .stepper, :root[data-ui='framer'] .tl-bar .stepper + .toggle.solo { margin-left: 2px; }
+/* 8px under the transport row, the row itself kept at 72px (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .transport { box-sizing: content-box; padding-bottom: 8px; }
+
+/* The model and effort button in the message box and its menu of both, as Canvas Studio's (Sankalp, 5 Dec 2026) */
+.me-wrap { position: relative; min-width: 0; flex: 0 1 auto; }
+.me-btn { display: flex; align-items: center; gap: 4px; max-width: 100%; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--secondary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-btn:hover, .me-btn.on { background: var(--shell); color: var(--text); }
+.me-menu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 50; width: 280px; padding: 4px; border-radius: 12px; background: var(--raised); border: 1px solid var(--border); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16); }
+.me-head { padding: 6px 8px 4px; font-size: 11px; color: var(--faint); }
+.me-item { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.me-item:hover { background: var(--hover); }
+.me-item.on svg { color: #d97757; }
+.me-sep { height: 1px; background: var(--hairline); margin: 4px 2px; }
+.me-label { display: inline-flex; align-items: center; gap: 8px; }
+.effort-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; flex-shrink: 0; }
+.effort-bars i { width: 3px; border-radius: 1px; background: var(--ghost); opacity: 0.45; }
+.effort-bars i.on { background: currentColor; opacity: 1; }
+.me-item.on .effort-bars i.on { background: #d97757; }
+.me-item:disabled { cursor: default; color: var(--faint); background: transparent; }
+.me-item:disabled svg { opacity: 0.5; }
+.me-agent { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.me-soon { font-size: 11px; color: var(--faint); }
+.me-btn svg:first-child { flex-shrink: 0; }

@@ -1,0 +1,215 @@
+// The timeline, in edit time as in the Mac app: the clips end to end with the cuts drawn over them in red (amber while
+// they wait for approval), the words under them, and the playhead. Its toolbar cuts or restores the selected words or
+// range, splits at the playhead, takes out the clip under it and plays; then the times, the speed, the zoom and Follow.
+// Drag across the lanes to select a range; click to move the playhead. In Final view (the transcript head's toggle) it
+// runs in the final reel's time instead, as in the Mac app: the cuts closed up and not drawn, the cut words left out.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Scissors, ArrowUUpLeft, ArrowsSplit, Trash, Play, Pause, Minus, Plus, Gauge, MagnifyingGlass, NavigationArrow,
+  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise } from '@phosphor-icons/react';
+import { useStore } from '../lib/store';
+import { editToOutput, outputOf, outputToEdit, timecode } from '../lib/time';
+import { seek, toggle, pause } from '../lib/player';
+
+const RULER = 32;
+const LANES = [
+  { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: 72 },
+  { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: RULER + 88, h: 36 },
+  { key: 'voice', label: 'Voice and face', icon: <Microphone size={16} weight="bold" />, top: RULER + 132, h: 28 },
+  { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: RULER + 168, h: 28 },
+];
+
+// Empty room before time zero, so a click there always lands on the very start (Sankalp, 5 Dec 2026).
+const LEAD = 40;
+
+export function Timeline({ height }: { height: number }) {
+  const { project, playhead, playing, selected, range, zoom, follow, setSetting, set, run, busy, finalView } = useStore();
+  const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef<number | null>(null);
+  const edit = project ? outputToEdit(project, playhead) : 0;
+  const fin = finalView, sp = project?.speed || 1;
+  const now = fin ? playhead / sp : edit; // the playhead in the timeline's own time
+  // The trims on the timeline, as the Mac app's cut lane (Sankalp, 5 Dec 2026): a click selects a cut, which gets a red
+  // box with a handle at each end to drag it longer or shorter (resize_cut) and a menu above it to Uncut it.
+  const [picked, setPicked] = useState<{ s: number; e: number } | null>(null);
+  const [cutDrag, setCutDrag] = useState<{ edge: 0 | 1; to: number } | null>(null);
+  // A cut that changed under the selection (a resize, an undo, Claude) stays selected as the cut over most of it.
+  useEffect(() => {
+    if (!picked || !project) return;
+    if (project.cuts.some((c) => c.s === picked.s && c.e === picked.e)) return;
+    const over = project.cuts.map((c) => [c, Math.min(c.e, picked.e) - Math.max(c.s, picked.s)] as const).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1])[0];
+    setPicked(over ? { s: over[0].s, e: over[0].e } : null);
+  }, [project, picked]);
+  useEffect(() => { if (finalView) setPicked(null); }, [finalView]);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPicked(null); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+
+  // Follow keeps the playhead in view while playing.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !follow || !playing) return;
+    const x = LEAD + now * zoom;
+    if (x < el.scrollLeft + 40 || x > el.scrollLeft + el.clientWidth - 80) el.scrollLeft = Math.max(0, x - 120);
+  }, [now, zoom, follow, playing]);
+
+  const ticks = useMemo(() => {
+    if (!project) return [];
+    const every = zoom > 120 ? 1 : zoom > 40 ? 5 : zoom > 12 ? 15 : 30;
+    const total = fin ? project.duration / sp : project.editDuration;
+    return Array.from({ length: Math.ceil(total / every) + 1 }, (_, i) => i * every);
+  }, [project, zoom, fin, sp]);
+
+  if (!project) return null;
+  const total = fin ? project.duration / sp : project.editDuration;
+  const width = Math.max(total * zoom + 200, 400);
+  // An edit time as x on the canvas: as it is, or in Final view where it plays in the final reel.
+  const X = (t: number) => (fin ? outputOf(project, t) / sp : t) * zoom;
+  const shownAt = (clientX: number) => {
+    const el = scroller.current!;
+    return Math.max(0, Math.min(total, (clientX - el.getBoundingClientRect().left + el.scrollLeft - LEAD) / zoom));
+  };
+  const toEdit = (s: number) => (fin ? outputToEdit(project, s * sp) : s);
+  const toOutput = (s: number) => (fin ? s * sp : editToOutput(project, s));
+  const takes = (project.audioOverlays ?? []).filter((o) => o.replaces);
+  const underTake = (s: number, e: number) => takes.some((o) => s >= o.start - 0.05 && e <= o.start + o.duration + 0.05);
+  const hasSel = selected.length > 0 || range !== null;
+  const cutSel = async () => {
+    if (selected.length) await run('delete_words', { indexes: selected, approved: true });
+    else if (range) await run('cut_range', { start: range[0], end: range[1], approved: true });
+    set({ selected: [], range: null });
+  };
+  const restoreSel = async () => {
+    if (selected.length) await run('restore_words', { indexes: selected });
+    else if (range) await run('restore_range', { start: range[0], end: range[1] });
+    else if (picked) { await run('restore_range', { start: picked.s, end: picked.e }); setPicked(null); }
+    set({ selected: [], range: null });
+  };
+  const clipAt = project.clips.find((c) => edit >= c.editStart && edit < c.editEnd);
+  const speed = project.speed || 1;
+  const setSpeed = (v: number) => run('set_speed', { speed: Math.round(Math.min(2, Math.max(0.5, v)) * 10) / 10 });
+
+  return (
+    <div className="zone" style={{ height, flexShrink: 0 }}>
+      <div className="tl-bar">
+        <button className="btn ghost icon" disabled={!hasSel || busy} onClick={cutSel} title="Cut the selected range or words (Delete)"><Scissors size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={(!hasSel && !picked) || busy} onClick={restoreSel} title="Bring the selection back (Shift Delete)"><ArrowUUpLeft size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={busy} onClick={() => run('split_clip', { at: edit })} title="Split the clip at the playhead (S)"><ArrowsSplit size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={project.clips.length < 2 || !clipAt || busy} onClick={() => clipAt && run('delete_clip', { clip: clipAt.id })} title="Take out the clip under the playhead"><Trash size={16} weight="bold" /></button>
+        <button className="btn ghost icon" onClick={toggle} title="Play or pause (Space)">{playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}</button>
+        <span className="grow" />
+        <span className="meta"><PlayCircle size={12} weight="bold" />Current: {timecode(playhead / speed)}</span>
+        <span className="meta" style={{ color: 'var(--ghost)' }}>/</span>
+        <span className="meta"><Scissors size={12} weight="bold" />Trimmed: {timecode(project.duration / speed)}</span>
+        <span className="meta" style={{ color: 'var(--ghost)' }}>/</span>
+        <span className="meta" style={{ marginRight: 8 }}><FilmStrip size={12} weight="bold" />Original {timecode(project.editDuration)}</span>
+        <span className="stepper" title="Playback and export speed">
+          <button onClick={() => setSpeed(speed - 0.1)}><Minus size={14} weight="bold" /></button>
+          <span className="val"><Gauge size={14} weight="bold" />{speed.toFixed(1)}x</span>
+          <button onClick={() => setSpeed(speed + 0.1)}><Plus size={14} weight="bold" /></button>
+        </span>
+        <span className="stepper" title="Zoom the timeline">
+          <button onClick={() => setSetting({ zoom: Math.max(4, zoom / 1.25) })}><Minus size={14} weight="bold" /></button>
+          <span className="val"><MagnifyingGlass size={14} weight="bold" />{Math.round((zoom / 80) * 100)}%</span>
+          <button onClick={() => setSetting({ zoom: Math.min(800, zoom * 1.25) })}><Plus size={14} weight="bold" /></button>
+        </span>
+        {/* Follow is one button of its own, not a button inside the grey stepper box */}
+        <button className={'toggle solo' + (follow ? ' on' : '')} onClick={() => setSetting({ follow: !follow })} title="Follow: while playing, the timeline keeps the playhead in view">
+          <NavigationArrow size={14} weight={follow ? 'fill' : 'bold'} />Follow
+        </button>
+      </div>
+      <div className="tl-body">
+        <div className="lane-names" style={{ position: 'relative' }}>
+          {LANES.map((l) => (
+            <div key={l.key} className="lane-name" style={{ position: 'absolute', top: l.top, height: l.h }}>{l.icon}{l.label}</div>
+          ))}
+        </div>
+        <div className="tl-scroll" ref={scroller}
+          onPointerDown={(e) => { pause(); const s = shownAt(e.clientX); drag.current = s; set({ range: null, selected: [] }); const o = toOutput(s); if (o !== null) seek(o); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => { if (drag.current === null || e.buttons !== 1) return; const s = shownAt(e.clientX); if (Math.abs(s - drag.current) * zoom > 4) set({ range: [toEdit(Math.min(s, drag.current)), toEdit(Math.max(s, drag.current))] }); }}
+          onPointerUp={() => { drag.current = null; }}
+          onWheel={(e) => { if (e.metaKey || e.ctrlKey) { e.preventDefault(); setSetting({ zoom: Math.max(4, Math.min(800, zoom * (e.deltaY < 0 ? 1.1 : 0.9))) }); } }}
+        >
+          <div className="tl-canvas" style={{ width, marginLeft: LEAD }}>
+            <div className="ruler">
+              {ticks.map((t) => (<span key={t} style={{ left: t * zoom }}>{timecode(t).replace(/\.\d\d$/, '')}</span>))}
+              {ticks.map((t) => (<i key={'i' + t} style={{ left: t * zoom }} />))}
+            </div>
+            {/* the clips, or in Final view each kept piece of them end to end, its clip named on its first piece */}
+            {(fin
+              ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip }))
+              : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true }))
+            ).map((b) => {
+              const c = project.clips.find((x) => x.id === b.clip);
+              return (
+                <div key={b.key}>
+                  <div className="clip-block" style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h }}>{b.first && c ? `Clip ${c.id.replace(/^c/, '')}, ${c.source}` : ''}</div>
+                  <div className="wave" style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }} />
+                </div>
+              );
+            })}
+            {(project.words ?? []).filter((w) => !fin || (!w.cut && !underTake(w.s, w.e))).map((w) => (
+              <div key={w.i} className={'word-block' + (w.cut ? ' cut' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
+            ))}
+            {/* the cuts over the clip, sound, voice and caption lanes; Final view closes them up, so there are none */}
+            {!fin && project.cuts.map((c, i) => {
+              const w = Math.max(6, (c.e - c.s) * zoom);
+              return (
+                <div key={i} className="cut-block" title={`A cut, ${timecode(c.s)} to ${timecode(c.e)}. Click it for handles that make it longer or shorter`}
+                  style={{ left: c.s * zoom - (w - (c.e - c.s) * zoom) / 2, width: w, top: LANES[0].top, height: LANES[3].top + LANES[3].h - LANES[0].top }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => { set({ selected: [], range: null }); setPicked(picked && picked.s === c.s && picked.e === c.e ? null : { s: c.s, e: c.e }); }}>
+                  <span className="cut-chip"><Scissors size={10} weight="bold" />{(c.e - c.s).toFixed(1)}s</span>
+                </div>
+              );
+            })}
+            {!fin && picked && (() => {
+              const s = cutDrag?.edge === 0 ? cutDrag.to : picked.s, e = cutDrag?.edge === 1 ? cutDrag.to : picked.e;
+              const top = LANES[0].top, h = LANES[3].top + LANES[3].h - LANES[0].top;
+              // Where a handle is dragged to: inside the reel, and a cut stays at least 0.05 s long.
+              const to = (clientX: number, other: number) => { const x = shownAt(clientX); return x < other ? Math.min(x, other - 0.05) : Math.max(x, other + 0.05); };
+              const handle = (edge: 0 | 1, at: number, other: number) => (
+                <div className={'cut-handle'} title={edge === 0 ? 'Drag to move where the cut starts' : 'Drag to move where the cut ends'}
+                  style={{ left: at * zoom - 6, top: top + (h - 40) / 2 }}
+                  onPointerDown={(ev) => { ev.stopPropagation(); (ev.target as HTMLElement).setPointerCapture(ev.pointerId); setCutDrag({ edge, to: at }); }}
+                  onPointerMove={(ev) => { if (cutDrag?.edge === edge) setCutDrag({ edge, to: to(ev.clientX, other) }); }}
+                  onPointerUp={async (ev) => {
+                    if (cutDrag?.edge !== edge) return;
+                    const x = to(ev.clientX, other);
+                    const ns = edge === 0 ? x : picked.s, ne = edge === 1 ? x : picked.e;
+                    setCutDrag(null);
+                    setPicked({ s: Math.round(ns * 1000) / 1000, e: Math.round(ne * 1000) / 1000 });
+                    await run('resize_cut', { at: (picked.s + picked.e) / 2, start: ns, end: ne });
+                  }}><i /><i /><i /></div>
+              );
+              return (
+                <>
+                  <div className="cut-sel" style={{ left: s * zoom, width: Math.max(2, (e - s) * zoom), top, height: h }} />
+                  {handle(0, s, e)}
+                  {handle(1, e, s)}
+                  {!cutDrag && (
+                    <div className="cut-menu" style={{ left: Math.max(0, s * zoom), top: top - 40 }} onPointerDown={(ev) => ev.stopPropagation()}>
+                      <button className="btn" disabled={busy} onClick={async () => { await run('restore_range', { start: picked.s, end: picked.e }); setPicked(null); }}>
+                        <ArrowCounterClockwise size={14} weight="bold" />Uncut
+                      </button>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+            {/* the Voice and face lane: voice overs, and new takes (New audio override) in green with the audio icon */}
+            {(project.audioOverlays ?? []).map((o) => (
+              <div key={o.id} className={'overlay-block' + (o.replaces ? ' take' : '')} title={o.label}
+                style={{ left: X(o.start), width: Math.max(4, X(o.start + o.duration) - X(o.start) - 1), top: LANES[2].top, height: LANES[2].h }}>
+                {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.label}</span>
+              </div>
+            ))}
+            {range && <div className="range-sel" style={{ left: X(range[0]), width: Math.max(1, X(range[1]) - X(range[0])) }} />}
+            <div className="playhead" style={{ left: now * zoom }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
