@@ -16,6 +16,7 @@
 - [x] Videos served with range requests at /api/media so the player can seek, local only and media files only
 - [x] Live reload - the server watches the projects folder and /api/events tells an open tab when its project file changed, from here, the Mac app or Claude over MCP
 - [x] Both interface styles as theme variables in src/styles.css - Classic copies Design.swift's Ink values, Framer copies Canvas Studio's Framer tokens, each in light and dark, picked in App settings and saved in settings.json beside the projects folder
+- [x] Framer is the default style here and in the Swift Mac app, which was rebuilt and installed with it; Classic stays in App settings (Sankalp, 5 Dec 2026)
 - [x] Top bar with brand, undo and redo, the reel name with its Draft or Live pill, the Wide, Tall and Distraction free layouts, App settings and Export through the engine's export tool - src/panels/TopBar.tsx
 - [x] Project tabs that are remembered, and the Open a reel page listing the folder's projects - src/panels/TabStrip.tsx and src/panels/Welcome.tsx
 - [x] Transcript by paragraph with drag or Shift click selection, Cut and Uncut through delete_words and restore_words, the word under the playhead lit, click to seek - src/panels/Transcript.tsx

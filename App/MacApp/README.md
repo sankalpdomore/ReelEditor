@@ -61,6 +61,8 @@ untouched. This is a separate port of it.
 
 ## Look
 
+Two interface styles, picked in App settings: Framer, Canvas Studio's look and the default since 5 Dec 2026, and Classic, the look described below.
+
 The app uses the main ContentApp web app's design language, not stock macOS (Sankalp, 31 Oct 2026), and is laid out
 like the web reel editor. `Sources/ReelEditor/Design.swift` ports it: Inter type and Phosphor Bold and Fill icons (both
 in `Resources/Fonts`, copied into the app by build.sh and registered at launch), the clean grey stops `#111` to `#eee`

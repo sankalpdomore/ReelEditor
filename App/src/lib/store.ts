@@ -26,13 +26,13 @@ type State = {
 };
 
 export const useStore = create<State>((set, get) => ({
-  ui: 'classic', scheme: 'light', layout: 'wide', follow: true, zoom: 80, chat: true, finalView: false, colourCode: true,
+  ui: 'framer', scheme: 'light', layout: 'wide', follow: true, zoom: 80, chat: true, finalView: false, colourCode: true,
   tabs: [], front: null, project: null, paragraphs: [], error: null, busy: false,
   playhead: 0, playing: false, selected: [], range: null, settingsOpen: false,
 
   async load() {
     const s = await getSettings();
-    set({ ui: s.ui ?? 'classic', scheme: s.scheme ?? 'light', layout: s.layout ?? 'wide', follow: s.follow ?? true, zoom: s.zoom ?? 80, chat: s.chat ?? true, finalView: s.finalView ?? false, colourCode: s.colourCode ?? true, tabs: s.tabs ?? [] });
+    set({ ui: s.ui ?? 'framer', scheme: s.scheme ?? 'light', layout: s.layout ?? 'wide', follow: s.follow ?? true, zoom: s.zoom ?? 80, chat: s.chat ?? true, finalView: s.finalView ?? false, colourCode: s.colourCode ?? true, tabs: s.tabs ?? [] });
     const front = s.front && (s.tabs ?? []).includes(s.front) ? s.front : null;
     if (front) await get().open(front);
   },

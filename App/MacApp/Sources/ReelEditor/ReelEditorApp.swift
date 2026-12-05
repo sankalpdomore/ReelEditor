@@ -455,7 +455,7 @@ struct EditorCommands: Commands {
   @ObservedObject var app: AppModel
   @Binding var theme: String
   @AppStorage(UIZoom.key) private var zoom = 1.0
-  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.classic.rawValue
+  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.framer.rawValue
 
   var body: some Commands {
     CommandGroup(replacing: .newItem) {
@@ -518,7 +518,7 @@ extension EnvironmentValues { var uiZoom: Double { get { self[UIZoomKey.self] } 
 struct MainView: View {
   @ObservedObject var app: AppModel
   @AppStorage(UIZoom.key) private var zoom = 1.0
-  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.classic.rawValue
+  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.framer.rawValue
 
   var body: some View {
     // The interface style is set before the window's views are made, and a change makes them again (the id), so every
@@ -928,7 +928,7 @@ struct LiveDot: View {
 struct AppSettingsPanel: View {
   @ObservedObject var app: AppModel
   @AppStorage(Theme.key) private var theme = Theme.light.rawValue
-  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.classic.rawValue
+  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.framer.rawValue
   @AppStorage(Notify.key) private var notifications = true
   var maxHeight: CGFloat = 800 // 60% of the window, the cards scrolling past it
   var body: some View {

@@ -72,7 +72,8 @@ enum InterfaceStyle: String, CaseIterable, Identifiable {
   var title: String { self == .classic ? "Classic" : "Framer" }
   static let key = "interfaceStyle"
   // Read by every colour as it is drawn. MainView sets it from the saved setting before the window's views are made.
-  static var current: InterfaceStyle = InterfaceStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .classic
+  // Framer is the default (Sankalp, 5 Dec 2026); Classic stays one click away in App settings.
+  static var current: InterfaceStyle = InterfaceStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .framer
 }
 
 enum Look {
