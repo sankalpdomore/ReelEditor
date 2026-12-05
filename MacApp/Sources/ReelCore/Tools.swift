@@ -99,7 +99,7 @@ public enum ReelState {
       "captions": .bool(flags.captions), "title": .bool(flags.title), "titleText": .string(edl.titleText ?? ""),
       "sections": JSON.from(edl.sections ?? []),
       "pendingWords": JSON.from(edl.pendingWords ?? []), "waitingCuts": .number(Double(edl.cuts.filter { $0.pending == true }.count + (edl.pendingWords?.count ?? 0))),
-      "look": edl.look.map { JSON.from($0) } ?? .null, "music": edl.music.map { JSON.from($0) } ?? .null, "musicFile": Compose.musicFile(edl).map { .string($0.path) } ?? .null,
+      "look": edl.look.map { JSON.from($0) } ?? .null, "filter": edl.filter.map { JSON.from($0) } ?? .null, "music": edl.music.map { JSON.from($0) } ?? .null, "musicFile": Compose.musicFile(edl).map { .string($0.path) } ?? .null,
       "voiceGain": .number(edl.voiceGain ?? 1), "voiceEq": edl.voiceEq.map { JSON.from($0) } ?? .null, "captionPos": edl.captionPos.map { JSON.from($0) } ?? .null,
       "captionStyle": edl.captionStyle.map { JSON.from($0) } ?? .null, "captionHides": hideList(edl.captionHides ?? []), "captionRewrites": rewriteList(edl.captionRewrites ?? []),
       "caption": edl.caption.map { .string($0) } ?? .null, "status": .string(edl.status ?? "draft"), "posts": JSON.from(edl.posts ?? []), "references": JSON.from(edl.references ?? []), "cost": edl.cost.map { JSON.from($0) } ?? .null,
@@ -349,7 +349,7 @@ let coreTools: [ReelTool] = [
     "start": sec("Edit time where it begins. Default 0."),
     "in": sec("Where in the file it starts playing. Default 0."), "out": sec("Where in the file it stops. Default its end."),
     "sound": ["type": "boolean", "description": "A sound effect or music, not a voice: it plays at exactly its own gain, outside the voice volume (set_voice_gain) and its bass and treble. Default true when transcribe is false."],
-    "gain": ["type": "number", "minimum": 0, "maximum": 2, "description": "Volume, 1 is the file as it is."],
+    "gain": ["type": "number", "minimum": 0, "maximum": 10, "description": "Volume, 1 is the file as it is, up to 10 (1000 percent), above 1 limited so it does not clip."],
     "label": ["type": "string", "maxLength": 80],
     "mute_clip": ["type": "string", "minLength": 1, "maxLength": 40, "description": "A clip id whose own sound is muted at the same time."],
     "transcribe": ["type": "boolean", "default": true, "description": "Get its words (WhisperX in the background) for the captions. False for music or sound with no speech."],
@@ -373,10 +373,19 @@ let coreTools: [ReelTool] = [
     }
     return out
   },
-  ReelTool(name: "update_audio_overlay", description: "Changes an audio or face overlay: where it starts (start, edit time), the part of the file that plays (in, out), its gain (0 to 2, above 1 louder than the file, limited so it does not clip), its label, whether it is a sound effect (sound true, played at its own gain outside the voice volume) or a voice (false), or its bass and treble (dB, -12 to 12, 0 as recorded, a low shelf at 120 Hz and a high shelf at 6 kHz, saved as eq on the overlay). Only the fields given change. The preview and the export play them. Undoable.", inputSchema: obj(["project": projectArg, "id": ["type": "string", "pattern": "^o[0-9]{1,3}$"], "start": sec("Edit time where it begins."), "in": sec("Start in the file."), "out": sec("End in the file."), "gain": ["type": "number", "minimum": 0, "maximum": 2], "label": ["type": "string", "maxLength": 80],
+  ReelTool(name: "update_audio_overlay", description: "Changes an audio or face overlay: where it starts (start, edit time), the part of the file that plays (in, out), its gain (0 to 10, 1000 percent, as set_voice_gain goes; above 1 louder than the file, limited so it does not clip), its label, whether it is a sound effect (sound true, played at its own gain outside the voice volume) or a voice (false), or its bass and treble (dB, -12 to 12, 0 as recorded, a low shelf at 120 Hz and a high shelf at 6 kHz, saved as eq on the overlay). Only the fields given change. The preview and the export play them. Undoable.", inputSchema: obj(["project": projectArg, "id": ["type": "string", "pattern": "^o[0-9]{1,3}$"], "start": sec("Edit time where it begins."), "in": sec("Start in the file."), "out": sec("End in the file."), "gain": ["type": "number", "minimum": 0, "maximum": 10], "label": ["type": "string", "maxLength": 80],
     "sound": ["type": "boolean"], "bass": ["type": "integer", "minimum": -12, "maximum": 12], "treble": ["type": "integer", "minimum": -12, "maximum": 12]], ["project", "id"])) { i in
     try edit(i, "update_audio_overlay") { e, _, m in e = try updateAudioOverlay(e, m, i["id"]!.string!, start: i["start"]?.double, inn: i["in"]?.double, out: i["out"]?.double, gain: i["gain"]?.double, label: i["label"]?.string,
                                                                            sound: i["sound"]?.bool, bass: i["bass"]?.double, treble: i["treble"]?.double).edl; return [:] }
+  },
+  ReelTool(name: "match_overlay_volume", description: "Sets an audio or face overlay's gain so its speech is as loud as the video's own voice around it: both measured over speech only, the video read up to 10 seconds before and after the overlay (or under it when there is nothing either side). Use it when Sankalp says a voice over or new take is quieter or louder than the rest. The gain stays within 0 to 10; short says how many dB were still missing at that limit. Undoable. Returns gainBefore, gain, videoLevelDb, overlayLevelDb (at its old gain) and overlayLevelAfterDb.", inputSchema: obj(["project": projectArg, "id": ["type": "string", "pattern": "^o[0-9]{1,3}$"]], ["project", "id"])) { i in
+    let n = try name(i), id = i["id"]!.string!
+    let l = try Store.load(n)
+    guard let o = (l.project.edits.audioOverlays ?? []).first(where: { $0.id == id }) else { throw ToolError("not_found", "No overlay \(id)") }
+    let m = try await Retake.matchVolume(l, o)
+    var out = try edit(i, "match_overlay_volume") { e, _, main in e = try updateAudioOverlay(e, main, id, start: nil, inn: nil, out: nil, gain: round3(m.gain), label: nil).edl; return [:] }
+    if var obj = out.object { for (k, v) in m.report { obj[k] = v }; out = .object(obj) }
+    return out
   },
   ReelTool(name: "delete_audio_overlay", description: "Takes an audio overlay off the project. The file is not deleted. Undoable.", inputSchema: obj(["project": projectArg, "id": ["type": "string", "pattern": "^o[0-9]{1,3}$"]], ["project", "id"])) { i in
     try edit(i, "delete_audio_overlay") { e, _, m in e = try deleteAudioOverlay(e, m, i["id"]!.string!).edl; return [:] }

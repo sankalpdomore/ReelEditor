@@ -32,10 +32,37 @@ let styleFields: [String: JSON] = [
 ]
 let captionOnlyFields: [String: JSON] = [
   "maxWords": ["type": "integer", "minimum": 1, "maximum": 12, "description": "The most words a caption line holds."],
-  "highlight": ["type": "string", "pattern": "^(none|#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)$", "description": "The colour of the word being spoken, or none to keep it the text's colour."],
+  "highlight": ["type": "string", "pattern": "^(none|auto|#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)$", "description": "The colour of the word being spoken, none to keep it the text's colour, or auto for an accent picked from the footage."],
   "animation": ["type": "string", "enum": ["none", "pop", "fade", "rise"], "description": "How each caption line comes in."],
+  // Subtle's caption looks (Sankalp, 2 Dec 2026).
+  "lowercase": ["type": "boolean", "description": "Every letter small."],
+  "upcoming": ["type": "string", "pattern": "^(none|#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)$", "description": "The colour of the words of a line not spoken yet, or none."],
+  "upcomingOpacity": ["type": "number", "minimum": 0, "maximum": 1, "description": "How much of the words not spoken yet shows: 1 all, 0.4 dim, 0 hidden so the line builds word by word."],
+  "spoken": ["type": "string", "pattern": "^(none|auto|#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)$", "description": "The colour of the words already spoken, none, or auto for the footage's accent."],
+  "activeScale": ["type": "number", "minimum": 1, "maximum": 1.6, "description": "The word being spoken drawn this much larger."],
+  "emphasis": ["type": "string", "enum": ["off", "auto", "numbers"], "description": "Which words get the highlight look by themselves: auto picks numbers, prices and years, then names, then contrast words, one a line (two on long lines); numbers only those; off none, not even ones picked by hand. Left out, only the words picked with highlight_caption_words."],
+  "emphasisColor": ["type": "string", "pattern": "^(auto|#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)$", "description": "The highlighted word's colour, or auto for an accent picked from the footage: in harmony with it and readable on it."],
+  "emphasisFont": ["type": "string", "minLength": 1, "maxLength": 80, "description": "The highlighted word's font family, for example Instrument Serif, Pinyon Script or Playfair Display Black."],
+  "emphasisWeight": ["type": "integer", "minimum": 100, "maximum": 900],
+  "emphasisItalic": ["type": "boolean"],
+  "emphasisScale": ["type": "number", "minimum": 0.5, "maximum": 3, "description": "The highlighted word's size, times the text's."],
+  "numbers": ["type": "boolean", "description": "Spoken numbers written as figures, one token each: five thousand dollars is $5,000, forty percent 40%, twenty twenty four 2024."],
+  "behind": ["type": "boolean", "description": "The highlighted word of each line drawn giant behind the speaker, cut out with Apple Vision; drawn in front instead where the person would cover most of it."],
+  "behindFont": ["type": "string", "minLength": 1, "maxLength": 80], "behindWeight": ["type": "integer", "minimum": 100, "maximum": 900], "behindItalic": ["type": "boolean"],
+  "behindColor": ["type": "string", "pattern": "^(auto|#?[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)$", "description": "The giant word's colour, or auto for a white tinted by the footage."],
+  "behindY": ["type": "number", "minimum": 0, "maximum": 1920, "description": "The giant word's middle, px down from the top."],
+  "behindWidth": ["type": "number", "minimum": 100, "maximum": 1920, "description": "The widest the giant word runs, px."],
+  "behindMaxSize": ["type": "number", "minimum": 40, "maximum": 1200, "description": "The giant word's largest font size, px."],
+  "behindHollow": ["type": "boolean", "description": "The giant word as an outline only."],
+  "behindFront": ["type": "boolean", "description": "The highlighted word stays in the line in front as well."],
+  // Subtle's footage passes and letter motions (Sankalp, 2 Dec 2026).
+  "splitAtCuts": ["type": "boolean", "description": "A caption line never runs across a hard cut (a join to another video, or a jump cut where the picture changes): it breaks there, and a lone short word it leaves joins the line beside it in the same shot. On unless set false."],
+  "legibility": ["type": "string", "enum": ["auto", "halo", "scrim", "stroke", "plate", "off"], "description": "The help a line gets where the footage under it is bright or busy, measured line by line and only as much as it needs: halo a soft dark shadow round the letters, scrim a feathered dark band behind the line, stroke a thin dark outline, plate a darker box, off none. auto (the default): none for a solid box or a thick outline, plate for a see through box, else halo."],
+  "avoidFace": ["type": "boolean", "description": "Each line moves up or down, within avoidRange of its place, so it covers no face and no hand (Apple Vision), staying where it was while that is clear."],
+  "avoidRange": ["type": "number", "minimum": 0, "maximum": 900, "description": "How far a line may move either way off a face or a hand, px. Default 230 portrait, 130 landscape."],
+  "letters": ["type": "string", "enum": .array(Captions.LETTERS.map { .string($0) }), "description": "Letter by letter motion: flip (each letter of a word flips in like a split flap tile as it is spoken), type (typed a character at a time with a blinking block cursor), rise (the giant word behind the speaker climbs out letter by letter and sinks back; needs behind), none."],
 ]
-let clearField: JSON = ["type": "array", "maxItems": 30, "items": ["type": "string", "enum": .array(TextStyle.KEYS.map { .string($0) })], "description": "Fields to put back to the default."]
+let clearField: JSON = ["type": "array", "maxItems": 60, "items": ["type": "string", "enum": .array(TextStyle.KEYS.map { .string($0) })], "description": "Fields to put back to the default."]
 
 func landscape(_ l: Loaded) -> Bool { l.project.main.width > l.project.main.height }
 
@@ -54,13 +81,26 @@ func styled(_ own: TextStyle?, _ i: JSON, reset: Bool) throws -> TextStyle? {
 func hideList(_ hides: [CaptionHide]) -> JSON { .array(hides.map { ["id": .string($0.id), "start": .number(round3($0.start)), "end": .number(round3($0.end))] }) }
 
 // The caption lines as they are shown, in edit seconds: the text and when it is on screen.
-func captionLines(_ l: Loaded) -> JSON {
-  let plan = l.plan, speed = l.project.edits.export.speed ?? 1
+// The caption lines as shown, after the footage they read has been looked at: each line's text, times (edit seconds),
+// highlighted words, its place when it moved off a face or a hand (y) and the help it gets to read (help, 0 to 1); and the
+// cuts they keep to, what the help is drawn as and the palette from the footage.
+func captionLines(_ l: Loaded) async -> (lines: JSON, fit: [String: JSON]) {
+  let plan = l.plan, speed = Compose.speedOf(l.project.edits)
   let frame = landscape(l) ? CGSize(width: 1920, height: 1080) : CGSize(width: 1080, height: 1920)
-  let style = Captions.style(l.project.edits, landscape: landscape(l))
-  return .array(Captions.lines(l, plan, speed: speed, style: style, frame: frame).map { line in
-    ["text": .string(line.words.map(\.w).joined(separator: " ")), "start": .number(round3(editOf(plan, line.s * speed))), "end": .number(round3(editOf(plan, line.e * speed)))]
+  await Captions.lookAtFootage(l, plan, speed: speed, frame: frame)
+  let setup = Captions.setup(l, plan, speed: speed, frame: frame)
+  let lines: JSON = .array(setup.lines.enumerated().map { n, line in
+    var o: [String: JSON] = ["text": .string(line.words.map(\.w).joined(separator: " ")), "start": .number(round3(editOf(plan, line.s * speed))), "end": .number(round3(editOf(plan, line.e * speed)))]
+    let em = line.words.filter(\.em).map { JSON.string($0.w) }
+    if !em.isEmpty { o["highlighted"] = .array(em) }
+    let fit = setup.fit(n)
+    if let y = fit.y { o["y"] = .number(y.rounded()) }
+    if fit.boost > 0 { o["help"] = .number(round3(fit.boost)) }
+    return .object(o)
   })
+  var fit: [String: JSON] = ["cuts": .array(setup.cuts.map { .number(round3(editOf(plan, $0 * speed))) }), "help": .string(setup.mode)]
+  if let p = setup.palette { fit["palette"] = ["accent": .string(p.accent), "ink": .string(p.ink), "shade": .string(p.shade), "background": .string(p.bg), "contrast": .number(p.contrast)] }
+  return (lines, fit)
 }
 
 func rewriteList(_ list: [CaptionRewrite]) -> JSON {
@@ -121,7 +161,7 @@ let motionFields: [String: JSON] = [
 ]
 
 let captionTools: [ReelTool] = [
-  ReelTool(name: "get_caption_style", description: "The captions' look on this project: style (what they are drawn in now: the built in reel look, then the default saved for new projects, then the project's own), own (the fields the project sets itself), savedDefault, burnIn (whether they are burned into the export), the stretches they are hidden over (hides, edit seconds), the stretches edit_caption made say other words (rewrites, with the words heard there) and whether the frame is landscape. Sizes and places are px of the 1080 by 1920 frame (1920 by 1080 landscape). lines true also lists every caption line as it is shown, its text and when it is on screen in edit seconds, each word fitted to where its voice is heard.", inputSchema: obj(["project": projectArg, "lines": ["type": "boolean", "description": "True lists the caption lines with their times."]], ["project"])) { i in
+  ReelTool(name: "get_caption_style", description: "The captions' look on this project: style (what they are drawn in now: the built in reel look, then the default saved for new projects, then the project's own), own (the fields the project sets itself), savedDefault, burnIn (whether they are burned into the export), the stretches they are hidden over (hides, edit seconds), the stretches edit_caption made say other words (rewrites, with the words heard there) and whether the frame is landscape. Sizes and places are px of the 1080 by 1920 frame (1920 by 1080 landscape). lines true also lists every caption line as it is shown, its text and when it is on screen in edit seconds, each word fitted to where its voice is heard, with its place when it moved off a face or a hand (y) and the help it gets to read on its footage (help, 0 to 1), and fit: the cuts the lines keep to (edit seconds), what the help is drawn as and the palette picked from the footage.", inputSchema: obj(["project": projectArg, "lines": ["type": "boolean", "description": "True lists the caption lines with their times."]], ["project"])) { i in
     let l = try Store.load(try name(i))
     let land = landscape(l), e = l.project.edits
     let rewrites: [JSON] = (e.captionRewrites ?? []).map { r in
@@ -130,18 +170,25 @@ let captionTools: [ReelTool] = [
     }
     var out: [String: JSON] = ["project": .string(l.project.name), "landscape": .bool(land), "style": JSON.from(Captions.style(e, landscape: land)), "own": e.captionStyle.map { JSON.from($0) } ?? .null,
             "savedDefault": Captions.savedDefault(landscape: land).map { JSON.from($0) } ?? .null, "burnIn": .bool(exportFlags(e, hasWords: l.hasAnyWords).captions),
-            "hides": hideList(e.captionHides ?? []), "rewrites": .array(rewrites)]
-    if i["lines"]?.bool == true { out["lines"] = captionLines(l) }
+            "hides": hideList(e.captionHides ?? []), "rewrites": .array(rewrites), "highlights": .array((e.captionEmphasis ?? []).map { JSON.from($0) })]
+    if i["lines"]?.bool == true { let c = await captionLines(l); out["lines"] = c.lines; out["fit"] = .object(c.fit) }
     return .object(out)
   },
-  ReelTool(name: "set_caption_style", description: "Styles this project's captions: any of the fields below changes (the font and its weight, italic, size, letter spacing and case; the colour, outline and shadow; a box behind the line or behind the word being spoken, its colour, opacity, padding and corners; the highlight colour of the spoken word; how a line comes in; where the captions sit, the widest line and the most words a line). Fields left out stay as they are; clear puts fields back to the default, reset true puts them all back. burnIn turns the burned in captions on or off. saveAsDefault true makes this look the one new projects start with, resetDefault true clears that. Shown in the preview and the export at once. One undo step.", inputSchema: obj(styleFields.merging(captionOnlyFields) { a, _ in a }.merging([
+  ReelTool(name: "set_caption_style", description: "Styles this project's captions: any of the fields below changes (the font and its weight, italic, size, letter spacing and case; the colour, outline and shadow; a box behind the line or behind the word being spoken, its colour, opacity, padding and corners; the highlight colour of the spoken word; how a line comes in; where the captions sit, the widest line and the most words a line; and the looks from Subtle: lowercase, the words not spoken yet dimmed or hidden, the spoken ones' colour, the spoken word larger, the highlighted word's own font, size and colour and which words get it, spoken numbers as figures, and the highlighted word giant behind the speaker; lines kept to the cuts, the help each line gets to read on busy footage, lines moved off faces and hands, accent colours from the footage (auto) and letters that flip in, are typed or climb out from behind). preset lays one of list_caption_presets' 25 styles first. Fields left out stay as they are; clear puts fields back to the default, reset true puts them all back. burnIn turns the burned in captions on or off. saveAsDefault true makes this look the one new projects start with, resetDefault true clears that. Shown in the preview and the export at once. One undo step.", inputSchema: obj(styleFields.merging(captionOnlyFields) { a, _ in a }.merging([
     "project": projectArg, "clear": clearField, "reset": ["type": "boolean"], "burnIn": ["type": "boolean"], "saveAsDefault": ["type": "boolean"],
+    "preset": ["type": "string", "maxLength": 40, "description": "A caption style from list_caption_presets, by id or name, laid on first in place of the whole look; the other fields given go on top."],
     "resetDefault": ["type": "boolean", "description": "True clears the look saved for new projects, back to the built in reel look."],
   ]) { a, _ in a }, ["project"])) { i in
     let n = try name(i)
     let land = landscape(try Store.load(n))
     let r = try edit(i, "set_caption_style") { e, _, _ in
-      e.captionStyle = try styled(e.captionStyle, i, reset: i["reset"]?.bool == true)
+      if let id = i["preset"]?.string {
+        guard let p = CaptionPresets.get(id) else { throw ToolError("not_found", "No caption style \(id). They are: \(CaptionPresets.all.map(\.id).joined(separator: ", "))") }
+        e.captionStyle = try styled(p.style(landscape: land), i, reset: false)
+        e.captionPos = nil
+      } else {
+        e.captionStyle = try styled(e.captionStyle, i, reset: i["reset"]?.bool == true)
+      }
       if i["reset"]?.bool == true || i["x"] != nil || i["y"] != nil { e.captionPos = nil }
       if let b = i["burnIn"]?.bool { e.export.captions = b }
       return ["style": JSON.from(Captions.style(e, landscape: land)), "own": e.captionStyle.map { JSON.from($0) } ?? .null]
@@ -153,6 +200,23 @@ let captionTools: [ReelTool] = [
   ReelTool(name: "list_fonts", description: "The font families the captions and text layers can use: every family on this Mac, Advercase (the reels' font) and Inter first, both bundled with the app.", inputSchema: obj([:])) { _ in
     let f = Captions.families()
     return ["bundled": ["Advercase", "Inter"], "families": .array(f.map { .string($0) }), "count": .number(Double(f.count))]
+  },
+  ReelTool(name: "list_caption_presets", description: "The caption styles set_caption_style preset lays on (Sankalp, 2 Dec 2026), brought over from Subtle's: id, name, kind (bold, editorial, minimal, or behind for the ones with a giant word behind the speaker) and what each looks like.", inputSchema: obj([:])) { _ in
+    ["presets": .array(CaptionPresets.all.map { .object(["id": .string($0.id), "name": .string($0.name), "kind": .string($0.kind), "looks": .string($0.blurb)]) })]
+  },
+  ReelTool(name: "highlight_caption_words", description: "Gives the captions over a stretch the highlight look (Subtle's smart highlights, Sankalp, 2 Dec 2026): on true highlights the words there, on false keeps them from it even when the style picks them by itself. start and end in edit seconds, from and to as word indexes of the project's own video, or a clip. reason says why, in a line he can read. Pick the words that matter: numbers, prices, percentages and dates first, then names and places, then the punchline word, then the topic the first time it comes up; one a line, two on long lines, never filler words. clear true takes every pick away. With the style's behind on, a highlighted word goes giant behind the speaker. One undo step.", inputSchema: obj(stretchFields.merging([
+    "project": projectArg, "on": ["type": "boolean", "default": true], "reason": ["type": "string", "maxLength": 200], "clear": ["type": "boolean"],
+  ]) { a, _ in a }, ["project"])) { i in
+    try edit(i, "highlight_caption_words") { e, _, main in
+      if i["clear"]?.bool == true { e.captionEmphasis = nil; return ["highlights": .array([])] }
+      let r = try stretch(i, e, main)
+      var list = (e.captionEmphasis ?? []).filter { !($0.start >= r.s - 0.001 && $0.end <= r.e + 0.001) } // a pick inside the new one gives way to it
+      let ids = Set(list.map(\.id))
+      var k = 1; while ids.contains("e\(k)") { k += 1 }
+      list.append(CaptionEmphasis(id: "e\(k)", start: round3(r.s), end: round3(r.e), on: i["on"]?.bool ?? true, reason: i["reason"]?.string))
+      e.captionEmphasis = list.sorted { $0.start < $1.start }
+      return ["id": .string("e\(k)"), "highlights": .array(e.captionEmphasis!.map { JSON.from($0) })]
+    }
   },
   ReelTool(name: "hide_captions", description: "Hides the captions over a stretch of the reel: start and end in edit seconds, from and to as word indexes of the project's own video, or a whole clip. A stretch that meets or overlaps another joins it. The words stay in the transcript; only the burned in captions are left out there, in the preview and the export. One undo step.", inputSchema: obj(stretchFields.merging(["project": projectArg]) { a, _ in a }, ["project"])) { i in
     try edit(i, "hide_captions") { e, _, main in

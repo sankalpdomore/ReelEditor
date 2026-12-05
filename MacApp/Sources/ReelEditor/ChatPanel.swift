@@ -5,6 +5,7 @@
 import AppKit
 import ReelCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ChatPanel: View {
   @ObservedObject var app: AppModel
@@ -32,7 +33,7 @@ struct ChatPanel: View {
           // end stopped short and Claude's last lines sat under the bottom edge (Sankalp, 21 Nov 2026).
           VStack(alignment: .leading, spacing: 12) {
             if direct.messages.isEmpty {
-              empty("Ask Claude to edit this reel. It runs on the account above with the editor's tools. Each message goes with the project, the playhead and what is selected. Drop .md rule books here to add them to this project's rules.")
+              empty("Ask Claude to edit this reel. It runs on the account above with the editor's tools. Each message goes with the project, the playhead and what is selected. Drop, paste or attach images, PDFs, audio and video to show Claude, and .md rule books to add them to this project's rules.")
             }
             // The conversation as one timeline (Sankalp, 2 Nov 2026): every row's icon in one column joined by a line, the
             // time on the right, and a run of the same tool folded into one row with what each call worked on.
@@ -92,16 +93,34 @@ struct ChatPanel: View {
       }
       Hairline()
       ChatUsageRow(direct: direct).padding(.horizontal, 16).padding(.top, 12)
+      // The files waiting to go with the next message, each with an x to take it off (Sankalp, 24 Nov 2026).
+      if !direct.attachments.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(direct.attachments, id: \.self) { u in
+              FileChip(path: u.path) { withAnimation(.cardClose) { direct.unattach(u) } }
+            }
+          }
+          .padding(.horizontal, 16)
+        }
+        .padding(.top, 8)
+        .transition(.opacity)
+      }
       HStack(alignment: .bottom, spacing: 8) {
+        Button { chooseFiles() } label: { Icon("paperclip", size: 16) }
+          .pill(.ghost, .icon)
+          .help("Attach images, PDFs, audio or video for Claude. You can also drop them here, or paste a screenshot with Cmd V")
         TextField("Ask Claude to edit this reel", text: $draft, axis: .vertical)
           .textFieldStyle(.plain)
-          .font(.inter(14))
+          .font(.inter(Look.pick(14, 13)))
           .lineLimit(1...6)
           .focused($typing)
           .onSubmit { send() }
-          .padding(.horizontal, 16).padding(.vertical, 10)
-          .background(RoundedRectangle(cornerRadius: 20).fill(Ink.raised))
-          .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(typing ? Ink.borderHover : Ink.border, lineWidth: 1))
+          .onChange(of: typing) { _, t in direct.typing = t }
+          .padding(.horizontal, Look.pick(16, 12)).padding(.vertical, 10)
+          // Framer: the input is the inner card, 14 rounded, on the composer's grey shell (Canvas Studio's composer-shell).
+          .background(RoundedRectangle(cornerRadius: Look.pick(20, 14), style: .continuous).fill(Ink.raised))
+          .overlay(RoundedRectangle(cornerRadius: Look.pick(20, 14), style: .continuous).strokeBorder(typing ? Ink.borderHover : Ink.border, lineWidth: 1))
         // While Claude works the button stops it, so a new message can be given (Sankalp, 2 Nov 2026).
         if direct.state == "thinking" {
           Button { direct.interrupt() } label: { Icon("stop", size: 14, fill: true) }
@@ -110,28 +129,42 @@ struct ChatPanel: View {
         } else {
           Button { send() } label: { Icon("arrow-up", size: 16) }
             .pill(.primary, .icon)
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && direct.attachments.isEmpty)
             .keyboardShortcut(.return, modifiers: .command)
             .help("Send (Return, or Cmd Return)")
         }
       }
-      .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
+      .padding(Look.framer ? 4 : 0)
+      .background { if Look.framer { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Ink.shell) } }
+      .padding(.horizontal, Look.pick(16, 12)).padding(.top, 8).padding(.bottom, Look.pick(16, 12))
     }
-    // Rule books dropped anywhere on the chat are saved into the project's rules folder.
-    .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
+    // Files dropped anywhere on the chat: rule books are saved into the project's rules folder, images, PDFs, audio and
+    // video wait to go with the next message, and a link dragged from a browser is put into the message.
+    .onDrop(of: [.fileURL, .url], isTargeted: $dropping) { providers in
       let group = DispatchGroup(); var urls: [URL] = []; let lock = NSLock()
       for p in providers {
         group.enter()
         _ = p.loadObject(ofClass: URL.self) { u, _ in if let u { lock.lock(); urls.append(u); lock.unlock() }; group.leave() }
       }
-      group.notify(queue: .main) { direct.addRuleFiles(urls) }
+      group.notify(queue: .main) {
+        direct.attach(urls.filter(\.isFileURL))
+        let links = urls.filter { !$0.isFileURL }.map(\.absoluteString)
+        if !links.isEmpty { draft += (draft.isEmpty ? "" : " ") + links.joined(separator: " "); typing = true }
+      }
       return true
     }
     .overlay {
       if dropping {
         RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.borderHover, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
           .background(RoundedRectangle(cornerRadius: 12).fill(Ink.page.opacity(0.92)))
-          .overlay { VStack(spacing: 8) { Icon("book-open-text", size: 24).foregroundStyle(Ink.muted); Text("Drop .md files to add them to this project's rules").font(.inter(14)).foregroundStyle(Ink.secondary) } }
+          .overlay {
+            VStack(spacing: 8) {
+              Icon("paperclip", size: 24).foregroundStyle(Ink.muted)
+              Text("Drop images, PDFs, audio or video to send them to Claude").font(.inter(14)).foregroundStyle(Ink.secondary)
+              Text(".md files are added to this project's rules").font(.inter(12)).foregroundStyle(Ink.faint)
+            }
+            .multilineTextAlignment(.center).padding(16)
+          }
           .padding(8).allowsHitTesting(false)
       }
     }
@@ -140,7 +173,7 @@ struct ChatPanel: View {
   func empty(_ text: String) -> some View {
     VStack(spacing: 8) {
       Icon("chat-circle-text", size: 32).foregroundStyle(Ink.muted)
-      Text(text).font(.inter(14)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
+      Text(text).font(.inter(Look.pick(14, 12), Look.pick(.regular, .medium))).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
     }
     .padding(.top, 32).frame(maxWidth: .infinity)
   }
@@ -165,8 +198,17 @@ struct ChatPanel: View {
   }
 
   func send() {
-    direct.send(draft, context: app.screenContext())
+    direct.send(draft, context: app.screenContext(), files: direct.attachments)
     draft = ""
+  }
+
+  func chooseFiles() {
+    let panel = NSOpenPanel()
+    panel.allowsMultipleSelection = true
+    panel.allowedContentTypes = [.image, .pdf, .audio, .movie, .plainText, UTType(filenameExtension: "md") ?? .plainText]
+    panel.message = "Images and PDFs are shown to Claude; audio and video go by their path, for the editor's tools."
+    panel.prompt = "Attach"
+    if panel.runModal() == .OK { direct.attach(panel.urls) }
   }
 }
 
@@ -376,10 +418,18 @@ struct ChatItemRow: View {
         VStack(alignment: .trailing, spacing: 4) {
           HStack(alignment: .top, spacing: 8) {
             WidthShare(share: 0.8, trailing: true) {
-              Text(m.text).font(.inter(14)).textSelection(.enabled)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .foregroundStyle(Ink.onPrimary)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Ink.strong))
+              VStack(alignment: .trailing, spacing: 8) {
+                if let files = m.files, !files.isEmpty {
+                  FlowLayout(spacing: 8) { ForEach(files, id: \.self) { FileChip(path: $0, large: true) } }
+                }
+                if !m.text.isEmpty {
+                  // Framer: the user's bubble is soft grey with dark text, as in Canvas Studio's chat.
+                  Text(m.text).font(.inter(Look.pick(14, 13))).textSelection(.enabled)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .foregroundStyle(Look.pick(Ink.onPrimary, Ink.text))
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Look.pick(Ink.strong, Ink.shell)))
+                }
+              }
             }
             Icon("user", size: 12).foregroundStyle(Ink.muted).frame(width: 16, height: 16).padding(.top, 12)
           }
@@ -393,8 +443,8 @@ struct ChatItemRow: View {
           WidthShare(share: 0.8) {
             MarkdownBlocks(text: m.text).textSelection(.enabled)
               .padding(.horizontal, 16).padding(.vertical, 10)
-              .background(RoundedRectangle(cornerRadius: 16).fill(Ink.sunken))
-              .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Ink.border, lineWidth: 1))
+              .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Look.pick(Ink.sunken, Ink.page)))
+              .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Ink.border, lineWidth: 1))
           }
           Self.time(m.t).padding(.leading, 8)
         }
@@ -420,6 +470,7 @@ struct ChatItemRow: View {
     case "set_focus": return "crosshair"
     case "correct_word", "edit_caption": return "pencil-simple"
     case "replace_audio": return "microphone"
+    case "match_overlay_volume", "set_voice_gain", "update_audio_overlay": return "speaker-high"
     case "add_animation", "update_animation", "remove_animation", "set_animations": return "magic-wand"
     case "open_in_app", "get_app_state": return "app-window"
     default: return "wrench"
@@ -481,5 +532,45 @@ struct ChatUsageRow: View {
     if n >= 1_000_000 { return String(format: "%.1fM", n / 1_000_000) }
     if n >= 1_000 { return String(format: "%.0fk", n / 1_000) }
     return String(Int(n))
+  }
+}
+
+// A file given to Claude: an image's picture, or a PDF's, an audio's or a video's icon, with its name. Clicking it opens
+// it; remove, when given, puts an x on it to take it off the next message.
+struct FileChip: View {
+  let path: String
+  var large = false
+  var remove: (() -> Void)? = nil
+
+  var body: some View {
+    let url = URL(fileURLWithPath: path)
+    let kind = ChatFiles.kind(url)
+    let side: Double = large ? 112 : 40
+    HStack(spacing: 8) {
+      if kind == .image, let img = NSImage(contentsOf: url) {
+        Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+          .frame(width: large ? 160 : side, height: side).clipped()
+          .clipShape(RoundedRectangle(cornerRadius: 12))
+      } else {
+        Icon(kind == .pdf ? "file-pdf" : kind == .media ? (Media.AUDIO_EXTENSIONS.prefix(6).contains(url.pathExtension.lowercased()) ? "file-audio" : "file-video") : "file", size: 20)
+          .foregroundStyle(Ink.muted).frame(width: 40, height: 40)
+          .background(RoundedRectangle(cornerRadius: 8).fill(Ink.sunken))
+        Text(ChatFiles.name(path)).font(.inter(12, .medium)).foregroundStyle(Ink.text).lineLimit(1).truncationMode(.middle).frame(maxWidth: 140, alignment: .leading)
+      }
+    }
+    .padding(kind == .image ? 0 : 4).padding(.trailing, kind == .image ? 0 : 8)
+    .background(RoundedRectangle(cornerRadius: 12).fill(Ink.raised))
+    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.border, lineWidth: 1))
+    .overlay(alignment: .topTrailing) {
+      if let remove {
+        Button(action: remove) { Icon("x", size: 10) }
+          .pill(.outline, .iconSm).scaleEffect(0.8).offset(x: 8, y: -8)
+          .help("Take it off this message")
+      }
+    }
+    .contentShape(Rectangle())
+    .onTapGesture { NSWorkspace.shared.open(url) }
+    .help("\(ChatFiles.name(path)). Click to open it")
+    .padding(.top, remove == nil ? 0 : 8).padding(.trailing, remove == nil ? 0 : 8)
   }
 }

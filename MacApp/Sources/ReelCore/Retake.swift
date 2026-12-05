@@ -348,4 +348,43 @@ public enum Retake {
     if overrun > 0.02 { report["overrun"] = .number(round3(overrun)) }
     return Placed(file: out, start: round3(editStart), length: round3(Double(laid.count) / RATE), report: report)
   }
+
+  // ---------------------------------------------------------------------------------------------------------------------
+  // Matching a voice over's volume
+
+  // The gain that makes an overlay's speech as loud as the video's own voice around it (Sankalp, 23 Nov 2026): both
+  // measured over speech only, the video read for up to 10 seconds before and after the overlay, or under it when there is
+  // nothing either side. Returns the gain, 0.05 to 10, and the levels measured.
+  public static func matchVolume(_ l: Loaded, _ o: AudioOverlay) async throws -> (gain: Double, report: [String: JSON]) {
+    let plan = l.plan, edl = l.project.edits
+    func file(_ c: PlanClip) -> String { c.source == MAIN ? l.project.main.file : edl.sources.first { $0.id == c.source }?.file ?? "" }
+    let a = o.start, b = o.start + o.out - o.inn
+    guard let at = locate(plan, a) else { throw ToolError("invalid_range", "No clip plays at \(round3(a)) s") }
+    let atEnd = locate(plan, max(a, b - 0.001)) ?? at
+    var ref: [Float] = []
+    if a > at.clip.editStart + 0.5, FileManager.default.fileExists(atPath: file(at.clip)) {
+      ref += try await read(URL(fileURLWithPath: file(at.clip)), from: max(at.clip.inn, at.sourceTime - AROUND), to: at.sourceTime)
+    }
+    if b < atEnd.clip.editEnd - 0.5, FileManager.default.fileExists(atPath: file(atEnd.clip)) {
+      ref += try await read(URL(fileURLWithPath: file(atEnd.clip)), from: atEnd.sourceTime, to: min(atEnd.clip.out, atEnd.sourceTime + AROUND))
+    }
+    if profile(ref).voiced.filter({ $0 }).count < 20, FileManager.default.fileExists(atPath: file(at.clip)) {
+      ref = try await read(URL(fileURLWithPath: file(at.clip)), from: at.sourceTime, to: atEnd.clip.id == at.clip.id ? atEnd.sourceTime : at.clip.out)
+    }
+    let refP = profile(ref)
+    guard refP.loud > -55 else { throw ToolError("no_speech", "The video has no voice around this overlay to match it to") }
+    guard FileManager.default.fileExists(atPath: o.file) else { throw ToolError("missing_audio", "The overlay's file \(o.file) is not there any more") }
+    let x = try await read(URL(fileURLWithPath: o.file), from: o.inn, to: o.out)
+    let xP = profile(x)
+    guard xP.loud > -55 else { throw ToolError("no_speech", "Nothing is heard in this overlay") }
+    let gain = max(0.05, min(10, pow(10, Double(refP.level - xP.level) / 20)))
+    let after = Double(xP.level) + 20 * log10(gain)
+    var report: [String: JSON] = [
+      "gainBefore": .number(round3(o.gain)), "gain": .number(round3(gain)),
+      "videoLevelDb": .number(round3(Double(refP.level))), "overlayLevelDb": .number(round3(Double(xP.level) + 20 * log10(max(0.0001, o.gain)))),
+      "overlayLevelAfterDb": .number(round3(after)),
+    ]
+    if abs(after - Double(refP.level)) > 1 { report["short"] = .number(round3(Double(refP.level) - after)) } // dB still apart at the 0 to 10 limit
+    return (gain, report)
+  }
 }

@@ -93,30 +93,41 @@ struct CaptionOverlay: View {
         let line = model.captionLines[n], s = model.captionStyle
         let active = Captions.perWord(s) ? Captions.activeWord(line, at: out) : nil
         if let pic = picture(n, line, active) {
-          let c = Captions.center(s, frame: size)
           let look = Captions.entrance(s.animation, t: out - line.s, unit: Captions.unit(size))
+          // Letters that move frame by frame are drawn into the picture by ReelCompositor: here only the place to click.
+          let drawn = !Captions.drawnByCompositor(s)
+          if drawn, let band = pic.scrim {
+            Image(decorative: band.image, scale: 1).resizable()
+              .frame(width: band.size.width * k, height: band.size.height * k)
+              .opacity(min(1, (out - line.s) / (4.0 / 30), (line.e - out) / (4.0 / 30)))
+              .position(x: fit.minX + band.center.x * k, y: fit.minY + (size.height - band.center.y) * k)
+              .allowsHitTesting(false)
+          }
           Image(decorative: pic.image, scale: 1)
             .resizable()
             .frame(width: pic.size.width * k, height: pic.size.height * k)
             .scaleEffect(look.scale)
-            .opacity(look.opacity)
+            .opacity(drawn ? look.opacity : 0)
             // A layer on the video: outlined on hover, and a click opens the Captions card (Sankalp, 2 Nov 2026).
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Ink.focus, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])).opacity(hover || model.floating == .captions ? 1 : 0).padding(-4))
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture(coordinateSpace: .named("editor")) { at in model.show(.captions, at: at) }
             .help("Captions: click to change their look, place and where they are hidden")
-            .position(x: fit.minX + c.x * k, y: fit.minY + (size.height - c.y + look.rise) * k)
+            .position(x: fit.minX + pic.center.x * k, y: fit.minY + (size.height - pic.center.y + look.rise) * k)
         }
       }
     }
   }
 
-  // A line's picture for its spoken word, drawn once at the frame's own size and kept until the project changes.
-  func picture(_ n: Int, _ line: Captions.Line, _ active: Int?) -> (image: CGImage, size: CGSize)? {
+  // A line's picture for its spoken word, drawn once at the frame's own size, with its place and the help it gets on its
+  // footage, and kept until the project changes.
+  func picture(_ n: Int, _ line: Captions.Line, _ active: Int?) -> Captions.LinePicture? {
     let key = "\(n)-\(active ?? -1)"
     if let p = model.captionPictures[key] { return p }
-    guard let p = Captions.lineImage(line, active: active, style: model.captionStyle, frame: model.exportSize, scale: 1) else { return nil }
+    let setup = model.captionSetup
+    guard let p = Captions.linePicture(line, active: active, style: model.captionStyle, frame: model.exportSize, scale: 1, fit: setup?.fit(n) ?? CaptionFit(),
+                                       mode: setup?.mode ?? "none", shade: setup?.shade ?? "#000000") else { return nil }
     model.captionPictures[key] = p
     return p
   }

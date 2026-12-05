@@ -61,39 +61,68 @@ extension NSColor {
   }
 }
 
-private func tone(_ light: UInt32, _ dark: UInt32) -> Color {
+// The interface style: Classic, the look above and the default, or Framer, a second look modelled on Canvas Studio's
+// Framer style (DesignApp's styles.css): Inter 12 at 550, white panels and soft grey fields 30 high with 8 point
+// corners, the #0099FF accent, and the window as a soft grey shell holding each zone as a card 24 rounded, 8 apart.
+// Picked in App settings or View > Interface Style and saved per Mac (Sankalp, 5 Dec 2026). Every colour and component
+// below reads it, so one switch flips the whole window; MainView rebuilds the window when it changes.
+enum InterfaceStyle: String, CaseIterable, Identifiable {
+  case classic, framer
+  var id: String { rawValue }
+  var title: String { self == .classic ? "Classic" : "Framer" }
+  static let key = "interfaceStyle"
+  // Read by every colour as it is drawn. MainView sets it from the saved setting before the window's views are made.
+  static var current: InterfaceStyle = InterfaceStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .classic
+}
+
+enum Look {
+  static var framer: Bool { InterfaceStyle.current == .framer }
+  // A value for each style: Look.pick(classic, framer).
+  static func pick<T>(_ classic: T, _ framer: T) -> T { Look.framer ? framer : classic }
+}
+
+// A colour for light and dark, and, given framer, other values for light and dark under the Framer style.
+private func tone(_ light: UInt32, _ dark: UInt32, framer: (UInt32, UInt32)? = nil, alpha: CGFloat = 1) -> Color {
   Color(nsColor: NSColor(name: nil) { a in
-    a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(hex: dark) : NSColor(hex: light)
+    let isDark = a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    let pair = Look.framer ? (framer ?? (light, dark)) : (light, dark)
+    return NSColor(hex: isDark ? pair.1 : pair.0, alpha: alpha)
   })
 }
 
 enum Ink {
-  static let page = tone(0xffffff, 0x111111) // the window
-  static let sunken = tone(0xf7f7f7, 0x1c1c1c) // the tab row, the player's backdrop
-  static let shell = tone(0xeeeeee, 0x222222) // an inset card's grey shell, a chip
-  static let segment = tone(0xf0f0f0, 0x222222) // the tabs container
-  static let raised = tone(0xffffff, 0x333333) // the active tab, a card on a shell
-  static let hover = tone(0xf5f5f5, 0x2a2a2a) // a ghost or outline button under the pointer
-  static let border = tone(0xdddddd, 0x333333) // every resting border
-  static let borderHover = tone(0xcccccc, 0x444444)
-  static let hairline = tone(0xdddddd, 0x333333) // the lines between the window's zones, #ddd like every border (Sankalp, 2 Nov 2026)
-  static let strong = tone(0x111111, 0xeeeeee) // titles
-  static let text = tone(0x333333, 0xdddddd) // body text
-  static let secondary = tone(0x666666, 0xaaaaaa)
+  static let page = tone(0xffffff, 0x111111, framer: (0xffffff, 0x171717)) // the window
+  static let sunken = tone(0xf7f7f7, 0x1c1c1c, framer: (0xf6f6f6, 0x1f1f1f)) // the tab row, the player's backdrop
+  static let shell = tone(0xeeeeee, 0x222222, framer: (0xf3f3f3, 0x222222)) // an inset card's grey shell, a chip
+  static let segment = tone(0xf0f0f0, 0x222222, framer: (0xf3f3f3, 0x222222)) // the tabs container
+  static let raised = tone(0xffffff, 0x333333, framer: (0xffffff, 0x2c2c2c)) // the active tab, a card on a shell
+  static let hover = tone(0xf5f5f5, 0x2a2a2a, framer: (0xf3f3f3, 0x222222)) // a ghost or outline button under the pointer
+  static let border = tone(0xdddddd, 0x333333, framer: (0xe6e6e6, 0x2a2a2a)) // every resting border
+  static let borderHover = tone(0xcccccc, 0x444444, framer: (0xdddddd, 0x3a3a3a))
+  static let hairline = tone(0xdddddd, 0x333333, framer: (0xededed, 0x242424)) // the lines between the window's zones, #ddd like every border (Sankalp, 2 Nov 2026)
+  static let strong = tone(0x111111, 0xeeeeee, framer: (0x111111, 0xffffff)) // titles
+  static let text = tone(0x333333, 0xdddddd, framer: (0x222222, 0xdddddd)) // body text
+  static let secondary = tone(0x666666, 0xaaaaaa, framer: (0x666666, 0xbbbbbb))
   static let muted = tone(0x777777, 0x999999) // panel labels, icons
-  static let faint = tone(0x999999, 0x777777) // timecodes, meta lines
-  static let ghost = tone(0xbbbbbb, 0x555555) // placeholders, cut words
-  static let primaryTop = tone(0x333333, 0xffffff)
-  static let primaryBottom = tone(0x111111, 0xdddddd)
-  static let primaryHoverTop = tone(0x555555, 0xffffff)
-  static let primaryHoverBottom = tone(0x333333, 0xeeeeee)
-  static let onPrimary = tone(0xffffff, 0x111111)
-  static let focus = Color(nsColor: NSColor(hex: 0x007bff)) // the blue hover ring of the gradient button
-  static let select = Color(nsColor: NSColor(hex: 0x007bff, alpha: 0.18)) // selected words and ranges
+  static let faint = tone(0x999999, 0x777777, framer: (0x999999, 0x888888)) // timecodes, meta lines
+  static let ghost = tone(0xbbbbbb, 0x555555, framer: (0xaaaaaa, 0x666666)) // placeholders, cut words
+  static let primaryTop = tone(0x333333, 0xffffff, framer: (0x0099ff, 0x0099ff))
+  static let primaryBottom = tone(0x111111, 0xdddddd, framer: (0x0099ff, 0x0099ff))
+  static let primaryHoverTop = tone(0x555555, 0xffffff, framer: (0x0088e6, 0x0088e6))
+  static let primaryHoverBottom = tone(0x333333, 0xeeeeee, framer: (0x0088e6, 0x0088e6))
+  static let onPrimary = tone(0xffffff, 0x111111, framer: (0xffffff, 0x171717)) // text on the strong ink
+  static let focus = tone(0x007bff, 0x007bff, framer: (0x0099ff, 0x0099ff)) // the blue hover ring of the gradient button
+  static let select = tone(0x007bff, 0x007bff, framer: (0x0099ff, 0x0099ff), alpha: 0.18) // selected words and ranges
   static let red = Color(nsColor: NSColor(hex: 0xef4444))
   static let green = Color(nsColor: NSColor(hex: 0x2f7d3b))
   static let amber = Color(nsColor: NSColor(hex: 0xb45309)) // a cut waiting for approval
   static let yellow = Color(nsColor: NSColor(hex: 0xeab308)) // the wash on a paragraph whose cuts wait for review
+  // Framer only: the soft grey shell the zone cards sit on, the line round a card, the blue accent and the switch's
+  // empty track. Under Classic the shell is the page, so nothing changes there.
+  static let window = tone(0xffffff, 0x111111, framer: (0xececee, 0x0c0c0c))
+  static let zoneLine = tone(0xdddddd, 0x333333, framer: (0xededed, 0x1e1e1e))
+  static let accent = tone(0x111111, 0xeeeeee, framer: (0x0099ff, 0x0099ff))
+  static let track = tone(0xdddddd, 0x333333, framer: (0xe8e8e8, 0x2c2c2c))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -118,9 +147,15 @@ struct Icon: View {
 enum PillVariant { case primary, outline, secondary, ghost, gradient, destructive }
 enum PillSize {
   case xs, sm, md, icon, iconSm
-  var height: CGFloat { switch self { case .xs, .iconSm: return 28; case .sm: return 32; case .md: return 40; case .icon: return 36 } }
-  var padding: CGFloat { switch self { case .xs: return 12; case .sm: return 12; case .md: return 16; case .icon, .iconSm: return 0 } }
-  var font: CGFloat { self == .xs || self == .iconSm ? 12 : 14 }
+  var height: CGFloat {
+    if Look.framer { switch self { case .xs, .iconSm: return 26; case .sm: return 30; case .md, .icon: return 32 } }
+    switch self { case .xs, .iconSm: return 28; case .sm: return 32; case .md: return 40; case .icon: return 36 }
+  }
+  var padding: CGFloat {
+    if Look.framer { switch self { case .xs: return 10; case .sm, .md: return 12; case .icon, .iconSm: return 0 } }
+    switch self { case .xs: return 12; case .sm: return 12; case .md: return 16; case .icon, .iconSm: return 0 }
+  }
+  var font: CGFloat { Look.framer ? 12 : self == .xs || self == .iconSm ? 12 : 14 }
 }
 
 struct PillButtonStyle: ButtonStyle {
@@ -139,8 +174,40 @@ private struct PillBody: View {
   @Environment(\.isEnabled) private var enabled
 
   var body: some View {
+    if Look.framer { framerBody } else { classicBody }
+  }
+
+  // Framer's buttons: 8 rounded, flat, no border or shadow. Primary is the #0099FF fill with white text, outline and
+  // the gradient a soft grey fill, a ghost clear until hovered.
+  var framerBody: some View {
+    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
     let round = size == .icon || size == .iconSm
-    configuration.label
+    let fg: Color = variant == .primary || variant == .destructive ? .white : variant == .ghost && !(hover || active) ? Ink.secondary : Ink.text
+    let fill: Color = {
+      switch variant {
+      case .primary: return hover ? Ink.primaryHoverTop : Ink.primaryTop
+      case .destructive: return Ink.red.opacity(hover ? 0.9 : 1)
+      case .outline, .gradient: return hover ? Ink.track : Ink.shell
+      case .secondary: return hover ? Ink.track : Ink.shell
+      case .ghost: return hover || active ? Ink.shell : .clear
+      }
+    }()
+    return configuration.label
+      .font(.inter(size.font, .medium))
+      .lineLimit(1)
+      .foregroundStyle(fg)
+      .padding(.horizontal, size.padding)
+      .frame(width: round ? size.height : nil, height: size.height)
+      .background { shape.fill(fill) }
+      .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
+      .contentShape(shape)
+      .onHover { hover = $0 && enabled }
+      .animation(.easeOut(duration: 0.15), value: hover)
+  }
+
+  var classicBody: some View {
+    let round = size == .icon || size == .iconSm
+    return configuration.label
       .font(.inter(size.font, .medium))
       .lineLimit(1)
       .foregroundStyle(foreground)
@@ -221,6 +288,44 @@ struct SegmentTabs<T: Hashable>: View {
   @Namespace private var ns
 
   var body: some View {
+    if Look.framer { framerBody } else { classicBody }
+  }
+
+  // Framer's segmented control: a soft grey bar 30 high and 8 rounded, 2 inside it, the active segment white and 6
+  // rounded with a hairline shadow, 12 point text.
+  var framerBody: some View {
+    HStack(spacing: 2) {
+      ForEach(items) { item in
+        let on = item.value == selection
+        Button { withAnimation(.easeOut(duration: 0.18)) { selection = item.value } } label: {
+          HStack(spacing: 6) {
+            if let i = item.icon { Icon(i, size: 13) }
+            if !iconOnly || item.icon == nil { Text(item.label).lineLimit(1) }
+          }
+          .font(.inter(12, .medium))
+          .foregroundStyle(on ? Ink.text : Ink.secondary)
+          .padding(.horizontal, iconOnly ? 8 : 11)
+          .frame(maxWidth: fullWidth ? .infinity : nil)
+          .frame(height: 26)
+          .background {
+            if on {
+              RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.raised)
+                .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
+                .matchedGeometryEffect(id: "active", in: ns)
+            }
+          }
+          .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .help(item.label)
+      }
+    }
+    .padding(2)
+    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.segment))
+    .fixedSize(horizontal: !fullWidth, vertical: true)
+  }
+
+  var classicBody: some View {
     HStack(spacing: 4) {
       ForEach(items) { item in
         let on = item.value == selection
@@ -262,9 +367,16 @@ struct PanelLabel: View {
   let text: String
   init(_ text: String, icon: String) { self.text = text; self.icon = icon }
   var body: some View {
-    HStack(spacing: 8) {
-      Icon(icon, size: 16).foregroundStyle(Ink.muted)
-      Text(text.uppercased()).font(.inter(12, .semibold)).tracking(0.96).foregroundStyle(Ink.muted)
+    if Look.framer {
+      HStack(spacing: 8) {
+        Icon(icon, size: 14).foregroundStyle(Ink.muted)
+        Text(text).font(.inter(12, .semibold)).foregroundStyle(Ink.text)
+      }
+    } else {
+      HStack(spacing: 8) {
+        Icon(icon, size: 16).foregroundStyle(Ink.muted)
+        Text(text.uppercased()).font(.inter(12, .semibold)).tracking(0.96).foregroundStyle(Ink.muted)
+      }
     }
   }
 }
@@ -305,7 +417,7 @@ struct Chip: View {
   var body: some View {
     Text(text).font(.inter(11, .semibold)).foregroundStyle(Ink.secondary)
       .padding(.horizontal, 6).frame(height: 18)
-      .background(RoundedRectangle(cornerRadius: 8).fill(Ink.shell))
+      .background(RoundedRectangle(cornerRadius: Look.pick(8, 6)).fill(Ink.shell))
   }
 }
 
@@ -326,7 +438,7 @@ struct ProgressTrack: View {
     GeometryReader { g in
       ZStack(alignment: .leading) {
         Capsule().fill(Ink.sunken)
-        Capsule().fill(Ink.strong).frame(width: max(height, g.size.width * min(1, max(0, fraction))))
+        Capsule().fill(Ink.accent).frame(width: max(height, g.size.width * min(1, max(0, fraction))))
       }
     }
     .frame(height: height)
@@ -341,6 +453,27 @@ struct InsetCard<Content: View>: View {
   @ViewBuilder var content: Content
 
   var body: some View {
+    if Look.framer { framerBody } else { classicBody }
+  }
+
+  // Framer's settings card: one white card 12 rounded with a hairline round it, its title on the card above the
+  // content, no grey shell.
+  var framerBody: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 8) {
+        if let icon { Icon(icon, size: 13).foregroundStyle(Ink.muted) }
+        Text(title).font(.inter(12, .semibold)).foregroundStyle(Ink.strong)
+      }
+      .padding(.horizontal, 12).frame(height: 36)
+      VStack(alignment: .leading, spacing: 10) { content }
+        .padding([.horizontal, .bottom], 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.page))
+    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Ink.border, lineWidth: 1))
+  }
+
+  var classicBody: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
         if let icon { Icon(icon, size: 14).foregroundStyle(Ink.muted) }
@@ -365,11 +498,11 @@ struct FieldRow<Content: View>: View {
   init(_ label: String, @ViewBuilder content: () -> Content) { self.label = label; self.content = content() }
   var body: some View {
     HStack(spacing: 12) {
-      Text(label).font(.inter(13)).foregroundStyle(Ink.secondary)
+      Text(label).font(.inter(Look.pick(13, 12), Look.pick(.regular, .medium))).foregroundStyle(Ink.secondary)
       Spacer(minLength: 8)
-      content.font(.inter(13)).foregroundStyle(Ink.text)
+      content.font(.inter(Look.pick(13, 12))).foregroundStyle(Ink.text)
     }
-    .frame(minHeight: 28)
+    .frame(minHeight: Look.pick(28, 30))
   }
 }
 
@@ -386,14 +519,15 @@ struct Note: View {
 struct FieldStyle: TextFieldStyle {
   var height: CGFloat = 32
   func _body(configuration: TextField<Self._Label>) -> some View {
+    // Framer: a soft grey field 30 high with no border, 12 point text.
     configuration
       .textFieldStyle(.plain)
-      .font(.inter(14))
+      .font(.inter(Look.pick(14, 12), Look.pick(.regular, .medium)))
       .foregroundStyle(Ink.text)
-      .padding(.horizontal, 12)
-      .frame(minHeight: height)
-      .background(RoundedRectangle(cornerRadius: 8).fill(Ink.raised))
-      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.border, lineWidth: 1))
+      .padding(.horizontal, Look.pick(12, 10))
+      .frame(minHeight: Look.pick(height, min(height, 30)))
+      .background(RoundedRectangle(cornerRadius: 8).fill(Look.pick(Ink.raised, Ink.shell)))
+      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Look.pick(Ink.border, Color.clear), lineWidth: 1))
   }
 }
 
@@ -406,7 +540,7 @@ struct Field<Content: View>: View {
   init(_ label: String, @ViewBuilder content: () -> Content) { self.label = label; self.content = content() }
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(label).font(.inter(12, .medium)).foregroundStyle(Ink.muted)
+      Text(label).font(.inter(Look.pick(12, 11), .medium)).foregroundStyle(Look.pick(Ink.muted, Ink.secondary))
       content
     }
   }
@@ -416,11 +550,12 @@ struct Field<Content: View>: View {
 struct SwitchStyle: ToggleStyle {
   func makeBody(configuration: Configuration) -> some View {
     HStack(spacing: 8) {
-      configuration.label.font(.inter(13)).foregroundStyle(Ink.text)
+      configuration.label.font(.inter(Look.pick(13, 12), Look.pick(.regular, .medium))).foregroundStyle(Ink.text)
       Spacer(minLength: 0)
+      // Framer's switch: 30 by 20, the #0099FF track when on, a white knob.
       ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-        Capsule().fill(configuration.isOn ? Ink.strong : Ink.border).frame(width: 32, height: 20)
-        Circle().fill(Ink.page).frame(width: 16, height: 16).padding(2).shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+        Capsule().fill(configuration.isOn ? Ink.accent : Look.pick(Ink.border, Ink.track)).frame(width: Look.pick(32, 30), height: 20)
+        Circle().fill(Look.pick(Ink.page, Color.white)).frame(width: 16, height: 16).padding(2).shadow(color: .black.opacity(Look.pick(0.15, 0.25)), radius: 1, y: 1)
       }
       .animation(.easeOut(duration: 0.15), value: configuration.isOn)
       .onTapGesture { configuration.isOn.toggle() }
@@ -445,18 +580,17 @@ struct StepperPill<Accessory: View>: View {
     HStack(spacing: 0) {
       Button(action: minus) { Icon("minus", size: 14).frame(width: 28, height: 28) }.buttonStyle(.plain)
       HStack(spacing: 4) { if showsIcon { Icon(icon, size: 14) }; Text(value).monospacedDigit().lineLimit(1).fixedSize() }
-        .font(.inter(13, .medium)).frame(minWidth: showsIcon ? 52 : 36)
+        .font(.inter(Look.pick(13, 12), .medium)).frame(minWidth: showsIcon ? 52 : 36)
         .help(help)
       Button(action: plus) { Icon("plus", size: 14).frame(width: 28, height: 28) }.buttonStyle(.plain)
       if Accessory.self != EmptyView.self {
-        Rectangle().fill(Ink.border).frame(width: 1, height: 16).padding(.horizontal, 4)
+        Rectangle().fill(Look.pick(Ink.border, Ink.borderHover)).frame(width: 1, height: 16).padding(.horizontal, 4)
         accessory
       }
     }
     .foregroundStyle(Ink.text)
-    .padding(.horizontal, 4).frame(height: 32)
-    .background(RoundedRectangle(cornerRadius: 12).fill(Ink.raised))
-    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.border, lineWidth: 1))
+    .padding(.horizontal, 4).frame(height: Look.pick(32, 30))
+    .pillBoxBackground()
   }
 }
 
@@ -471,9 +605,21 @@ struct PillBox<Content: View>: View {
   @ViewBuilder var content: Content
   var body: some View {
     HStack(spacing: 0) { content }
-      .padding(.horizontal, 4).frame(height: 32)
-      .background(RoundedRectangle(cornerRadius: 12).fill(Ink.raised))
-      .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.border, lineWidth: 1))
+      .padding(.horizontal, Look.pick(4, 2)).frame(height: Look.pick(32, 30))
+      .pillBoxBackground()
+  }
+}
+
+extension View {
+  // The stepper's and the pill box's container: white, 12 rounded with a #ddd border, or Framer's soft grey, 8
+  // rounded, no border.
+  @ViewBuilder func pillBoxBackground() -> some View {
+    if Look.framer {
+      self.background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.shell))
+    } else {
+      self.background(RoundedRectangle(cornerRadius: 12).fill(Ink.raised))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.border, lineWidth: 1))
+    }
   }
 }
 
@@ -488,10 +634,10 @@ struct InlineToggle: View {
   var body: some View {
     Button { withAnimation(.easeOut(duration: 0.15)) { on.toggle() } } label: {
       HStack(spacing: 4) { Icon(icon, size: 14, fill: on); if showsLabel { Text(label) } }
-        .font(.inter(13, .medium))
-        .foregroundStyle(on ? Ink.onPrimary : hover ? Ink.text : Ink.faint)
-        .padding(.horizontal, 8).frame(height: 24)
-        .background(RoundedRectangle(cornerRadius: 8).fill(on ? Ink.strong : hover ? Ink.hover : .clear))
+        .font(.inter(Look.pick(13, 12), .medium))
+        .foregroundStyle(on ? Look.pick(Ink.onPrimary, Color.white) : hover ? Ink.text : Ink.faint)
+        .padding(.horizontal, 8).frame(height: Look.pick(24, 26))
+        .background(RoundedRectangle(cornerRadius: Look.pick(8, 6)).fill(on ? Ink.accent : hover ? Look.pick(Ink.hover, Ink.raised) : .clear))
         .contentShape(RoundedRectangle(cornerRadius: 8))
     }
     .buttonStyle(.plain)
@@ -536,17 +682,17 @@ struct ValueSlider: View {
     let v = dragging ?? value
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Text(label).font(.inter(13)).foregroundStyle(Ink.secondary)
+        Text(label).font(.inter(Look.pick(13, 12), Look.pick(.regular, .medium))).foregroundStyle(Ink.secondary)
         Spacer()
-        Text(format(v)).font(.inter(13, .medium)).foregroundStyle(Ink.text).monospacedDigit()
+        Text(format(v)).font(.inter(Look.pick(13, 12), .medium)).foregroundStyle(Ink.text).monospacedDigit()
       }
       GeometryReader { g in
         let w = g.size.width
         let f = (v - range.lowerBound) / (range.upperBound - range.lowerBound)
         ZStack(alignment: .leading) {
-          Capsule().fill(Ink.shell).frame(height: 4)
-          Capsule().fill(Ink.strong).frame(width: max(0, w * f), height: 4)
-          Circle().fill(Ink.page).frame(width: 16, height: 16)
+          Capsule().fill(Look.pick(Ink.shell, Ink.track)).frame(height: 4)
+          Capsule().fill(Ink.accent).frame(width: max(0, w * f), height: 4)
+          Circle().fill(Look.pick(Ink.page, Color.white)).frame(width: 16, height: 16)
             .overlay(Circle().strokeBorder(Ink.border, lineWidth: 1))
             .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
             .offset(x: max(0, min(w - 16, w * f - 8)))
@@ -579,6 +725,8 @@ struct SelectionMenu: View {
   let uncut: () -> Void
   var correct: (String) -> String? = { _ in nil } // the new caption; returns the error to show, or nil when it was saved
   var record: (() -> Void)? = nil // Record new audio over the words picked
+  var highlighted = false // the captions over the selection have the highlight look
+  var highlight: ((Bool) -> Void)? = nil // Highlight in captions, or take it off (Subtle's smart highlights, Sankalp, 2 Dec 2026)
   var removeTake: (() -> Void)? = nil // Remove new audio: the take the words are in, the video's sound and words back
   let comment: (String) -> Void
   var maxWidth: CGFloat? = nil // the room it has: narrower than its buttons with their labels, it shows their icons only
@@ -599,8 +747,8 @@ struct SelectionMenu: View {
           row(true).fixedSize().hidden().onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { fullWidth = $0 }
         }
         .padding(4)
-        .background(Capsule().fill(Ink.page))
-        .overlay(Capsule().strokeBorder(Ink.hairline, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Look.pick(100, 12), style: .continuous).fill(Ink.page))
+        .overlay(RoundedRectangle(cornerRadius: Look.pick(100, 12), style: .continuous).strokeBorder(Look.pick(Ink.hairline, Ink.border), lineWidth: 1))
       case .correct:
         VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 4) {
@@ -656,6 +804,10 @@ struct SelectionMenu: View {
       if canUncut { item("Uncut", "arrow-counter-clockwise", "Bring these words back", uncut) }
       if let words { item("Edit caption", "pencil-simple", "Change what the captions say here: fix, merge or rephrase the words. The sound stays as it is") { text = words; problem = nil; mode = .correct } }
       if let record { item("Record new audio", "microphone", "Say these words again into any microphone. The take is matched to the voice around them and laid over them, the picture untouched", record) }
+      if let highlight {
+        if highlighted { item("Unhighlight", "sparkle", "Take the highlight look off these words in the captions", { highlight(false) }) }
+        else { item("Highlight", "sparkle", "Give these words the caption style's highlight look: its own font, size and colour, or giant behind you with a behind style", { highlight(true) }) }
+      }
       if let removeTake { item("Remove new audio", "microphone-slash", "Take this new take off, so the video's own sound and words come back. Then Record new audio to record again", removeTake) }
       item("Comment for Claude", "chat-text", "Leave Claude a note on these words") { text = ""; mode = .comment }
     }
@@ -681,6 +833,20 @@ extension AnyTransition {
 // corners, the shadow is not, so it shows all round.
 struct CardChrome: ViewModifier {
   func body(content: Content) -> some View {
+    if Look.framer {
+      // Framer's menus and cards: 16 rounded, a hairline ring and one soft, wide shadow.
+      content
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background {
+          RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.page)
+            .shadow(color: .black.opacity(0.14), radius: 15, y: 10)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Ink.border, lineWidth: 1))
+    } else {
+      classic(content)
+    }
+  }
+  func classic(_ content: Content) -> some View {
     content
       .clipShape(RoundedRectangle(cornerRadius: 16))
       .background {
@@ -978,3 +1144,28 @@ struct CappedScroll<Content: View>: View {
 
 // The share of the window's height a card, panel or modal may take.
 let CARD_SHARE: CGFloat = 0.6
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Zone cards (Framer only)
+
+// Under Framer each zone of the window (the transcript, the video, the timeline, the side chat, the Open a reel page)
+// is a white card 24 rounded on the soft grey shell, with a hairline round it and a faint shadow, as Canvas Studio's
+// canvas and sidebars are. Under Classic it changes nothing.
+struct ZoneCard: ViewModifier {
+  func body(content: Content) -> some View {
+    if Look.framer {
+      let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+      content
+        .background(Ink.page)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Ink.zoneLine, lineWidth: 1))
+        .background(shape.fill(Ink.page).shadow(color: .black.opacity(0.04), radius: 1, y: 1))
+    } else {
+      content
+    }
+  }
+}
+extension View { func zoneCard() -> some View { modifier(ZoneCard()) } }
+
+// The gap between the zone cards under Framer, and around them inside the window.
+let ZONE_GAP: CGFloat = 8

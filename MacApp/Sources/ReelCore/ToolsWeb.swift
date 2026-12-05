@@ -126,7 +126,7 @@ let webTools: [ReelTool] = [
     "project": projectArg,
     "path": ["type": "string", "minLength": 1, "maxLength": 2048, "description": "A video file with the face and its voice (mp4, mov, m4v). It is only read."],
     "start": sec("Where it begins, in edit time seconds. Default 0."), "in": sec("Seconds into the file where the part that plays starts. Default 0."), "out": sec("Seconds into the file where it ends. Default its end."),
-    "gain": ["type": "number", "minimum": 0, "maximum": 2, "description": "Volume of its sound, 1 is as it is. Default 1."],
+    "gain": ["type": "number", "minimum": 0, "maximum": 10, "description": "Volume of its sound, 1 is as it is, up to 10 (1000 percent). Default 1."],
     "label": ["type": "string", "maxLength": 80, "description": "The name shown on the layer. Default the file's name."],
     "window": windowSchema,
     "mute_clip": ["type": "string", "minLength": 1, "maxLength": 40, "description": "A clip id whose own sound is muted at the same time."],
@@ -195,6 +195,26 @@ let webTools: [ReelTool] = [
       return ["music": JSON.from(m)]
     }
   },
+  ReelTool(name: "add_music_from_link", description: "Music from a link (Sankalp, 24 Nov 2026): downloads the sound of a YouTube or YouTube Music link (or any page yt-dlp reads) as an MP3 into the projects folder's _music, named after its title, and makes it the music bed (set_music): it plays from the reel's start to its end in the final reel's time, under the cuts, never sped up, with the music's fades. start is where in the song the reel's music begins (slip it with set_music start later), gain its volume (default 0.25, under a voice). A link already downloaded is not downloaded again. Needs yt-dlp (brew install yt-dlp). Returns the file, title, its length (duration) and the music settings.", inputSchema: obj([
+    "project": projectArg,
+    "url": ["type": "string", "minLength": 8, "maxLength": 2048, "description": "A YouTube, YouTube Music or other video page link."],
+    "start": sec("Where in the song the music begins. Default 0."),
+    "gain": ["type": "number", "minimum": 0, "maximum": 1, "description": "Music volume, 0 to 1. Default 0.25."],
+  ], ["project", "url"])) { i in
+    _ = try Store.load(try name(i)) // a project that is not there is said before anything is downloaded
+    guard let link = Download.link(i["url"]!.string!) else { throw ToolError("invalid_url", "Give a full http or https link") }
+    let a = try await Download.audio(link)
+    var out = try setting(i, "add_music_from_link") { e in
+      var m = e.music ?? MusicSettings()
+      m.track = a.file.path; m.none = nil; m.mute = false; m.end = nil
+      m.start = round3(max(0, min(i["start"]?.double ?? 0, a.duration - 1)))
+      m.gain = round3(i["gain"]?.double ?? 0.25)
+      e.music = m
+      return ["music": JSON.from(m)]
+    }
+    if var o = out.object { o["file"] = .string(a.file.path); o["title"] = .string(a.title); o["duration"] = .number(a.duration); out = .object(o) }
+    return out
+  },
   ReelTool(name: "set_video_look", description: "Sets the look of the reel's picture, for the whole reel: saturation, brightness, exposure, contrast, temperature (minus is cooler, plus warmer), each -100 to 100, and sharpness and vignette, 0 to 100. 0 is as recorded, a value left out stays as it is, reset true puts every one back to 0, template lays a saved look on first (list_video_looks). Shown in the preview and laid on the export under the animations and the captions. A clip can have its own (set_clip_look). A setting, not an undo step.", inputSchema: obj(lookValues.merging([
     "project": projectArg, "reset": ["type": "boolean"],
     "template": ["type": "string", "maxLength": 80, "description": "A saved look, by name or file name, laid on first; values given with it change it."],
@@ -208,6 +228,27 @@ let webTools: [ReelTool] = [
       e.look = normalizeLook(JSON.object(merged))
       return ["look": e.look.map { JSON.from($0) } ?? .null]
     }
+  },
+  ReelTool(name: "set_video_filter", description: "Lays a filter over the whole reel's picture, as Instagram's filters are (Sankalp, 24 Nov 2026): one of the 20 of list_video_filters, by id or name, at a strength from 0 to 100 (default 100; 0 or filter none takes it off). It sits on top of the video look (set_video_look) and under the captions and animations. Film, Noir and Seventies have grain that moves with the video. Shown in the preview and burned in by the export. Only the fields given change. A setting, not an undo step.", inputSchema: obj([
+    "project": projectArg,
+    "filter": ["type": "string", "maxLength": 40, "description": "A filter's id or name from list_video_filters, or none."],
+    "strength": ["type": "number", "minimum": 0, "maximum": 100],
+  ], ["project"])) { i in
+    if let f = i["filter"]?.string, f.lowercased() != "none", Filters.kind(f) == nil {
+      throw ToolError("not_found", "No filter \(f). The filters are: \(Filters.all.map(\.id).joined(separator: ", ")), or none")
+    }
+    return try setting(i, "set_video_filter") { e in
+      var f = e.filter ?? ReelFilter(id: "", strength: 100)
+      if let id = i["filter"]?.string { if id.lowercased() == "none" { f.id = "" } else { f.id = Filters.kind(id)!.id } }
+      if let s = i["strength"]?.double { f.strength = s }
+      e.filter = Filters.normalize(f)
+      return ["filter": e.filter.map { JSON.from($0) } ?? .null]
+    }
+  },
+  ReelTool(name: "list_video_filters", description: "Lists the 20 filters set_video_filter lays over the reel: id, name and what each does, and the one the project has (with project).", inputSchema: obj(["project": ["type": "string", "maxLength": 120]])) { i in
+    var out: [String: JSON] = ["filters": .array(Filters.all.map { .object(["id": .string($0.id), "name": .string($0.name), "does": .string($0.blurb)]) })]
+    if let n = i["project"]?.string { out["current"] = try Store.load(Store.checkName(n)).project.edits.filter.map { JSON.from($0) } ?? .null }
+    return .object(out)
   },
   ReelTool(name: "list_video_looks", description: "Lists the saved video looks (one JSON file each in the projects folder's _looks, or looksDir of settings.json) with their values and which one is the default every new project starts with.", inputSchema: obj(["project": ["type": "string", "maxLength": 120, "description": "Ignored."]])) { _ in
     ["folder": .string(Looks.dir.path), "looks": JSON.from(Looks.list())]

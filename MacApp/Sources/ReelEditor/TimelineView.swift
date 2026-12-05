@@ -12,17 +12,21 @@ import SwiftUI
 struct Lanes: Equatable {
   static let minHeight: Double = Lanes().height // the whole timeline's lanes; the name is kept from when it could grow
   let ruler: ClosedRange<Double>, video: ClosedRange<Double>, audio: ClosedRange<Double>, words: ClosedRange<Double>, voice: ClosedRange<Double>, anim: ClosedRange<Double>
+  let music: ClosedRange<Double> // the music bed, under the captions (Sankalp, 24 Nov 2026)
+  let filter: ClosedRange<Double> // the filter over the picture, above the video (Sankalp, 24 Nov 2026)
   let height: Double
 
   init() {
     let vh: Double = 80, ah: Double = 40
     ruler = 0...28
     anim = 32...68
-    video = 76...(76 + vh)
+    filter = 76...104
+    video = 112...(112 + vh)
     audio = (video.upperBound + 8)...(video.upperBound + 8 + ah)
     voice = (audio.upperBound + 8)...(audio.upperBound + 40) // the Voice over layer: audio overlays
     words = (voice.upperBound + 8)...(voice.upperBound + 32)
-    height = words.upperBound + 8
+    music = (words.upperBound + 8)...(words.upperBound + 48)
+    height = music.upperBound + 8
   }
 }
 
@@ -51,7 +55,7 @@ struct TimelineView: View {
 
   var body: some View {
     let lanes = Lanes()
-    let width = max(1, model.plan.editDuration) * model.zoom
+    let width = max(1, model.shownLength) * model.zoom
     let tiles = Int(ceil(width / TILE))
     // The lanes scroll both ways in one scroll view, so its scroll bars sit at the timeline's bottom and right edges
     // however tall it is dragged (Sankalp, 2 Nov 2026); the names column follows the lanes up and down.
@@ -71,11 +75,14 @@ struct TimelineView: View {
             }
           }
           ClipHitLane(model: model).allowsHitTesting(!model.claudeEditing) // no trims or moves while Claude edits
-          CutLane(model: model).allowsHitTesting(!model.claudeEditing)
+          // Final view closes the cuts up, so there are none to click.
+          if !model.finalView { CutLane(model: model).allowsHitTesting(!model.claudeEditing) }
           FocusBand(model: model)
           SelectionBand(model: model)
           RangeMenu(model: model)
           VoiceOverLane(model: model).allowsHitTesting(!model.claudeEditing)
+          MusicLane(model: model).allowsHitTesting(!model.claudeEditing)
+          FilterLane(model: model).allowsHitTesting(!model.claudeEditing)
           AnimationLane(model: model).allowsHitTesting(!model.claudeEditing)
           Playhead(model: model, clock: model.clock) { x in position.scrollTo(point: CGPoint(x: x, y: scrollY)) }
         }
@@ -83,7 +90,7 @@ struct TimelineView: View {
         .coordinateSpace(.named("cutlane"))
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-          let a = g.startLocation.x / model.zoom, b = g.location.x / model.zoom
+          let a = model.at(g.startLocation.x), b = model.at(g.location.x)
           if abs(g.translation.width) < 3 || model.claudeEditing { return } // no range selected while Claude edits
           dragFrom = a
           model.selectedWords = nil
@@ -91,7 +98,7 @@ struct TimelineView: View {
         }.onEnded { g in
           if abs(g.translation.width) < 3 {
             model.selection = nil; model.selectedWords = nil; model.selectedAnimation = nil; model.selectedCut = nil
-            model.seek(g.location.x / model.zoom)
+            model.seek(model.at(g.location.x))
           }
           dragFrom = nil
         })
@@ -127,7 +134,7 @@ struct TimelineView: View {
     // The timeline scrolls to what Claude works on, as the transcript does, unless the video is playing.
     .onChange(of: model.agentFocus?.start) { _, s in
       guard let s, !model.clock.playing else { return }
-      withAnimation(.easeInOut(duration: 0.4)) { position.scrollTo(point: CGPoint(x: max(0, s * model.zoom - 48), y: scrollY)) }
+      withAnimation(.easeInOut(duration: 0.4)) { position.scrollTo(point: CGPoint(x: max(0, model.px(s) - 48), y: scrollY)) }
     }
     .onDisappear { wheel.stop() }
     .frame(height: height, alignment: .top)
@@ -184,8 +191,8 @@ struct LaneNames: View {
         .disabled(model.claudeEditing).opacity(model.claudeEditing ? 0.4 : 1)
         .frame(height: lanes.ruler.upperBound - lanes.ruler.lowerBound)
         .popover(isPresented: $adding, arrowEdge: .trailing) {
-          OptionList(options: [("clip", "Video clip at the end"), ("audio", "Audio at the playhead"), ("face", "Face video at the playhead")] + ANIMATION_KINDS.map { ("anim:" + $0.id, "Animation: " + $0.title) },
-                     icons: ["clip": "film-strip", "audio": "waveform", "face": "user-square"].merging(Dictionary(uniqueKeysWithValues: ANIMATION_KINDS.map { ("anim:" + $0.id, "sparkle") })) { a, _ in a }) { id in
+          OptionList(options: [("clip", "Video clip at the end"), ("audio", "Audio at the playhead"), ("face", "Face video at the playhead"), ("music", "Music from a YouTube link"), ("musicFile", "Music from a file")] + ANIMATION_KINDS.map { ("anim:" + $0.id, "Animation: " + $0.title) },
+                     icons: ["clip": "film-strip", "audio": "waveform", "face": "user-square", "music": "youtube-logo", "musicFile": "music-notes"].merging(Dictionary(uniqueKeysWithValues: ANIMATION_KINDS.map { ("anim:" + $0.id, "sparkle") })) { a, _ in a }) { id in
             adding = false
             if id == "clip" {
               let panel = NSOpenPanel()
@@ -193,11 +200,17 @@ struct LaneNames: View {
               if panel.runModal() == .OK, let u = panel.url { model.run("add_clip", ["path": .string(u.path)]) }
             } else if id == "audio" { model.chooseOverlay(at: model.clock.time, muteClip: nil) }
             else if id == "face" { model.chooseFace() }
+            else if id == "music" { model.prompt = .musicLink }
+            else if id == "musicFile" { model.chooseMusicFile() }
             else if let k = ANIMATION_KINDS.first(where: { "anim:" + $0.id == id }) { model.addAnimation(k) }
           }
         }
         .offset(y: lanes.ruler.lowerBound)
       row("Animation", "magic-wand", lanes.anim)
+      // The Filter name opens the filters, as the layer does (Sankalp, 24 Nov 2026).
+      name("Filter", "aperture").frame(height: lanes.filter.upperBound - lanes.filter.lowerBound).offset(y: lanes.filter.lowerBound)
+        .onTapGesture(coordinateSpace: .named("editor")) { at in model.show(.filters, at: at) }
+        .help("Filters over the whole picture, 20 to pick from")
       row("Video", "film-strip", lanes.video)
       // The Audio name opens the Voice card: how loud the voices are, up to 1000%, and their tone (Sankalp, 2 Nov 2026).
       name("Audio", "waveform").frame(height: lanes.audio.upperBound - lanes.audio.lowerBound).offset(y: lanes.audio.lowerBound)
@@ -208,13 +221,17 @@ struct LaneNames: View {
       name("Captions", "closed-captioning").frame(height: lanes.words.upperBound - lanes.words.lowerBound).offset(y: lanes.words.lowerBound)
         .onTapGesture(coordinateSpace: .named("editor")) { at in model.show(.captions, at: at) }
         .help("Caption style, and where the captions are hidden")
+      // The Music name asks for a YouTube link when there is no music, and slips the song when there is.
+      name("Music", "music-notes").frame(height: lanes.music.upperBound - lanes.music.lowerBound).offset(y: lanes.music.lowerBound)
+        .onTapGesture { if model.musicSettings == nil { model.prompt = .musicLink } else { model.beginSlip() } }
+        .help(model.musicSettings == nil ? "Add music from a YouTube link" : "Slip the song: choose the part of it that plays")
     }
     .frame(width: 160, height: lanes.height, alignment: .topLeading)
     .padding(.top, 0)
   }
 
   func name(_ text: String, _ icon: String) -> some View {
-    HStack(spacing: 8) { Icon(icon, size: 16).foregroundStyle(Ink.muted); Text(text).font(.inter(14)).foregroundStyle(Ink.text) }
+    HStack(spacing: 8) { Icon(icon, size: Look.pick(16, 14)).foregroundStyle(Ink.muted); Text(text).font(.inter(Look.pick(14, 12), Look.pick(.regular, .medium))).foregroundStyle(Ink.text) }
       .padding(.leading, 16)
       .frame(width: 160, alignment: .leading)
       .contentShape(Rectangle())
@@ -234,8 +251,14 @@ struct TimelineTile: View {
   var body: some View {
     Canvas { ctx, size in
       let z = model.zoom
-      let x = { (t: Double) in (t - t0) * z }
       let plan = model.plan
+      // t0 and t1 are the tile's ends as the timeline shows them; x places an edit time, e finds the edit time at a
+      // point. In Final view the cuts take no room, so both go through the final reel's time.
+      let fin = model.finalView, sp = model.speed
+      let shown = { (t: Double) in fin ? outputOf(plan, t) / sp : t }
+      let x = { (t: Double) in (shown(t) - t0) * z }
+      let e = { (px: Double) in fin ? editOf(plan, max(0, t0 + px / z) * sp) : t0 + px / z }
+      let rx = { (t: Double) in (t - t0) * z } // the ruler's own times
 
       // Ruler
       let major: Double = z > 60 ? 1 : z > 20 ? 5 : z > 6 ? 10 : z > 2 ? 30 : 60
@@ -248,14 +271,14 @@ struct TimelineTile: View {
         let label = ctx.resolve(Text(timecode(max(0, t)).replacingOccurrences(of: ".00", with: "")).font(.inter(12)).foregroundStyle(Ink.secondary))
         let w = label.measure(in: CGSize(width: 200, height: 20)).width
         // The label at time zero starts at the left edge rather than centring on it, so it is not cut in half (Sankalp, 2 Nov 2026).
-        if t == 0 { ctx.draw(label, at: CGPoint(x: x(t), y: 14), anchor: .leading); labels.append((x(t) - 6)...(x(t) + w + 6)) }
-        else if t > 0 { ctx.draw(label, at: CGPoint(x: x(t), y: 14), anchor: .center); labels.append((x(t) - w / 2 - 6)...(x(t) + w / 2 + 6)) }
+        if t == 0 { ctx.draw(label, at: CGPoint(x: rx(t), y: 14), anchor: .leading); labels.append((rx(t) - 6)...(rx(t) + w + 6)) }
+        else if t > 0 { ctx.draw(label, at: CGPoint(x: rx(t), y: 14), anchor: .center); labels.append((rx(t) - w / 2 - 6)...(rx(t) + w / 2 + 6)) }
         t += major
       }
       t = (t0 / minor).rounded(.down) * minor
       while t <= t1 {
         let isMajor = abs((t / major).rounded() * major - t) < 1e-6
-        let px = x(t)
+        let px = rx(t)
         if !isMajor && !labels.contains(where: { $0.contains(px) }) {
           ctx.fill(Path(ellipseIn: CGRect(x: px - 1, y: 13, width: 2, height: 2)), with: .color(Ink.ghost))
         }
@@ -264,8 +287,9 @@ struct TimelineTile: View {
 
       // Video clips with their filmstrips
       let vy = lanes.video.lowerBound, vh = lanes.video.upperBound - lanes.video.lowerBound
-      for c in plan.clips where c.editEnd > t0 && c.editStart < t1 {
-        let r = CGRect(x: x(c.editStart), y: vy, width: c.length * z, height: vh)
+      for c in plan.clips where shown(c.editEnd) > t0 && shown(c.editStart) < t1 {
+        let r = CGRect(x: x(c.editStart), y: vy, width: x(c.editEnd) - x(c.editStart), height: vh)
+        if r.width < 0.5 { continue } // a clip cut away entirely, in Final view
         ctx.fill(Path(roundedRect: r, cornerRadius: 8), with: .color(Ink.shell))
         if let strip = model.thumbs[c.source], let first = strip.images.first {
           let thumbW = vh * Double(first.width) / Double(max(1, first.height))
@@ -273,7 +297,7 @@ struct TimelineTile: View {
           ctx.drawLayer { l in
             l.clip(to: Path(roundedRect: r, cornerRadius: 8))
             while sx < min(r.maxX, size.width) {
-              let src = c.inn + (sx - r.minX) / z
+              let src = c.inn + (e(sx) - c.editStart)
               let idx = min(strip.images.count - 1, max(0, Int(src / strip.step)))
               l.draw(Image(decorative: strip.images[idx], scale: 1), in: CGRect(x: sx, y: vy, width: thumbW, height: vh))
               sx += thumbW
@@ -296,7 +320,7 @@ struct TimelineTile: View {
       var path = Path()
       var px = 0.0
       while px < size.width {
-        let et = t0 + px / z
+        let et = e(px)
         if let hit = locate(plan, et), et < plan.editDuration, let p = model.peaks[hit.clip.source], !p.isEmpty {
           let v = Double(p[min(p.count - 1, max(0, Int(hit.sourceTime * 20)))])
           let h = max(1, v * ah * 0.95)
@@ -307,8 +331,8 @@ struct TimelineTile: View {
       ctx.fill(path, with: .color(Ink.faint))
 
       // A clip whose own sound is muted: its waveform is greyed out and marked
-      for c in plan.clips where c.clip.muteAudio == true && c.editEnd > t0 && c.editStart < t1 {
-        let r = CGRect(x: x(c.editStart), y: ay, width: c.length * z, height: ah)
+      for c in plan.clips where c.clip.muteAudio == true && shown(c.editEnd) > t0 && shown(c.editStart) < t1 {
+        let r = CGRect(x: x(c.editStart), y: ay, width: x(c.editEnd) - x(c.editStart), height: ah)
         ctx.fill(Path(r), with: .color(Ink.page.opacity(0.75)))
         ctx.draw(Text(PhosphorCodes.glyph("speaker-slash")).font(.custom("Phosphor-Fill", size: 14)).foregroundStyle(Ink.red), at: CGPoint(x: max(r.minX, 0) + 16, y: ay + ah / 2))
       }
@@ -316,8 +340,10 @@ struct TimelineTile: View {
       // Words
       let wy = lanes.words.lowerBound, wh = lanes.words.upperBound - lanes.words.lowerBound
       for w in model.words {
-        guard let s = w.s, let e = w.e, e > t0, s < t1 else { continue }
-        let r = CGRect(x: x(s), y: wy, width: max(1, (e - s) * z - 1), height: wh)
+        guard let s = w.s, let we = w.e, shown(we) > t0, shown(s) < t1 else { continue }
+        // Final view leaves out the cut words and the words a new take says over: what is heard is what shows.
+        if fin && (w.cut || w.take != nil) { continue }
+        let r = CGRect(x: x(s), y: wy, width: max(1, x(we) - x(s) - 1), height: wh)
         ctx.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(w.cut ? Ink.red.opacity(0.1) : Ink.shell))
         if r.width > 18 {
           ctx.draw(Text(w.text).font(.inter(11)).foregroundStyle(w.cut ? Ink.ghost : Ink.text).strikethrough(w.cut), in: r.insetBy(dx: 4, dy: 5))
@@ -325,8 +351,9 @@ struct TimelineTile: View {
       }
 
       // The words of the added clips and of the voice overs, tinted so they read apart from the main video's
-      for w in model.extraWords where w.e > t0 && w.s < t1 {
-        let r = CGRect(x: x(w.s), y: wy, width: max(1, (w.e - w.s) * z - 1), height: wh)
+      for w in model.extraWords where shown(w.e) > t0 && shown(w.s) < t1 {
+        if fin && x(w.e) - x(w.s) < 1 { continue } // inside a cut
+        let r = CGRect(x: x(w.s), y: wy, width: max(1, x(w.e) - x(w.s) - 1), height: wh)
         ctx.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(Color.purple.opacity(0.12)))
         if r.width > 18 { ctx.draw(Text(w.w).font(.inter(11, italic: true)).foregroundStyle(Ink.text), in: r.insetBy(dx: 4, dy: 5)) }
       }
@@ -336,7 +363,7 @@ struct TimelineTile: View {
       let waiting = plan.rangeCuts.filter { $0.pending == true }.map { Range(s: $0.s, e: $0.e) }
         + model.words.filter { $0.pending }.compactMap { w in w.s.flatMap { s in w.e.map { Range(s: s, e: $0) } } }
       // Every cut in red first, then the waiting ones over them in amber.
-      for (i, cut) in (plan.cuts + waiting).enumerated() where cut.e > t0 && cut.s < t1 {
+      for (i, cut) in (fin ? [] : plan.cuts + waiting).enumerated() where cut.e > t0 && cut.s < t1 {
         let tint = i >= plan.cuts.count ? Ink.amber : Ink.red
         let r = CGRect(x: x(cut.s), y: vy, width: (cut.e - cut.s) * z, height: lanes.words.upperBound - vy)
         ctx.fill(Path(r), with: .color(Ink.page.opacity(0.55)))
@@ -353,7 +380,7 @@ struct TimelineTile: View {
       }
 
       // A hairline under each lane, as the web timeline's rows
-      for y in [lanes.ruler.upperBound + 2, lanes.anim.upperBound + 4, lanes.video.upperBound + 4, lanes.audio.upperBound + 4, lanes.voice.upperBound + 4, lanes.words.upperBound + 4] {
+      for y in [lanes.ruler.upperBound + 2, lanes.anim.upperBound + 4, lanes.filter.upperBound + 4, lanes.video.upperBound + 4, lanes.audio.upperBound + 4, lanes.voice.upperBound + 4, lanes.words.upperBound + 4] {
         ctx.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(Ink.hairline))
       }
     }
@@ -373,10 +400,10 @@ struct FocusBand: View {
         .shimmer(true, onGlyphs: false)
         .clipped()
         .overlay(Rectangle().stroke(Ink.focus.opacity(0.6), lineWidth: 1))
-        .frame(width: max(2, (f.end - f.start) * model.zoom), height: lanes.words.upperBound - lanes.anim.lowerBound)
+        .frame(width: max(2, model.px(f.end) - model.px(f.start)), height: lanes.words.upperBound - lanes.anim.lowerBound)
         .contentShape(Rectangle())
         .help("Claude is editing this part: \(f.action.lowercased()), \(timecode(f.start).components(separatedBy: ".")[0]) to \(timecode(f.end).components(separatedBy: ".")[0])")
-        .offset(x: f.start * model.zoom, y: lanes.anim.lowerBound)
+        .offset(x: model.px(f.start), y: lanes.anim.lowerBound)
         .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { on = true } }
     }
   }
@@ -390,8 +417,8 @@ struct SelectionBand: View {
     if let (a, b) = range {
       Rectangle().fill(Ink.select)
         .overlay(Rectangle().stroke(Ink.focus, lineWidth: 1))
-        .frame(width: max(2, (b - a) * model.zoom), height: lanes.words.upperBound - lanes.video.lowerBound)
-        .offset(x: a * model.zoom, y: lanes.video.lowerBound)
+        .frame(width: max(2, model.px(b) - model.px(a)), height: lanes.words.upperBound - lanes.video.lowerBound)
+        .offset(x: model.px(a), y: lanes.video.lowerBound)
         .allowsHitTesting(false)
     }
   }
@@ -411,7 +438,7 @@ struct RangeMenu: View {
             DirectChat.shared.sendComment(t, on: on, id: res["comment"]?["id"]?.string)
           }
         })
-        .offset(x: max(0, s.s * model.zoom), y: lanes.anim.lowerBound)
+        .offset(x: max(0, model.px(s.s)), y: lanes.anim.lowerBound)
         .id("\(s.s)-\(s.e)")
     }
   }
@@ -424,7 +451,7 @@ struct Playhead: View {
   let follow: (Double) -> Void // scrolls the lanes to an x, keeping how far down they are
 
   var body: some View {
-    let x = clock.time * model.zoom
+    let x = model.px(clock.time)
     ZStack(alignment: .top) {
       Rectangle().fill(Ink.text).frame(width: 2, height: lanes.height)
       RoundedRectangle(cornerRadius: 4).fill(Ink.text).frame(width: 12, height: 20).padding(.top, 4)
@@ -482,7 +509,7 @@ struct AnimationBlock: View {
   // they take priority over the timeline's own drag (seek and select), which starts as soon as the mouse goes down.
   var body: some View {
     let z = model.zoom
-    let start = a.start * z + dx + dStart, end = a.end * z + dx + dEnd
+    let start = model.px(a.start) + dx + dStart, end = model.px(a.end) + dx + dEnd
     let selected = model.selectedAnimation == a.id
     let h = lanes.anim.upperBound - lanes.anim.lowerBound - 4
     let title = ANIMATION_KINDS.first { $0.id == a.kind }?.title ?? a.kind
@@ -628,13 +655,13 @@ struct ClipHitLane: View {
       ForEach(model.plan.clips, id: \.id) { c in
         let label = c.clip.label ?? (c.source == MAIN ? model.loaded.project.main.label : c.source)
         Color.clear
-          .frame(width: max(1, c.length * model.zoom), height: lanes.audio.upperBound - lanes.video.lowerBound)
+          .frame(width: max(1, model.px(c.editEnd) - model.px(c.editStart)), height: lanes.audio.upperBound - lanes.video.lowerBound)
           .contentShape(Rectangle())
           .help("\(c.id) · \(label)\(c.clip.muteAudio == true ? " · sound muted" : "") · \(timecode(c.length)). Click for its settings")
           // A click moves the playhead there and opens the clip's settings in a card floating above it.
           .simultaneousGesture(SpatialTapGesture(coordinateSpace: .local).onEnded { v in
             model.selection = nil; model.selectedWords = nil; model.selectedCut = nil
-            model.seek(c.editStart + v.location.x / model.zoom)
+            model.seek(model.at(model.px(c.editStart) + v.location.x))
           })
           .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named("editor")).onEnded { v in model.show(.clip(c.id), at: v.location) })
           .contextMenu {
@@ -667,7 +694,7 @@ struct ClipHitLane: View {
             Button(role: .destructive) { model.run("delete_clip", ["clip": .string(c.id)]) } label: { Label("Delete clip", systemImage: "trash") }
               .disabled(model.plan.clips.count < 2)
           }
-          .offset(x: c.editStart * model.zoom, y: lanes.video.lowerBound)
+          .offset(x: model.px(c.editStart), y: lanes.video.lowerBound)
       }
     }
   }
@@ -684,12 +711,12 @@ struct VoiceOverLane: View {
     let h = lanes.voice.upperBound - lanes.voice.lowerBound
     ZStack(alignment: .topLeading) {
       Color.clear
-        .frame(width: max(1, model.plan.editDuration * model.zoom), height: h)
+        .frame(width: max(1, model.shownLength * model.zoom), height: h)
         .contentShape(Rectangle())
         .onContinuousHover { if case .active(let p) = $0 { hoverX = p.x } }
         .help("Voice over: right click to lay an audio file here")
         .contextMenu {
-          Button { model.chooseOverlay(at: hoverX / model.zoom, muteClip: nil) } label: { Label("Add audio here…", systemImage: "waveform.badge.plus") }
+          Button { model.chooseOverlay(at: model.at(hoverX), muteClip: nil) } label: { Label("Add audio here…", systemImage: "waveform.badge.plus") }
         }
       ForEach(model.loaded.project.edits.audioOverlays ?? [], id: \.id) { o in OverlayBlock(model: model, o: o, height: h) }
     }
@@ -706,7 +733,8 @@ struct OverlayBlock: View {
 
   var body: some View {
     let z = model.zoom
-    let w = max(12, (o.out - o.inn) * z)
+    let x0 = model.px(o.start)
+    let w = max(12, model.px(o.start + o.out - o.inn) - x0)
     let peaks = model.overlayPeaks[o.file] ?? []
     ZStack(alignment: .leading) {
       RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: NSColor(hex: o.isFace ? 0xc9b8ec : o.isVoice ? 0x8fc79a : 0xf2c48d))) // face purple, voice green, sound effect orange
@@ -715,7 +743,7 @@ struct OverlayBlock: View {
         var path = Path()
         var px = 0.0
         while px < size.width {
-          let t = o.inn + px / z
+          let t = o.inn + (model.at(x0 + px) - o.start)
           let v = Double(peaks[min(peaks.count - 1, max(0, Int(t * 20)))]) * min(1.5, o.gain)
           let bh = max(1, min(size.height - 4, v * (size.height - 4)))
           path.addRect(CGRect(x: px, y: (size.height - bh) / 2, width: 1.5, height: bh))
@@ -743,7 +771,7 @@ struct OverlayBlock: View {
     .contextMenu {
       Text(name)
       Menu("Volume") {
-        ForEach([0.25, 0.5, 0.75, 1, 1.5, 2], id: \.self) { g in
+        ForEach([0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10], id: \.self) { g in
           Button { model.run("update_audio_overlay", ["id": .string(o.id), "gain": .number(g)]) } label: {
             if abs(o.gain - g) < 0.01 { Label("\(Int(g * 100))%", systemImage: "checkmark") } else { Text("\(Int(g * 100))%") }
           }
@@ -760,6 +788,208 @@ struct OverlayBlock: View {
       Divider()
       Button(role: .destructive) { model.run("delete_audio_overlay", ["id": .string(o.id)]) } label: { Label("Remove", systemImage: "trash") }
     }
-    .offset(x: o.start * z + dx)
+    .offset(x: x0 + dx)
+  }
+}
+
+// The Music layer (Sankalp, 24 Nov 2026): the music bed under the whole reel, its waveform in the final reel's time, so in
+// the full view a cut has no music in it. Click or drag it to slip the song: the whole song shows faintly around the part
+// that plays, and dragging moves the song under the reel, which stays put. Each let go saves the start, so playing plays
+// it; a click outside the layer or Return ends the slip, Escape puts the song back where it was. A YouTube link dragged
+// from a browser onto the layer becomes the music.
+struct MusicLane: View {
+  @ObservedObject var model: EditorModel
+  @Environment(\.lanes) private var lanes
+  @State private var dragFrom: Double? = nil
+  @State private var inside = false
+  @State private var monitor: Any? = nil
+  @State private var dropping = false
+
+  var body: some View {
+    let h = lanes.music.upperBound - lanes.music.lowerBound
+    let reelW = max(1, model.px(model.plan.editDuration))
+    ZStack(alignment: .topLeading) {
+      if let m = model.music, let ms = model.musicSettings {
+        let start = model.musicStart
+        let slipping = model.slip != nil
+        // The whole song, faint, while it is slipped.
+        if slipping {
+          let x0 = model.xOfPlay(-start), x1 = model.xOfPlay(m.length - start)
+          wave(m.peaks, from: x0, to: x1, start: start, color: Ink.muted.opacity(0.35))
+            .frame(width: max(1, x1 - x0), height: h)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Ink.sunken))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .offset(x: x0)
+            .allowsHitTesting(false)
+        }
+        // The part that plays, under the reel.
+        ZStack(alignment: .topLeading) {
+          RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: NSColor(hex: 0xb9d3f5)).opacity(ms.mute ? 0.4 : 1))
+          wave(m.peaks, from: 0, to: reelW, start: start, color: Color(nsColor: NSColor(hex: 0x2f5f9e, alpha: 0.5)))
+          HStack(spacing: 4) {
+            Icon("music-notes", size: 12)
+            Text(label(m, ms, start)).lineLimit(1)
+          }
+          .font(.inter(12, .medium)).foregroundStyle(Ink.strong).padding(.horizontal, 8).padding(.top, 4)
+        }
+        .frame(width: reelW, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(slipping ? Ink.strong : Color.clear, lineWidth: 1.5))
+        .contentShape(Rectangle())
+        .onTapGesture { model.beginSlip() }
+        .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .global).onChanged { g in
+          model.beginSlip()
+          let from = dragFrom ?? model.musicStart
+          dragFrom = from
+          model.slipTo(from - g.translation.width / model.zoom) // the song follows the pointer: dragging right starts it earlier
+        }.onEnded { _ in dragFrom = nil; model.saveSlip() })
+        .help("\(m.path.split(separator: "/").last.map(String.init) ?? "Music"). Click or drag to choose the part of the song that plays; click outside to place it")
+        .contextMenu { menu(ms) }
+        if slipping {
+          Text("Drag to choose the part of the song that plays. Click outside to place it, Esc to undo")
+            .font(.inter(11)).foregroundStyle(Ink.faint)
+            .offset(x: 8, y: h + 1)
+            .allowsHitTesting(false)
+        }
+      } else {
+        // No music yet: the empty layer offers a link, or says the link is downloading.
+        HStack(spacing: 8) {
+          if let l = model.musicLoading { Spinner(size: 12); Text(l).font(.inter(12)).foregroundStyle(Ink.secondary) }
+          else {
+            Icon("youtube-logo", size: 14).foregroundStyle(Ink.muted)
+            Text("Add music from a YouTube link, or drop a link here").font(.inter(12)).foregroundStyle(Ink.faint)
+          }
+        }
+        .padding(.horizontal, 12)
+        .frame(width: reelW, height: h, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .contentShape(Rectangle())
+        .onTapGesture { if model.musicLoading == nil { model.prompt = .musicLink } }
+        .contextMenu {
+          Button { model.prompt = .musicLink } label: { Label("Music from a YouTube link…", systemImage: "link") }
+          Button { model.chooseMusicFile() } label: { Label("Music from a file…", systemImage: "music.note") }
+        }
+      }
+      if model.music != nil, let l = model.musicLoading {
+        HStack(spacing: 8) { Spinner(size: 12); Text(l).font(.inter(12)).foregroundStyle(Ink.secondary) }
+          .padding(.horizontal, 8).padding(.vertical, 4)
+          .background(Capsule().fill(Ink.raised)).overlay(Capsule().strokeBorder(Ink.border, lineWidth: 1))
+          .offset(x: 8, y: 8).allowsHitTesting(false)
+      }
+    }
+    .frame(width: reelW, height: h, alignment: .topLeading)
+    .overlay { if dropping { RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.focus, lineWidth: 2).allowsHitTesting(false) } }
+    .onHover { inside = $0 }
+    .onDrop(of: [.url], isTargeted: $dropping) { providers in
+      _ = providers.first?.loadObject(ofClass: URL.self) { u, _ in
+        guard let u, !u.isFileURL else { return }
+        Task { @MainActor in model.addMusic(link: u.absoluteString) }
+      }
+      return true
+    }
+    .offset(y: lanes.music.lowerBound)
+    // While slipping, a click anywhere outside the layer places the song, Return too, and Escape puts it back.
+    .onChange(of: model.slip != nil) { _, on in
+      if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
+      guard on else { return }
+      monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { e in
+        MainActor.assumeIsolated {
+          if e.type == .keyDown {
+            if e.keyCode == 53 { model.endSlip(keep: false); return nil }
+            if e.keyCode == 36 || e.keyCode == 76 { model.endSlip(keep: true); return nil }
+            return e
+          }
+          if !inside { model.endSlip(keep: true) }
+          return e
+        }
+      }
+    }
+    .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
+  }
+
+  // The song's waveform from x0 to x1 on the timeline, each point at the moment of the song it plays.
+  func wave(_ peaks: [Float], from x0: Double, to x1: Double, start: Double, color: Color) -> some View {
+    Canvas { ctx, size in
+      guard !peaks.isEmpty else { return }
+      var path = Path()
+      var px = 0.0
+      var last = -1.0
+      while px < size.width {
+        let w = model.playAt(x0 + px)
+        // In the full view a cut does not move the reel's clock on: no music is drawn there.
+        if w - last > 0.0001 || model.finalView {
+          let t = start + w
+          if t >= 0, Int(t * 20) < peaks.count {
+            let v = Double(peaks[max(0, Int(t * 20))])
+            let bh = max(1, min(size.height - 8, v * (size.height - 8)))
+            path.addRect(CGRect(x: px, y: (size.height - bh) / 2 + 4, width: 1.5, height: bh))
+          }
+        }
+        last = w
+        px += 2
+      }
+      ctx.fill(path, with: .color(color))
+    }
+    .allowsHitTesting(false)
+  }
+
+  func label(_ m: (path: String, peaks: [Float], length: Double), _ ms: MusicSettings, _ start: Double) -> String {
+    let name = ((m.path as NSString).lastPathComponent as NSString).deletingPathExtension.replacingOccurrences(of: #" \[[A-Za-z0-9_-]{6,}\]$"#, with: "", options: .regularExpression)
+    let tc = { (x: Double) in timecode(x).components(separatedBy: ".")[0] }
+    return "\(name) · \(tc(start)) to \(tc(min(m.length, start + model.reelSeconds))) of \(tc(m.length)) · \(Int((ms.gain * 100).rounded()))%\(ms.mute ? ", muted" : "")"
+  }
+
+  @ViewBuilder func menu(_ ms: MusicSettings) -> some View {
+    Button { model.beginSlip() } label: { Label("Choose the part that plays", systemImage: "arrow.left.and.right") }
+    Button { model.run("set_music", ["start": .number(0), "end": .number(0)]) } label: { Label("Start from the song's beginning", systemImage: "backward.end") }
+    Menu("Volume") {
+      ForEach([0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1], id: \.self) { g in
+        Button { model.run("set_music", ["gain": .number(g)]) } label: {
+          if abs(ms.gain - g) < 0.005 { Label("\(Int(g * 100))%", systemImage: "checkmark") } else { Text("\(Int(g * 100))%") }
+        }
+      }
+    }
+    Menu("Fade in") { ForEach([0.0, 0.5, 1, 2, 3], id: \.self) { f in Button { model.run("set_music", ["fadeIn": .number(f)]) } label: { if abs(ms.fadeIn - f) < 0.01 { Label(f == 0 ? "None" : "\(f.formatted()) s", systemImage: "checkmark") } else { Text(f == 0 ? "None" : "\(f.formatted()) s") } } } }
+    Menu("Fade out") { ForEach([0.0, 1, 2.5, 4, 6], id: \.self) { f in Button { model.run("set_music", ["fadeOut": .number(f)]) } label: { if abs(ms.fadeOut - f) < 0.01 { Label(f == 0 ? "None" : "\(f.formatted()) s", systemImage: "checkmark") } else { Text(f == 0 ? "None" : "\(f.formatted()) s") } } } }
+    Button { model.run("set_music", ["mute": .bool(!ms.mute)]) } label: { Label(ms.mute ? "Unmute" : "Mute", systemImage: ms.mute ? "speaker.wave.2" : "speaker.slash") }
+    Divider()
+    Button { model.prompt = .musicLink } label: { Label("Replace from a YouTube link…", systemImage: "link") }
+    Button { model.chooseMusicFile() } label: { Label("Replace with a file…", systemImage: "music.note") }
+    Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: model.music?.path ?? "")]) } label: { Label("Show in Finder", systemImage: "folder") }
+    Divider()
+    Button(role: .destructive) { model.run("set_music", ["none": .bool(true)]) } label: { Label("Remove the music", systemImage: "trash") }
+  }
+}
+
+// The Filter layer (Sankalp, 24 Nov 2026): the filter over the whole reel as one block, its name and strength; a click
+// opens the filters with a picture of each on the frame at the playhead.
+struct FilterLane: View {
+  @ObservedObject var model: EditorModel
+  @Environment(\.lanes) private var lanes
+
+  var body: some View {
+    let h = lanes.filter.upperBound - lanes.filter.lowerBound
+    let w = max(1, model.px(model.plan.editDuration))
+    let f = model.loaded.project.edits.filter
+    let kind = f.flatMap { Filters.kind($0.id) }
+    HStack(spacing: 6) {
+      Icon("aperture", size: 12)
+      if let kind, let f { Text("\(kind.name)\(f.strength < 100 ? ", \(Int(f.strength))%" : "")").font(.inter(12, .medium)) }
+      else { Text("No filter. Click to pick one of \(Filters.all.count)").font(.inter(12)) }
+    }
+    .foregroundStyle(kind == nil ? Ink.faint : Ink.strong)
+    .padding(.horizontal, 8)
+    .frame(width: w, height: h, alignment: .leading)
+    .background {
+      if kind != nil { RoundedRectangle(cornerRadius: 8).fill(LinearGradient(colors: [Color(nsColor: NSColor(hex: 0xf3d9c4)), Color(nsColor: NSColor(hex: 0xd6d4f5))], startPoint: .leading, endPoint: .trailing)) }
+      else { RoundedRectangle(cornerRadius: 8).strokeBorder(Ink.border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+    }
+    .contentShape(Rectangle())
+    .onTapGesture(coordinateSpace: .named("editor")) { at in model.show(.filters, at: at) }
+    .help(kind.map { "\($0.name): \($0.blurb). Click to change it" } ?? "Pick a filter for the whole reel")
+    .contextMenu {
+      if f != nil { Button(role: .destructive) { model.run("set_video_filter", ["filter": .string("none")]) } label: { Label("Remove the filter", systemImage: "xmark") } }
+    }
+    .offset(y: lanes.filter.lowerBound)
   }
 }

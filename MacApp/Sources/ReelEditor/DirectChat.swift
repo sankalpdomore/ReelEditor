@@ -21,6 +21,7 @@ struct DirectMessage: Identifiable, Codable, Equatable {
   var t = Date()
   var tool: String? = nil // for a tool Claude ran: its name, and what it worked on (a range, a paragraph)
   var detail: String? = nil
+  var files: [String]? = nil // the images, PDFs, audio and video given with a message of his (ChatFiles)
 }
 
 // What this chat has used since it was last cleared (Sankalp, 2 Nov 2026), shown above the chat's input: the tokens of
@@ -71,6 +72,7 @@ struct ChatUsage: Codable, Equatable {
   var madeOwnRules = false // Claude gave the project a rules folder of its own in this turn
   var interrupting: DispatchWorkItem?
   var queuedComments: [(shown: String, extra: String)] = []
+  var pending: [URL] = [] { willSet { owner?.changed(self) } } // files given for the next message, kept per project
   var recovered = false // this request already restarted Claude once because its context was full
   // The tokens of the turn running now, counted from each API call as Claude makes it (Sankalp, 5 Nov 2026), so the chat
   // shows them while Claude works instead of one big number at the end. Keyed by the call's message id, since every
@@ -146,6 +148,37 @@ struct ChatUsage: Codable, Equatable {
   // What the chat has used with the turn running now, read by the usage row every 5 seconds while Claude works.
   var usageNow: ChatUsage { var u = front.usage; u.add(front.liveUsage); return u }
   var fiveHour: (chat: Double, account: Double, resets: Date?)? { front.fiveHour }
+  var attachments: [URL] { front.pending }
+  var typing = false // the chat's message field has the keyboard, so Cmd V with an image on the clipboard attaches it
+
+  // Files given to the chat (dropped, picked or pasted, Sankalp, 24 Nov 2026): .md and .txt are rule books as before;
+  // images, PDFs, audio and video wait under the message field and go with the next message; anything else is refused.
+  func attach(_ urls: [URL]) {
+    let rules = urls.filter { Rules.EXTENSIONS.contains($0.pathExtension.lowercased()) }
+    if !rules.isEmpty { addRuleFiles(rules) }
+    let s = front
+    var refused: [String] = []
+    for u in urls where !Rules.EXTENSIONS.contains(u.pathExtension.lowercased()) {
+      guard ChatFiles.kind(u) != nil else { refused.append(u.lastPathComponent); continue }
+      do { s.pending.append(try ChatFiles.keep(u, key: s.key)) }
+      catch { append("error", "Could not attach \(u.lastPathComponent): \(error)") }
+    }
+    if !refused.isEmpty { append("error", "Images, PDFs, audio and video can be sent to Claude, and .md or .txt rule books saved: \(refused.joined(separator: ", ")) not added.") }
+  }
+  func unattach(_ u: URL) { front.pending.removeAll { $0 == u } }
+
+  // Cmd V in the message field with files or an image on the clipboard and no text: they are attached. True when it
+  // took the paste, so the field does not get it too.
+  func pasteFiles() -> Bool {
+    let pb = NSPasteboard.general
+    if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty,
+       urls.allSatisfy({ ChatFiles.kind($0) != nil }) {
+      attach(urls); return true
+    }
+    guard pb.string(forType: .string) == nil, let img = NSImage(pasteboard: pb) else { return false }
+    do { front.pending.append(try ChatFiles.keep(image: img, key: front.key)) } catch { append("error", "\(error)") }
+    return true
+  }
 
   // Whether a project's Claude is working on what it was asked, for the editor to hold Sankalp's edits meanwhile.
   func isWorking(_ project: String) -> Bool { sessions[project]?.state == "thinking" }
@@ -236,6 +269,10 @@ struct ChatUsage: Codable, Equatable {
     NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
       Task { @MainActor in DirectChat.shared.reloadRules() }
     }
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+      guard e.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, e.charactersIgnoringModifiers == "v" else { return e }
+      return MainActor.assumeIsolated { DirectChat.shared.typing && DirectChat.shared.pasteFiles() ? nil : e }
+    }
     // REEL_EDITOR_DIRECT_SAY=<text> sends one message a few seconds after launch, for checking the direct chat end to end.
     if let say = ProcessInfo.processInfo.environment["REEL_EDITOR_DIRECT_SAY"] {
       DispatchQueue.main.asyncAfter(deadline: .now() + 3) { DirectChat.shared.send(say, context: AppModel.shared.screenContext()) }
@@ -279,6 +316,19 @@ struct ChatUsage: Codable, Equatable {
   other projects in sharedWith, call make_project_rules_folder for it first. Then follow the new rules. A cut he asks for here may be \
   made with approved true. Never export unless he asks. Answer in a few plain lines, say where in the reel to look, and \
   never use the em dash character.
+
+  He can give you images, screenshots and PDFs with a message: you see them in the message itself. Audio and video \
+  he gives come as a path, which add_audio_overlay, add_clip and replace_audio take. A YouTube or YouTube Music link \
+  for music goes to add_music_from_link, which downloads it and makes it the music under the whole reel; he slips it \
+  on the Music layer, or you set the part that plays with set_music start. Filters over the picture are \
+  set_video_filter, list_video_filters names the 20 of them. Caption looks come from list_caption_presets (25 styles \
+  from Subtle, four with a giant word behind him) through set_caption_style preset. When he asks for highlights or \
+  key words in the captions, read get_caption_style lines true and pick them with highlight_caption_words and a \
+  short reason: numbers, prices and dates first, then names and places, then the punchline, one a line. The captions \
+  read the footage: lines break at hard cuts (splitAtCuts), get a soft shadow or band where it is bright or busy \
+  (legibility), move off his face and hands with avoidFace, and take an accent from the footage when a colour is \
+  auto; letters flip (flip), type (type) or the giant word climbs out from behind him (rise). get_caption_style \
+  lines true shows each line's place and help.
 
   You have no shell and no file reader, only these tools, and they cover everything the rule books ask for: \
   get_project leaves out a long transcript, so read the words with get_words, a page at a time (nextStart gives the \
@@ -476,18 +526,31 @@ struct ChatUsage: Codable, Equatable {
   }
 
   // extra goes to Claude after the message but is not shown in the chat.
-  func send(_ text: String, context: String, extra: String = "", to chat: ChatSession? = nil, shown: Bool = true) {
+  // files go with it: images and PDFs for Claude to see, audio and video by their path (ChatFiles).
+  func send(_ text: String, context: String, extra: String = "", to chat: ChatSession? = nil, shown: Bool = true, files: [URL] = []) {
     let s = chat ?? front
     let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !t.isEmpty else { return }
+    guard !t.isEmpty || !files.isEmpty else { return }
+    var blocks: [[String: Any]] = [], given: [String] = []
+    for f in files {
+      do {
+        if let b = try ChatFiles.block(f) { blocks.append(b); given.append("\(ChatFiles.name(f.path)), shown to you here, saved at \(f.path)") }
+        else { given.append("\(ChatFiles.name(f.path)), an audio or video file at \(f.path), which the tools take by this path") }
+      } catch { append("error", "Could not send \(f.lastPathComponent): \(error)", to: s); return }
+    }
     if s.proc == nil { start(s) }
     guard let input = s.input else { return }
-    if shown { append("you", t, to: s); s.recovered = false }
+    if shown {
+      var m = DirectMessage(role: "you", text: t); if !files.isEmpty { m.files = files.map(\.path) }
+      s.messages.append(m); s.save(); s.recovered = false
+      if chat == nil || chat === front { s.pending = [] }
+    }
     // A project whose rules folder is not the one this conversation started with: Claude is pointed at its rules.
     var screen = context
     if let p = s.project { let d = Rules.dir(for: p).path; if d != s.rulesSent { screen += ", its rule books are in \(d), not the ones you started with: read them with get_rules project \(p) before editing it" } }
     if !s.rulesAdded.isEmpty { screen += ", new rule books were added since you started (\(s.rulesAdded.joined(separator: ", "))): read them with get_rules\(s.project.map { " project \($0)" } ?? "") and follow them"; s.rulesAdded = [] }
-    let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": "[On screen: \(screen)]\n\n\(t)\(extra)"]]
+    let body = "[On screen: \(screen)]\n\n\(t.isEmpty ? "(no words, only files)" : t)" + (given.isEmpty ? "" : "\n\n[Files given with this message: " + given.joined(separator: "; ") + "]") + extra
+    let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": blocks.isEmpty ? body as Any : ([["type": "text", "text": body]] + blocks) as Any]]
     guard let data = try? JSONSerialization.data(withJSONObject: line) else { return }
     input.write(data + Data([0x0A]))
     s.state = "thinking"

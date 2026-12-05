@@ -52,7 +52,7 @@ public struct Clip: Codable, Equatable, Sendable {
 }
 
 // An audio file laid over the reel on a layer of its own, Voice over (the web editor's EdlAudioOverlay): file is its path, only
-// ever read, start the edit time where it begins, in and out the seconds of the file that play, gain 0 to 2, duration the
+// ever read, start the edit time where it begins, in and out the seconds of the file that play, gain 0 to 10, duration the
 // whole file. It stays at its edit time and follows the cuts like the clips' own sound; a ripple (a clip deleted, trimmed or
 // put in before it) moves it with the picture that follows.
 // window makes it a video overlay (the web editor's Face layer): its file is a video, its sound is the overlay's sound and its
@@ -116,6 +116,7 @@ public struct Edl: Codable, Equatable, Sendable {
   // Ported from the web editor after 23 Oct 2026. Every one of these is a setting or a record, not an undo step.
   public var pendingWords: [Int]? = nil // the words of deleted cut from the chat and not approved yet
   public var look: ReelLook? = nil // the look of the reel's picture (set_video_look)
+  public var filter: ReelFilter? = nil // a filter over the whole picture, on top of the look (set_video_filter)
   public var music: MusicSettings? = nil // the music bed (set_music)
   public var voiceGain: Double? = nil // all the voices together, 0 to 10, 1 (nil) is as recorded
   public var voiceEq: AudioEq? = nil // the bass and treble of all the voices together
@@ -123,6 +124,7 @@ public struct Edl: Codable, Equatable, Sendable {
   public var captionStyle: TextStyle? = nil // the captions' own look, laid over the default (Captions.swift); part of undo
   public var captionHides: [CaptionHide]? = nil // stretches with no captions, edit seconds; part of undo
   public var captionRewrites: [CaptionRewrite]? = nil // stretches whose captions say other words, the sound untouched; part of undo
+  public var captionEmphasis: [CaptionEmphasis]? = nil // words given the highlight look by hand or by Claude, or kept from it; part of undo
   public var caption: String? = nil // the caption to post with the reel
   public var status: String? = nil // draft (nil) or live
   public var posts: [ReelPost]? = nil // where the reel was published: a link per post (add_post_link)
@@ -429,7 +431,7 @@ public func humanClipLabel(_ fileName: String) -> String {
   return text.isEmpty ? last : text.prefix(1).uppercased() + text.dropFirst()
 }
 
-// The audio overlays cleaned: a file, a start of 0 or more, a part at least MIN_CLIP long, a gain of 0 to 2, sorted by
+// The audio overlays cleaned: a file, a start of 0 or more, a part at least MIN_CLIP long, a gain of 0 to 10, sorted by
 // start, each with an id (o1, o2 and so on).
 public func normalizeOverlays(_ list: [AudioOverlay]) -> [AudioOverlay] {
   var clean = list.filter { !$0.file.isEmpty && $0.duration > MIN_CLIP && $0.start >= 0 }.map { x -> AudioOverlay in
@@ -438,7 +440,7 @@ public func normalizeOverlays(_ list: [AudioOverlay]) -> [AudioOverlay] {
     o.inn = round3(max(0, min(x.inn, o.duration - MIN_CLIP)))
     o.out = max(x.out > o.inn + MIN_CLIP / 2 ? round3(min(x.out, o.duration)) : o.duration, round3(o.inn + MIN_CLIP))
     o.start = round3(x.start)
-    o.gain = round3(max(0, min(2, x.gain)))
+    o.gain = round3(max(0, min(10, x.gain)))
     let label = x.label.trimmingCharacters(in: .whitespaces)
     o.label = label.isEmpty ? (x.file as NSString).lastPathComponent : String(label.prefix(80))
     o.window = normalizeWindow(x.window)
@@ -723,7 +725,7 @@ private func findOverlay(_ edl: Edl, _ id: String) throws -> AudioOverlay {
 private func checkOverlay(_ o: AudioOverlay) throws {
   if o.start < 0 { throw EdlError("invalid_range", "start has to be a number of seconds from 0, in edit time") }
   if o.inn < 0 || o.out - o.inn < MIN_CLIP || o.out > o.duration + EPS { throw EdlError("invalid_range", "in and out have to be inside the file, which is \(round3(o.duration)) s long, and at least \(MIN_CLIP) s apart") }
-  if o.gain < 0 || o.gain > 2 { throw EdlError("invalid_gain", "gain is 0 to 2, 1 is the file as it is") }
+  if o.gain < 0 || o.gain > 10 { throw EdlError("invalid_gain", "gain is 0 to 10 (1000 percent), 1 is the file as it is") }
 }
 
 // Lays an audio file over the reel from an edit time.

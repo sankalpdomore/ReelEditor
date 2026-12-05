@@ -20,8 +20,13 @@ final class ReelScene: @unchecked Sendable {
   let faces: [Face]
   let reelLook: ReelLook?
   let perLayerLook: Bool // a clip has a look of its own or none: each layer gets its own, else the reel's look covers the frame
-  init(render: CGSize, speed: Double, mainTrack: CMPersistentTrackID, main: [MainPiece], faces: [Face], reelLook: ReelLook?, perLayerLook: Bool) {
+  let filter: ReelFilter? // over the whole frame, after the looks (Filters)
+  let behind: [BehindPiece] // the captions' giant words behind the speaker (Behind)
+  let captions: CaptionSetup? // captions whose letters move frame by frame, drawn here over everything (Captions.drawFrame)
+  init(render: CGSize, speed: Double, mainTrack: CMPersistentTrackID, main: [MainPiece], faces: [Face], reelLook: ReelLook?, perLayerLook: Bool, filter: ReelFilter? = nil, behind: [BehindPiece] = [],
+       captions: CaptionSetup? = nil) {
     self.render = render; self.speed = speed; self.mainTrack = mainTrack; self.main = main; self.faces = faces; self.reelLook = reelLook; self.perLayerLook = perLayerLook
+    self.filter = filter; self.behind = behind; self.captions = captions
   }
 }
 
@@ -44,10 +49,10 @@ func ciTransform(_ t: CGAffineTransform, inH: CGFloat, outH: CGFloat) -> CGAffin
   CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: inH).concatenating(t).concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: outH))
 }
 
-enum LookFilter {
+public enum LookFilter {
   // The look on an image, cropped back to `rect`. The same mapping as lib/reel-look.ts: the light scaled by brightness and
   // exposure, contrast and saturation as factors, the temperature tinted warm or cool, an unsharp mask and a vignette.
-  static func apply(_ img: CIImage, _ l: ReelLook, rect: CGRect, unit: CGFloat) -> CIImage {
+  public static func apply(_ img: CIImage, _ l: ReelLook, rect: CGRect, unit: CGFloat) -> CIImage {
     var out = img
     let g = CGFloat(l.gain)
     if abs(g - 1) > 0.001 {
@@ -116,6 +121,8 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
       img = img.cropped(to: rect)
       if s.perLayerLook, let piece, !piece.lookOff, let look = piece.look ?? s.reelLook { img = LookFilter.apply(img, look, rect: rect, unit: unit) }
       frame = img.composited(over: frame)
+      // The giant caption word behind the speaker: over the picture, the person cut out of it laid back on top.
+      if !s.behind.isEmpty { frame = Behind.draw(frame, person: img, s.behind, at: t) }
     }
     for f in s.faces {
       guard let piece = f.pieces.first(where: { t >= $0.t0 - 0.0005 && t < $0.t1 + 0.0005 }), let src = source(f.track) else { continue }
@@ -123,6 +130,8 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
       frame = face(f, src, local: local, scene: s, unit: unit).composited(over: frame)
     }
     if !s.perLayerLook, let look = s.reelLook { frame = LookFilter.apply(frame, look, rect: rect, unit: unit) }
+    if let f = s.filter { frame = Filters.apply(frame, f, rect: rect, unit: unit, t: t) }
+    if let c = s.captions { frame = Captions.drawFrame(frame, c, at: t) }
     return frame.cropped(to: rect)
   }
 

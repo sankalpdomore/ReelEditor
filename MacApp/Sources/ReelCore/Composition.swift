@@ -17,7 +17,7 @@ public final class ReelComposition: @unchecked Sendable {
   public let plan: Plan
   public let music: Bool // a music bed plays
   public let faces: Int // face (and video layer) windows drawn
-  public let customCompositor: Bool // drawn by ReelCompositor (a look, a placed clip or a face window)
+  public let customCompositor: Bool // drawn by ReelCompositor (a look, a filter, a placed clip or a face window)
 
   init(composition: AVMutableComposition, videoComposition: AVMutableVideoComposition, audioMix: AVMutableAudioMix?, renderSize: CGSize, duration: Double, speed: Double, plan: Plan,
        music: Bool = false, faces: Int = 0, customCompositor: Bool = false) {
@@ -56,7 +56,9 @@ public enum Compose {
     return hit.map { lib.appendingPathComponent($0) }
   }
 
-  public static func build(_ l: Loaded) async throws -> ReelComposition {
+  // `captions` overrides the project's own choice to burn the captions in, for one export. `footage` false leaves the
+  // frames the captions read (Footage) to be looked at later (the app does it in the background), true looks first.
+  public static func build(_ l: Loaded, captions: Bool? = nil, footage: Bool = true) async throws -> ReelComposition {
     let plan = l.plan
     let edl = l.project.edits
     let speed = speedOf(edl)
@@ -161,7 +163,13 @@ public enum Compose {
     vc.frameDuration = CMTime(value: 1, timescale: 30)
     let reelLook = normalizeLook(edl.look)
     let perLayer = plan.segments.contains { $0.look != nil || $0.lookOff == true }
-    let custom = reelLook != nil || perLayer || plan.segments.contains { $0.place != nil } || !faceTracks.isEmpty
+    let filter = Filters.normalize(edl.filter)
+    if footage { await Captions.lookAtFootage(l, plan, speed: speed, frame: render) }
+    let burn = captions ?? exportFlags(edl, hasWords: l.hasAnyWords).captions
+    let setup = Captions.setup(l, plan, speed: speed, frame: render)
+    let behind = await Behind.pieces(l, plan, speed: speed, render: render, setup: setup, captions: burn)
+    let captionFrames = burn && Captions.drawnByCompositor(setup.style) && !setup.lines.isEmpty ? setup : nil
+    let custom = reelLook != nil || filter != nil || !behind.isEmpty || captionFrames != nil || perLayer || plan.segments.contains { $0.place != nil } || !faceTracks.isEmpty
     if custom {
       let main = placed.map { p in
         ReelScene.MainPiece(t0: sc(p.start).seconds, t1: sc(p.start + p.duration).seconds, transform: ciTransform(p.transform, inH: p.natural.height, outH: render.height),
@@ -171,7 +179,7 @@ public enum Compose {
         ReelScene.Face(track: f.track.trackID, orient: ciTransform(f.transform, inH: f.natural.height, outH: f.size.height), natural: f.natural, window: f.overlay.window!,
                        pieces: f.pieces.map { ReelScene.FacePiece(t0: $0.outStart / speed, t1: ($0.outStart + $0.len) / speed, local0: $0.fileIn - f.overlay.inn) })
       }
-      let scene = ReelScene(render: render, speed: speed, mainTrack: vTrack.trackID, main: main, faces: faces, reelLook: reelLook, perLayerLook: perLayer)
+      let scene = ReelScene(render: render, speed: speed, mainTrack: vTrack.trackID, main: main, faces: faces, reelLook: reelLook, perLayerLook: perLayer, filter: filter, behind: behind, captions: captionFrames)
       vc.customVideoCompositorClass = ReelCompositor.self
       vc.instructions = [ReelInstruction(timeRange: covered, scene: scene)]
     } else {

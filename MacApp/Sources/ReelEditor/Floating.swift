@@ -15,7 +15,7 @@ struct FloatingLayer: View {
   var body: some View {
     if let f = model.floating {
       let below = f == .project || f == .chat
-      let width: CGFloat = f == .project ? 460 : f == .chat ? 420 : f == .captions ? 420 : 380
+      let width: CGFloat = f == .project ? 460 : f == .chat ? 420 : f == .captions || f == .filters ? 420 : 380
       let at = below ? headAnchor : model.floatingAt
       let x = below ? max(16, at.x - width) : min(max(16, at.x - width / 2), size.width - width - 16)
       let room = below ? size.height - at.y - 24 : at.y - 24
@@ -35,6 +35,7 @@ struct FloatingLayer: View {
           case .overlay(let id): OverlaySettings(model: model, overlayId: id)
           case .captions: CaptionsCard(model: model)
           case .voice: VoiceCard(model: model)
+          case .filters: FiltersCard(model: model)
           }
         }
         .frame(width: width)
@@ -58,6 +59,7 @@ struct FloatingLayer: View {
       return ("\(clipName(id))\(c.map { ", " + ($0.clip.label ?? ($0.source == MAIN ? model.loaded.project.main.label : $0.source)) } ?? "")", "film-strip")
     case .captions: return ("Captions", "closed-captioning")
     case .voice: return ("Voice", "speaker-high")
+    case .filters: return ("Filters", "aperture")
     case .overlay(let id):
       let o = model.loaded.project.edits.audioOverlays?.first { $0.id == id }
       return ((o?.isFace == true ? "Face, " : "Voice over, ") + (o?.label ?? id), o?.isFace == true ? "user-square" : "waveform")
@@ -158,12 +160,15 @@ struct ClipSettings: View {
   }
 }
 
-// A voice or face overlay's settings: its name, its volume, whether it is a voice or a sound effect, its words, and
-// splitting or removing it.
+// A voice or face overlay's settings: its name, its volume, whether it is a voice or a sound effect, its words, splitting
+// or removing it, and a comment for Claude on it, such as to match its volume to the voice around it (Sankalp, 23 Nov 2026).
 struct OverlaySettings: View {
   @ObservedObject var model: EditorModel
   let overlayId: String
   @State private var name = ""
+  @State private var commenting = false
+  @State private var note = ""
+  @FocusState private var typing: Bool
 
   var body: some View {
     if let o = model.loaded.project.edits.audioOverlays?.first(where: { $0.id == overlayId }) {
@@ -176,26 +181,112 @@ struct OverlaySettings: View {
             if name != o.label && !name.isEmpty { Button("Save") { rename() }.pill(.primary, .xs) }
           }
         }
-        ValueSlider(label: "Volume", range: 0...2, step: 0.05, format: { "\(Int(($0 * 100).rounded()))%" }, value: o.gain) {
-          model.run("update_audio_overlay", ["id": .string(o.id), "gain": .number($0)])
+        // Up to 1000% with the Voice card's steps, its own volume on top of all the voices' (Sankalp, 23 Nov 2026).
+        VStack(alignment: .leading, spacing: 8) {
+          ValueSlider(label: "Volume", range: 0...10, step: 0.05, format: { "\(Int(($0 * 100).rounded()))%" }, value: o.gain) { setGain(o, $0) }
+          FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0], id: \.self) { g in
+              Button { setGain(o, g) } label: { Text(verbatim: "\(Int(g * 100))%") }.pill(abs(o.gain - g) < 0.001 ? .primary : .outline, .xs).fixedSize()
+            }
+          }
+          if o.gain > 1 { Note("Above 100% a limiter holds the peaks, so it gets louder without crackling.") }
         }
         Toggle("A voice (raised with the voice volume)", isOn: Binding(get: { o.sound != true }, set: { model.run("update_audio_overlay", ["id": .string(o.id), "sound": .bool(!$0)]) }))
           .toggleStyle(.pillSwitch)
-        HStack(spacing: 8) {
-          Button { model.run("transcribe_source", ["overlay": .string(o.id)]) } label: { IconLabel("Its words", icon: "chat-text", size: 12) }.pill(.outline, .xs)
-          Button { model.run("split_overlay", ["id": .string(o.id), "at": .number(round3(model.clock.time))]) } label: { IconLabel("Split", icon: "arrows-split", size: 12) }.pill(.outline, .xs)
-            .help("Split it at the playhead")
-            .disabled(!(model.clock.time > o.start && model.clock.time < end))
-          Spacer()
-          Button { model.run("delete_audio_overlay", ["id": .string(o.id)]); model.closeFloating() } label: { IconLabel("Remove", icon: "trash", size: 12) }.pill(.outline, .xs)
+        if commenting {
+          VStack(alignment: .trailing, spacing: 8) {
+            TextField("Your note for Claude on this, like match its volume to the rest of the voice", text: $note, axis: .vertical)
+              .textFieldStyle(.plain).font(.inter(14)).lineLimit(3...6).focused($typing)
+              .padding(.horizontal, 12).padding(.vertical, 8)
+              .background(RoundedRectangle(cornerRadius: 12).fill(Ink.raised))
+              .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Ink.border, lineWidth: 1))
+              .onExitCommand { commenting = false }
+            HStack(spacing: 4) {
+              Button("Cancel") { commenting = false }.pill(.ghost, .sm)
+              Button("Send to Claude") { send(o, end) }.pill(.primary, .sm).keyboardShortcut(.return, modifiers: .command)
+                .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+          }
+        } else {
+          VStack(spacing: 8) {
+            HStack(spacing: 8) {
+              Button { model.run("transcribe_source", ["overlay": .string(o.id)]) } label: { IconLabel("Its words", icon: "chat-text", size: 12) }.pill(.outline, .xs)
+              Button { model.run("split_overlay", ["id": .string(o.id), "at": .number(round3(model.clock.time))]) } label: { IconLabel("Split", icon: "arrows-split", size: 12) }.pill(.outline, .xs)
+                .help("Split it at the playhead")
+                .disabled(!(model.clock.time > o.start && model.clock.time < end))
+              Spacer()
+              Button { model.run("delete_audio_overlay", ["id": .string(o.id)]); model.closeFloating() } label: { IconLabel("Remove", icon: "trash", size: 12) }.pill(.outline, .xs)
+            }
+            Button { note = ""; commenting = true; DispatchQueue.main.async { typing = true } } label: {
+              IconLabel("Comment for Claude", icon: "chat-circle-dots", size: 12).frame(maxWidth: .infinity)
+            }
+            .pill(.outline, .xs)
+            .help("Leave Claude a note on this \(o.isTake ? "new take" : "overlay"), such as to match its volume to the rest of the voice. It goes to the chat at once")
+          }
         }
       }
-      .onAppear { name = o.label }
+      .onAppear { name = o.label; if ProcessInfo.processInfo.environment["REEL_EDITOR_OVERLAY_COMMENT"] != nil { commenting = true } }
     } else { Note("This overlay is gone.") }
   }
 
   func rename() {
     let t = name.trimmingCharacters(in: .whitespaces)
     if !t.isEmpty { model.run("update_audio_overlay", ["id": .string(overlayId), "label": .string(t)]) }
+  }
+
+  func setGain(_ o: AudioOverlay, _ g: Double) { model.run("update_audio_overlay", ["id": .string(o.id), "gain": .number((g * 100).rounded() / 100)]) }
+
+  // Left on the overlay's stretch of the timeline (add_comment) and sent to the chat's Claude at once, with the overlay's id
+  // so it knows which one to change.
+  func send(_ o: AudioOverlay, _ end: Double) {
+    let t = note.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !t.isEmpty else { return }
+    let on = "the \(o.isTake ? "new take" : o.isFace ? "face overlay" : o.isVoice ? "voice over" : "sound") \(o.label), overlay \(o.id), \(timecode(o.start)) to \(timecode(end)) of the timeline (edit seconds \(round3(o.start)) to \(round3(end)))"
+    model.run("add_comment", ["start": .number(round3(o.start)), "end": .number(round3(end)), "comment": .string(t)]) { res in
+      DirectChat.shared.sendComment(t, on: on, id: res["comment"]?["id"]?.string)
+    }
+    commenting = false; note = ""
+  }
+}
+
+// The filters (Sankalp, 24 Nov 2026): the 20 of them, each shown on the frame at the playhead, with None first; a click
+// lays one over the whole reel, and the strength fades it in over the picture as it was.
+struct FiltersCard: View {
+  @ObservedObject var model: EditorModel
+
+  var body: some View {
+    let f = model.loaded.project.edits.filter
+    VStack(alignment: .leading, spacing: 12) {
+      if let f, let k = Filters.kind(f.id) {
+        InsetCard(title: k.name, icon: "aperture") {
+          Note(k.blurb)
+          ValueSlider(label: "Strength", range: 0...100, format: { "\(Int($0))%" }, value: f.strength) { model.run("set_video_filter", ["strength": .number(max(1, $0.rounded()))]) }
+        }
+      }
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
+        tile("none", "None", on: f == nil)
+        ForEach(Filters.all, id: \.id) { k in tile(k.id, k.name, on: f?.id == k.id).help(k.blurb) }
+      }
+      Note("Shown on the frame at the playhead. The filter covers the whole reel, over the video look and under the captions. Film, Noir and Seventies have grain that moves as the video plays.")
+    }
+    .onAppear { model.makeFilterThumbs() }
+  }
+
+  func tile(_ id: String, _ name: String, on: Bool) -> some View {
+    Button { model.run("set_video_filter", id == "none" ? ["filter": .string("none")] : ["filter": .string(id)]) } label: {
+      VStack(spacing: 4) {
+        ZStack {
+          RoundedRectangle(cornerRadius: 8).fill(Ink.sunken)
+          if let img = model.filterThumbs[id] { Image(decorative: img, scale: 1).resizable().aspectRatio(contentMode: .fill) }
+          else { Spinner(size: 12) }
+        }
+        .frame(height: 112)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Ink.strong : Ink.border, lineWidth: on ? 2 : 1))
+        Text(name).font(.inter(12, on ? .semibold : .regular)).foregroundStyle(on ? Ink.strong : Ink.secondary).lineLimit(1)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
   }
 }

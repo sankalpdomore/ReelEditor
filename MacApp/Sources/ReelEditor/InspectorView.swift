@@ -52,6 +52,11 @@ struct PanelHead: View {
           .pill(.primary, .xs).disabled(model.claudeEditing)
           .help("Approve \(model.waitingCuts): cuts Claude made from the chat wait for your approval, drawn in amber. They already play as cuts.")
       }
+      // Final view: the transcript and the timeline as the reel will play, the cuts left out (Sankalp, 23 Nov 2026).
+      Button { withAnimation(.cardOpen) { model.finalView.toggle() } } label: { label("Final view", icon: model.finalView ? "eye" : "eye-slash", full) }
+        .pill(.ghost, .xs, active: model.finalView)
+        .help(model.finalView ? "Final view is on: only what plays shows, the cuts closed up. Click to show the cuts again"
+              : "Final view: show only what plays, the transcript without its cut words and the timeline with its cuts closed up")
       Button { model.toggle(.project) } label: { label("Project", icon: "sliders-horizontal", full) }
         .pill(.ghost, .xs, active: model.floating == .project)
         .help("Project: the reel's status, caption, look, sound, comments, files and export")
@@ -63,8 +68,8 @@ struct PanelHead: View {
         .pill(.gradient, .xs)
         .help("Open folder: show the project's file in Finder")
     }
-    .padding(.leading, full ? 32 : 24).padding(.trailing, full ? 20 : 12)
-    .frame(height: 52)
+    .padding(.leading, Look.framer ? 20 : full ? 32 : 24).padding(.trailing, full ? 20 : 12)
+    .frame(height: Look.pick(52, 48))
   }
 
   @ViewBuilder func label(_ text: String, icon: String, _ full: Bool) -> some View {
@@ -150,10 +155,11 @@ struct Dropdown: View {
         Spacer(minLength: 8)
         Icon(open ? "caret-up" : "caret-down", size: 12).foregroundStyle(Ink.muted)
       }
-      .font(.inter(14)).foregroundStyle(Ink.text)
-      .padding(.horizontal, 12).frame(height: 32)
-      .background(RoundedRectangle(cornerRadius: 8).fill(Ink.raised))
-      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(open ? Ink.borderHover : Ink.border, lineWidth: 1))
+      .font(.inter(Look.pick(14, 12), Look.pick(.regular, .medium))).foregroundStyle(Ink.text)
+      .padding(.horizontal, Look.pick(12, 10)).frame(height: Look.pick(32, 30))
+      // Framer: a soft grey field with no border, as its selects are.
+      .background(RoundedRectangle(cornerRadius: 8).fill(Look.framer ? (open ? Ink.track : Ink.shell) : Ink.raised))
+      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Look.framer ? Color.clear : open ? Ink.borderHover : Ink.border, lineWidth: 1))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -178,7 +184,7 @@ struct OptionList: View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(options, id: \.id) { o in OptionRow(label: o.label, icon: icons[o.id], on: o.id == selected) { pick(o.id) } }
     }
-    .padding(4)
+    .padding(Look.pick(4, 6))
     .frame(minWidth: 200)
     .background(Ink.page)
   }
@@ -194,12 +200,13 @@ struct OptionRow: View {
     Button(action: action) {
       HStack(spacing: 8) {
         if let icon { Icon(icon, size: 14).foregroundStyle(Ink.muted) }
-        Text(label).font(.inter(14)).foregroundStyle(Ink.text)
+        Text(label).font(.inter(Look.pick(14, 12), Look.pick(.regular, .medium))).foregroundStyle(Look.framer && on ? Ink.accent : Ink.text)
         Spacer(minLength: 12)
-        if on { Icon("check", size: 12).foregroundStyle(Ink.strong) }
+        if on { Icon("check", size: 12).foregroundStyle(Look.pick(Ink.strong, Ink.accent)) }
       }
-      .padding(.horizontal, 12).frame(height: 32)
-      .background(RoundedRectangle(cornerRadius: 8).fill(hover ? Ink.hover : .clear))
+      // Framer's menu rows: 30 high, 7 rounded, the chosen one in blue.
+      .padding(.horizontal, Look.pick(12, 10)).frame(height: Look.pick(32, 30))
+      .background(RoundedRectangle(cornerRadius: Look.pick(8, 7)).fill(hover ? Ink.hover : .clear))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

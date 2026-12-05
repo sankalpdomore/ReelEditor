@@ -215,7 +215,34 @@
 - [x] Each new take goes to Claude - once its words are transcribed the app leaves a comment on them and sends it to the chat, asking for its captions' full stops, commas and capitals to be fixed by the rule books with every word kept (Sankalp, 21 Nov 2026)
 - [x] A take on the timeline has the audio icon and is named New audio override, told from a voice over at a glance; takes laid before as New take read the same (Sankalp, 21 Nov 2026)
 - [x] Remove new audio on a take's selected words no longer crashes the app: a selection of words that are gone is dropped when the transcript changes (Sankalp, 22 Nov 2026)
+- [x] While a take is recorded and its words are transcribed the edits wait, with a lock that says so and a Stop that lets them go, as while Claude edits (Sankalp, 23 Nov 2026)
+- [x] The Stop on the editing lock shows again: it had been laid out with no width
+- [x] Final view in the transcript's head shows only what plays: the transcript without cut or switched off words, caption fixes in place of the words they replace, and the timeline with its cuts closed up in the final reel's time (Sankalp, 23 Nov 2026)
+- [x] Comment for Claude on a voice over's card, sent to the chat with the overlay's id, and match_overlay_volume so Claude sets a take's volume to the voice around it (Sankalp, 23 Nov 2026)
+- [x] A voice over's or new take's own volume goes up to 1000 percent like the Voice card's, with the same steps, limited so it does not crackle (Sankalp, 23 Nov 2026)
 - [ ] Hands on check - a real take from the MacBook microphone and from AirPods over a project at 1.2x with the voice raised, and how natural it sounds
+
+### Phase 11k: Caption styles from Subtle 🚧 IN PROGRESS
+- [x] 23 caption styles, now 25 with Flip and Rise, in a gallery on the Captions card, each drawn by the engine on a sample line; set_caption_style preset and list_caption_presets (Sankalp, 2 Dec 2026)
+- [x] Words not spoken yet dimmed or hidden, the spoken words' own colour, the spoken word larger, the highlighted word's own font, size and colour on one baseline
+- [x] Smart highlights - auto, numbers or by hand: Highlight in the transcript's selection menu and highlight_caption_words for Claude, with a reason, one undo step
+- [x] Spoken numbers as figures in the captions, one token each: $5,000, 40%, 2024, ₹1 lakh
+- [x] Behind you - the highlighted word giant behind the speaker, cut out with Apple Vision in the preview and the export, drawn in front where the person would cover most of it
+- [x] The OFL fonts of the styles bundled with their licences
+- [x] Lines kept to hard cuts - a join to another video, or a jump in the same one scored against the motion before it, breaks a line, and a lone short word joins its neighbour in the same shot (Sankalp, 2 Dec 2026)
+- [x] Legibility - each line's footage measured, and only as much soft shadow, dark band, thin outline or darker box as it needs
+- [x] Lines moved off faces and hands found by Apple Vision, within a range, kept in place while clear and placed afresh after a cut
+- [x] An accent colour picked from the footage for any caption colour set to auto
+- [x] Letters that flip in, letters typed with a blinking cursor, and the giant word climbing out from behind letter by letter, drawn frame by frame by ReelCompositor
+- [ ] Hands on check - the new controls in the Captions card, Flip and Terminal playing in the preview, placement on a reel with hands in frame, the first open of a long reel while its footage is read
+- [ ] Hands on check - each style on a real reel in the preview while playing, a behind you style on a walking selfie shot
+
+### Phase 11j: Files in the chat, music from a link, filters 🚧 IN PROGRESS
+- [x] Images, screenshots and PDFs go to Claude with a message: dropped, picked with the paperclip or pasted with Cmd V, waiting as chips, kept in _chat/files; audio and video go by their path (Sankalp, 24 Nov 2026)
+- [x] add_music_from_link downloads a YouTube or YouTube Music link's sound as an MP3 into _music with yt-dlp and makes it the music bed (Sankalp, 24 Nov 2026)
+- [x] The Music layer draws the music bed in the final reel's time; click or drag slips the song under the reel, a click outside places it, Escape puts it back (Sankalp, 24 Nov 2026)
+- [x] The Filter layer and its card: 20 filters, each shown on the frame at the playhead, a strength from 0 to 100, drawn in the preview and the export; set_video_filter and list_video_filters (Sankalp, 24 Nov 2026)
+- [ ] Hands on check - a real YouTube song slipped on a real reel and exported, a screenshot pasted into the chat, and each filter on a real face
 
 ### Phase 11i: Chat follows itself down, Scroll to latest ✅ COMPLETE
 - [x] The chat scrolls to its end whenever anything is added or grows, whoever started it: a message, a comment sent from the transcript, a folded tool call, a reply coming in, the working line (Sankalp, 21 Nov 2026)

@@ -54,15 +54,19 @@ struct EditorView: View {
             Spacer()
             Button { withAnimation(.cardClose) { sideOpen = false } } label: { Icon("x", size: 14) }.pill(.ghost, .iconSm).help("Close the chat")
           }
-          .padding(.horizontal, 16).frame(height: 52)
+          .padding(.horizontal, 16).frame(height: Look.pick(52, 48))
           Hairline()
           ChatPanel(app: AppModel.shared, model: model)
         }
         .frame(width: max(320, min(chatWidth, 900)))
         .background(Ink.page)
+        .zoneCard()
         .transition(.move(edge: .trailing).combined(with: .opacity))
       }
     }
+    // Framer: the cards sit 8 in from the window's sides and bottom, on the shell.
+    .padding([.horizontal, .bottom], Look.framer ? ZONE_GAP : 0)
+    .background(Ink.window)
   }
 
   var editor: some View {
@@ -71,7 +75,7 @@ struct EditorView: View {
       Group {
       if model.focus {
         ZStack(alignment: .topTrailing) {
-          PreviewPane(model: model)
+          PreviewPane(model: model).zoneCard()
           Button { model.focus = false } label: { Icon("x", size: 16) }
             .pill(.outline, .icon).padding(16).help("Leave distraction free (Escape)")
         }
@@ -82,27 +86,27 @@ struct EditorView: View {
         case .wide:
           VStack(spacing: 0) {
             HStack(spacing: 0) {
-              InspectorView(model: model).frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).clipped()
+              InspectorView(model: model).frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity).clipped().zoneCard()
               widthHandle(size)
-              PreviewPane(model: model).frame(width: pw)
+              PreviewPane(model: model).frame(width: pw).zoneCard()
             }
             .frame(maxHeight: .infinity)
             heightHandle(size)
-            TimelinePanel(model: model, height: th)
+            TimelinePanel(model: model, height: th).zoneCard()
           }
         case .tall:
           HStack(spacing: 0) {
             VStack(spacing: 0) {
-              InspectorView(model: model).frame(maxHeight: .infinity)
+              InspectorView(model: model).frame(maxHeight: .infinity).zoneCard()
               heightHandle(size)
-              TimelinePanel(model: model, height: th)
+              TimelinePanel(model: model, height: th).zoneCard()
             }
             // The column never grows past its share: what is too wide inside it shrinks or is cut at its own edge,
             // never under the video (Sankalp, 19 Nov 2026).
             .frame(minWidth: 0, maxWidth: .infinity)
             .clipped()
             widthHandle(size)
-            PreviewPane(model: model).frame(width: pw)
+            PreviewPane(model: model).frame(width: pw).zoneCard()
           }
         }
       }
@@ -112,7 +116,7 @@ struct EditorView: View {
       .overlay { FloatingLayer(model: model, size: size, headAnchor: CGPoint(x: size.width - playerWidth(in: size) - 8 - 20, y: 52)) }
     }
     .coordinateSpace(.named("editor"))
-    .background(Ink.page)
+    .background(Ink.window)
     .onAppear { installKeys() }
     .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
     .sheet(item: $model.prompt) { p in NameSheet(model: model, prompt: p) }
@@ -225,12 +229,20 @@ struct SplitHandle: View {
   var body: some View {
     let vertical = axis == .vertical
     let on = hover || dragging
-    Rectangle().fill(Ink.hairline)
-      .frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
+    // Framer: the divider is the 8 point gap between two cards, a short grey grip showing in it on hover.
+    let line: CGFloat = Look.framer ? ZONE_GAP : 1
+    Rectangle().fill(Look.framer ? Color.clear : Ink.hairline)
+      .frame(width: vertical ? line : nil, height: vertical ? nil : line)
       .frame(maxWidth: vertical ? nil : .infinity, maxHeight: vertical ? .infinity : nil)
       .overlay {
-        Rectangle().fill(on ? Ink.borderHover : Color.clear)
-          .frame(width: vertical ? 2 : nil, height: vertical ? nil : 2)
+        Group {
+          if Look.framer {
+            Capsule().fill(Color.gray.opacity(on ? 0.55 : 0)).frame(width: vertical ? 3 : 36, height: vertical ? 36 : 3)
+          } else {
+            Rectangle().fill(on ? Ink.borderHover : Color.clear)
+              .frame(width: vertical ? 2 : nil, height: vertical ? nil : 2)
+          }
+        }
           .frame(width: vertical ? 8 : nil, height: vertical ? nil : 8)
           .contentShape(Rectangle())
           .onHover { inside in
@@ -289,7 +301,7 @@ struct TimelineToolbar: View {
       follow(label: k <= 2)
     }
     .padding(.horizontal, 12)
-    .frame(height: 52)
+    .frame(height: Look.pick(52, 48))
   }
 
   var twoRows: some View {
@@ -336,10 +348,16 @@ struct TimelineToolbar: View {
       if locked {
         HStack(spacing: 8) {
           Icon("lock-simple", size: 12)
-          if k <= 1 { Text("Claude is editing, your edits wait").font(.inter(12)).lineLimit(1).fixedSize() }
-          else if k == 2 { Text("Claude is editing").font(.inter(12)).lineLimit(1).fixedSize() }
+          // While a new take's words are transcribed the lock says so; Stop there lets the edits go without sending the
+          // take to Claude.
+          let who = model.claudeWorking ? "Claude is editing" : model.takeWaiting != nil ? "Transcribing the new take" : "Recording a new take"
+          if k <= 1 { Text(who + ", your edits wait").font(.inter(12)).lineLimit(1).fixedSize() }
+          else if k == 2 { Text(who).font(.inter(12)).lineLimit(1).fixedSize() }
           if DirectChat.shared.isWorking(model.name) {
-            Button("Stop") { DirectChat.shared.interrupt() }.buttonStyle(.plain).font(.inter(12, .semibold)).foregroundStyle(Ink.text)
+            Button("Stop") { DirectChat.shared.interrupt() }.buttonStyle(.plain).font(.inter(12, .semibold)).foregroundStyle(Ink.text).fixedSize()
+          } else if model.takeWaiting != nil {
+            Button("Stop") { model.stopWaitingForTake() }.buttonStyle(.plain).font(.inter(12, .semibold)).foregroundStyle(Ink.text).fixedSize()
+              .help("Let your edits go now. The take stays, and its words are not sent to Claude.")
           }
         }
         .foregroundStyle(Ink.secondary)
@@ -347,9 +365,10 @@ struct TimelineToolbar: View {
         .background(Capsule().fill(Ink.select))
         .overlay(Capsule().strokeBorder(Ink.focus.opacity(0.4), lineWidth: 1))
         .padding(.leading, 8)
-        .help("While Claude edits this reel your own edits are held, so neither undoes the other. Play, read, select and comment as you like.")
+        .help(model.claudeWorking ? "While Claude edits this reel your own edits are held, so neither undoes the other. Play, read, select and comment as you like."
+          : "Your edits wait while the new take's words are transcribed, so nothing moves under it before they go to Claude. Play and read as you like.")
       }
-      if let e = model.error, e != EditorModel.lockedNote, model.rc != nil { // without a composition the error already fills the video pane
+      if let e = model.error, !EditorModel.isLockNote(e), model.rc != nil { // without a composition the error already fills the video pane
         HStack(spacing: 8) {
           Icon("warning-circle", size: 14)
           Text(e).font(.inter(12)).lineLimit(1).truncationMode(.tail).frame(maxWidth: k <= 1 ? 320 : k == 2 ? 180 : 96, alignment: .leading)
@@ -379,7 +398,8 @@ struct TimelineToolbar: View {
   // Current, Trimmed and Original, as the web editor's time row reads them.
   func times(full: Bool) -> some View {
     HStack(spacing: 8) {
-      MetaLabel("\(full ? "Current: " : "")\(timecode(clock.time))", icon: "play-circle")
+      // In Final view the playhead's time is the final reel's, as the ruler reads.
+      MetaLabel("\(full ? "Current: " : "")\(timecode(model.shown(clock.time)))", icon: "play-circle")
       Text("/").foregroundStyle(Ink.ghost)
       MetaLabel("\(full ? "Trimmed: " : "")\(timecode(model.plan.duration / model.speed))", icon: "scissors")
       if full {
@@ -396,7 +416,7 @@ struct TimelineToolbar: View {
   // Current over Trimmed, for a narrow bar.
   var stackedTimes: some View {
     VStack(alignment: .trailing, spacing: 2) {
-      MetaLabel(timecode(clock.time), icon: "play-circle").help("Current")
+      MetaLabel(timecode(model.shown(clock.time)), icon: "play-circle").help("Current")
       MetaLabel(timecode(model.plan.duration / model.speed), icon: "scissors").help("Trimmed")
     }
     .monospacedDigit()
@@ -414,15 +434,27 @@ struct NameSheet: View {
 
   var body: some View {
     let (title, current): (String, String) = {
-      switch prompt { case .renameClip(let c, let l): return ("Rename clip \(c)", l); case .renameOverlay(_, let l): return ("Rename the voice over", l) }
+      switch prompt {
+      case .renameClip(let c, let l): return ("Rename clip \(c)", l)
+      case .renameOverlay(_, let l): return ("Rename the voice over", l)
+      // A link on the clipboard is put in for him (Sankalp, 24 Nov 2026).
+      case .musicLink: return ("Music from a YouTube link", NSPasteboard.general.string(forType: .string).flatMap { Download.link($0)?.absoluteString } ?? "")
+      }
     }()
+    let link = prompt == .musicLink
     VStack(alignment: .leading, spacing: 16) {
       Text(title).font(.inter(16, .semibold)).foregroundStyle(Ink.strong)
-      TextField("Name", text: $text).textFieldStyle(.field).frame(width: 320).onSubmit { save() }
+      if link {
+        Text("Paste a YouTube or YouTube Music link. Its sound is saved as an MP3 in the Reel Editor folder's _music and plays under the whole reel. Drag it on the Music layer to choose the part that plays.")
+          .font(.inter(12)).foregroundStyle(Ink.secondary).frame(width: 400, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+      }
+      TextField(link ? "https://www.youtube.com/watch?v=..." : "Name", text: $text).textFieldStyle(.field).frame(width: link ? 400 : 320).onSubmit { save() }
       HStack(spacing: 8) {
+        if link { Button { dismiss(); DispatchQueue.main.async { model.chooseMusicFile() } } label: { IconLabel("Choose a file instead", icon: "music-notes", size: 12) }.pill(.ghost, .sm) }
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).pill(.outline, .sm)
-        Button("Rename") { save() }.keyboardShortcut(.defaultAction).pill(.primary, .sm)
+        Button(link ? "Get the music" : "Rename") { save() }.keyboardShortcut(.defaultAction).pill(.primary, .sm)
+          .disabled(link && Download.link(text) == nil)
       }
     }
     .padding(20)
@@ -434,6 +466,7 @@ struct NameSheet: View {
     switch prompt {
     case .renameClip(let c, _): model.run("rename_clip", ["clip": .string(c), "label": .string(text)])
     case .renameOverlay(let o, _): model.run("update_audio_overlay", ["id": .string(o), "label": .string(text)])
+    case .musicLink: guard Download.link(text) != nil else { return }; model.addMusic(link: text)
     }
     dismiss()
   }

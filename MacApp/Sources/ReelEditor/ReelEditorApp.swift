@@ -214,7 +214,7 @@ struct EditorTab: Identifiable, Equatable { let id = UUID(); var project: String
   // Renames from the title at the top of the transcript: the tab and the editor follow the project to its new name.
   func rename(_ name: String, to title: String) {
     // Not while Claude edits it: the project's name is what its tool calls use.
-    if editors[name]?.editingNow == true { editors[name]?.error = EditorModel.lockedNote; return }
+    if let e = editors[name], e.editingNow { e.error = e.lockNote; return }
     do {
       let r = try Store.rename(name, title: title)
       Log.write("app", "rename_project", args: ["from": .string(name), "to": .string(r.name), "title": .string(title)])
@@ -455,6 +455,7 @@ struct EditorCommands: Commands {
   @ObservedObject var app: AppModel
   @Binding var theme: String
   @AppStorage(UIZoom.key) private var zoom = 1.0
+  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.classic.rawValue
 
   var body: some Commands {
     CommandGroup(replacing: .newItem) {
@@ -473,6 +474,7 @@ struct EditorCommands: Commands {
     }
     CommandGroup(after: .sidebar) {
       Picker("Appearance", selection: $theme) { ForEach(Theme.allCases) { Text($0.title).tag($0.rawValue) } }
+      Picker("Interface Style", selection: $style) { ForEach(InterfaceStyle.allCases) { Text($0.title).tag($0.rawValue) } }
       Divider()
       Button("Zoom In") { zoom = UIZoom.step(zoom, 1) }.keyboardShortcut("+").disabled(zoom >= UIZoom.steps.last!)
       Button("Zoom In ") { zoom = UIZoom.step(zoom, 1) }.keyboardShortcut("=").disabled(zoom >= UIZoom.steps.last!) // Cmd = too, the same key without Shift
@@ -516,17 +518,22 @@ extension EnvironmentValues { var uiZoom: Double { get { self[UIZoomKey.self] } 
 struct MainView: View {
   @ObservedObject var app: AppModel
   @AppStorage(UIZoom.key) private var zoom = 1.0
+  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.classic.rawValue
 
   var body: some View {
+    // The interface style is set before the window's views are made, and a change makes them again (the id), so every
+    // colour and component takes the new look at once.
+    let _ = (InterfaceStyle.current = InterfaceStyle(rawValue: style) ?? .classic)
     GeometryReader { g in
       let z = max(0.5, zoom)
       content
+        .id(style)
         .frame(width: g.size.width / z, height: g.size.height / z)
         .scaleEffect(z, anchor: .topLeading)
         .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
         .environment(\.uiZoom, z)
     }
-    .background(Ink.page)
+    .background(Ink.window)
     .ignoresSafeArea(.container, edges: .top)
     .navigationTitle(app.current?.project.map { app.titles[$0] ?? $0 } ?? "Reel Editor")
   }
@@ -544,13 +551,13 @@ struct MainView: View {
               Text("Could not open \(name)").font(.inter(16, .semibold)).foregroundStyle(Ink.strong)
             }
           }
-        } else { Welcome(app: app) }
+        } else { Welcome(app: app).zoneCard().padding([.horizontal, .bottom], Look.framer ? ZONE_GAP : 0) }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .font(.inter())
+    .font(.inter(Look.pick(14, 12)))
     .foregroundStyle(Ink.text)
-    .background(Ink.page)
+    .background(Ink.window)
     .coordinateSpace(.named("window"))
     // Dropdown menus, over everything, inside the window.
     .overlay(alignment: .topLeading) { MenuLayer() }
@@ -607,16 +614,16 @@ struct TopBar: View {
     HStack(spacing: 16) {
       Color.clear.frame(width: 60 / zoom, height: 1) // the close, minimise and zoom buttons, which do not zoom
       HStack(spacing: 8) {
-        Icon("film-strip", size: 16).foregroundStyle(Ink.onPrimary)
-          .frame(width: 28, height: 28)
-          .background(RoundedRectangle(cornerRadius: 8).fill(Ink.strong))
-        Text("Reel editor").font(.inter(16, .semibold)).foregroundStyle(Ink.strong).fixedSize()
+        Icon("film-strip", size: Look.pick(16, 13)).foregroundStyle(Ink.onPrimary)
+          .frame(width: Look.pick(28, 22), height: Look.pick(28, 22))
+          .background(RoundedRectangle(cornerRadius: Look.pick(8, 6), style: .continuous).fill(Ink.strong))
+        Text("Reel editor").font(.inter(Look.pick(16, 13), .semibold)).foregroundStyle(Ink.strong).fixedSize()
       }
       if let model { UndoRedo(model: model) }
       Spacer(minLength: 16)
       HStack(spacing: 12) {
         Text(app.current?.project.map { app.titles[$0] ?? $0 } ?? "Open a reel")
-          .font(.inter(14)).foregroundStyle(Ink.secondary).lineLimit(1).truncationMode(.middle)
+          .font(.inter(Look.pick(14, 12), Look.pick(.regular, .medium))).foregroundStyle(Look.pick(Ink.secondary, Ink.text)).lineLimit(1).truncationMode(.middle)
         if let model { StatusMenu(model: model) }
         // The project's settings menu, which holds Move (Sankalp, 1 Nov 2026).
         if let name = app.current?.project, let model { ProjectSettingsMenu(app: app, model: model, name: name) }
@@ -631,11 +638,12 @@ struct TopBar: View {
         .pill(.outline, compact ? .icon : .md, active: app.settingsOpen).help("App settings: the app's appearance and how agents connect")
       if let model { ExportButton(model: model, app: app) }
     }
-    .padding(.horizontal, 20)
-    .frame(height: 56)
+    // Framer: 48 high, on the shell with no line under it.
+    .padding(.horizontal, Look.pick(20, 10))
+    .frame(height: Look.pick(56, 48))
     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
     .background(WindowDragArea())
-    .overlay(alignment: .bottom) { Hairline() }
+    .overlay(alignment: .bottom) { if !Look.framer { Hairline() } }
   }
 }
 
@@ -789,21 +797,22 @@ struct TabStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(alignment: .bottom, spacing: 4) {
             ForEach(app.tabs) { tab in TabItem(app: app, tab: tab).id(tab.id) }
-            Button { app.newTab() } label: { HStack(spacing: 4) { Icon("plus", size: 12); Text("New / Open project") }.font(.inter(13)) }
-              .buttonStyle(.plain).foregroundStyle(Ink.faint)
-              .padding(.horizontal, 12).frame(height: 32)
+            Button { app.newTab() } label: { HStack(spacing: 4) { Icon("plus", size: 12); Text("New / Open project") }.font(.inter(Look.pick(13, 12), Look.pick(.regular, .medium))) }
+              .buttonStyle(.plain).foregroundStyle(Look.pick(Ink.faint, Ink.secondary))
+              .padding(.horizontal, 12).frame(height: Look.pick(32, 30))
               .help("New Tab (Cmd T)")
               .id("new-tab")
           }
-          .padding(.leading, 16)
+          .padding(.leading, Look.pick(16, ZONE_GAP))
         }
         .onChange(of: app.selected) { _, id in if let id { withAnimation { proxy.scrollTo(id) } } }
       }
       Spacer(minLength: 12)
-      MCPStatus(app: app).padding(.trailing, 16).padding(.bottom, 4)
+      MCPStatus(app: app).padding(.trailing, Look.pick(16, ZONE_GAP)).padding(.bottom, Look.pick(4, 6))
     }
-    .frame(height: 40, alignment: .bottom)
-    .background(alignment: .bottom) { Hairline().background(Ink.sunken.frame(height: 40), alignment: .bottom) }
+    // Framer: the tabs sit on the shell above the cards, with no grey row or line.
+    .frame(height: Look.pick(40, 42), alignment: .bottom)
+    .background(alignment: .bottom) { if !Look.framer { Hairline().background(Ink.sunken.frame(height: 40), alignment: .bottom) } }
     .background(WindowDragArea())
   }
 }
@@ -818,7 +827,7 @@ struct TabItem: View {
     HStack(spacing: 8) {
       if let p = tab.project { StatusPill(kind: app.live.contains(p) ? .live : .draft) }
       Text(tab.project.map { app.titles[$0] ?? $0 } ?? "New / Open project")
-        .font(.inter(14, selected ? .medium : .regular))
+        .font(.inter(Look.pick(14, 12), selected || Look.framer ? .medium : .regular))
         .foregroundStyle(selected ? Ink.strong : Ink.secondary)
         .lineLimit(1).truncationMode(.tail)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -829,15 +838,22 @@ struct TabItem: View {
         .opacity(hover || selected ? 1 : 0)
         .help("Close Tab (Cmd W)")
     }
-    .padding(.leading, 16).padding(.trailing, 8)
-    .frame(maxWidth: TabStrip.tabWidth).frame(height: 36)
+    .padding(.leading, Look.pick(16, 10)).padding(.trailing, Look.pick(8, 4))
+    .frame(maxWidth: TabStrip.tabWidth).frame(height: Look.pick(36, 30))
     .fixedSize(horizontal: tab.project == nil, vertical: false)
     .background {
-      UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
-        .fill(selected ? Ink.page : hover ? Ink.hover : .clear)
+      // Framer: each tab a chip 8 rounded, the open one white with a soft shadow on the shell.
+      if Look.framer {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .fill(selected ? Ink.page : hover ? Ink.page.opacity(0.5) : .clear)
+          .shadow(color: .black.opacity(selected ? 0.06 : 0), radius: 1, y: 1)
+      } else {
+        UnevenRoundedRectangle(topLeadingRadius: 8, topTrailingRadius: 8)
+          .fill(selected ? Ink.page : hover ? Ink.hover : .clear)
+      }
     }
     .overlay {
-      if selected {
+      if selected && !Look.framer {
         TopOpenBorder(radius: 8).stroke(Ink.border, lineWidth: 1)
       }
     }
@@ -912,13 +928,14 @@ struct LiveDot: View {
 struct AppSettingsPanel: View {
   @ObservedObject var app: AppModel
   @AppStorage(Theme.key) private var theme = Theme.light.rawValue
+  @AppStorage(InterfaceStyle.key) private var style = InterfaceStyle.classic.rawValue
   @AppStorage(Notify.key) private var notifications = true
   var maxHeight: CGFloat = 800 // 60% of the window, the cards scrolling past it
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 8) {
-        Icon("gear", size: 16).foregroundStyle(Ink.muted)
-        Text("App settings").font(.inter(16, .semibold)).foregroundStyle(Ink.strong)
+        Icon("gear", size: Look.pick(16, 14)).foregroundStyle(Ink.muted)
+        Text("App settings").font(.inter(Look.pick(16, 14), .semibold)).foregroundStyle(Ink.strong)
         Spacer()
         Button { withAnimation(.cardClose) { app.settingsOpen = false } } label: { Icon("x", size: 14) }.pill(.ghost, .iconSm).help("Close (Escape)")
       }
@@ -926,6 +943,15 @@ struct AppSettingsPanel: View {
         VStack(alignment: .leading, spacing: 12) {
           InsetCard(title: "Appearance", icon: "paint-brush") {
             SegmentTabs(items: Theme.allCases.map { SegmentItem(value: $0.rawValue, label: $0.title) }, selection: $theme, fullWidth: true)
+          }
+          // Classic, the app's own look, or Framer, Canvas Studio's Framer style (Sankalp, 5 Dec 2026). Each works
+          // in light and dark, and the choice is kept on this Mac.
+          InsetCard(title: "Interface style", icon: "layout") {
+            SegmentTabs(items: [
+              SegmentItem(value: InterfaceStyle.classic.rawValue, label: "Classic", icon: "browser"),
+              SegmentItem(value: InterfaceStyle.framer.rawValue, label: "Framer", icon: "squares-four"),
+            ], selection: $style, fullWidth: true)
+            Note("Framer puts each part of the window on its own rounded card, with softer fields and blue highlights. Also under View > Interface Style.")
           }
           InsetCard(title: "Notifications", icon: "bell") {
             Toggle("When a transcription or an export ends, and when Claude finishes in the chat", isOn: $notifications).toggleStyle(.pillSwitch)

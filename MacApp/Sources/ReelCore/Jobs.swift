@@ -198,7 +198,7 @@ public enum Jobs {
     do {
       try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
       try? FileManager.default.removeItem(at: out)
-      let rc = try await Compose.build(l)
+      let rc = try await Compose.build(l, captions: captions)
       // The layer tree is made on the main thread and committed there, Core Animation renders it from there.
       let tool = await MainActor.run { () -> AVVideoCompositionCoreAnimationTool in
         CATransaction.begin()

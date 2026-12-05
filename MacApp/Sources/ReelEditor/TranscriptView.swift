@@ -93,9 +93,12 @@ struct TranscriptView: View {
                 ForEach(run) { p in
                   // With more than one clip, each clip starts with its video's name, dragged to put the clips in a new order.
                   if p.clipStart && (clips > 1 || model.words.isEmpty) { ClipHeadRow(model: model, p: p, first: p.id == model.paragraphs.first?.id) }
-                  TranscriptParagraph(model: model, p: p, part: titled.firstIndex(of: p.id), last: p.id == model.paragraphs.last?.id, frames: frames,
-                                      focus: lit.contains(p.id), glow: false, focusLabel: p.id == lit.first ? model.agentFocus.map(Self.tag) : nil, shimmer: working.contains(p.id))
-                    .id(p.id)
+                  // Final view leaves out a paragraph with nothing left in it that plays.
+                  if !model.finalView || p.title != nil || p.words.isEmpty || model.wordsOf(p).contains(where: { model.plays($0) }) {
+                    TranscriptParagraph(model: model, p: p, part: titled.firstIndex(of: p.id), last: p.id == model.paragraphs.last?.id, frames: frames,
+                                        focus: lit.contains(p.id), glow: false, focusLabel: p.id == lit.first ? model.agentFocus.map(Self.tag) : nil, shimmer: working.contains(p.id))
+                      .id(p.id)
+                  }
                 }
               }
               .background(alignment: .topLeading) {
@@ -129,6 +132,8 @@ struct TranscriptView: View {
         }
         // Scrolling the transcript by hand holds Follow off for ten seconds after the last scroll, so he can read up and
         // down while it plays or Claude works, and it follows again after (Sankalp, 21 Nov 2026).
+        // The words Final view hides keep no place, so a drag never lands on one.
+        .onChange(of: model.finalView) { _, _ in frames.rects = [:] }
         .onScrollPhaseChange { _, phase in
           if phase == .interacting || phase == .decelerating { scrolledAt = Date() }
         }
@@ -215,6 +220,13 @@ extension TranscriptView {
           model.selectedWords = nil
           withAnimation(.cardOpen) { model.retake = RetakeRequest(start: a, end: b, words: said) }
         } : nil,
+        highlighted: model.selectionHighlighted,
+        highlight: { on in
+          let span = model.selectedWordRange ?? (0, 0)
+          let args: [String: JSON] = extra ? ["start": .number(round3(span.0)), "end": .number(round3(span.1)), "on": .bool(on)]
+            : ["from": .number(Double(r.lowerBound)), "to": .number(Double(r.upperBound)), "on": .bool(on)]
+          model.run("highlight_caption_words", args)
+        },
         removeTake: model.selectedTakes.isEmpty ? nil : {
           // The selection goes first: the take's words leave the list with the take.
           let ids = model.selectedTakes
@@ -295,7 +307,7 @@ struct TranscriptParagraph: View {
     let waiting = model.awaitsClaude(p.id) && model.wordsOf(p).contains { !$0.cut }
     let start = model.wordsOf(p).first { $0.s != nil }?.s ?? model.plan.clips.first { $0.id == p.clip }?.editStart ?? 0
     HStack(alignment: .top, spacing: 0) {
-      Text(timecode(start).components(separatedBy: ".").first ?? "")
+      Text(timecode(model.shown(start)).components(separatedBy: ".").first ?? "")
         .font(.inter(12)).foregroundStyle(Ink.faint).monospacedDigit()
         .frame(width: 48, alignment: .leading).padding(.top, 4)
       ZStack(alignment: .top) {
@@ -312,7 +324,11 @@ struct TranscriptParagraph: View {
         } else {
           FlowLayout(spacing: TRANSCRIPT_WORD_GAP, lineSpacing: TRANSCRIPT_LINE_GAP) {
             ForEach(model.wordsOf(p)) { w in
-              WordChip(model: model, w: w, frames: frames)
+              // Final view shows what plays and what the captions say: no cut words, no words a new take says over, and
+              // in place of words the captions say otherwise, only what they say.
+              if !model.finalView || (model.plays(w) && w.caption == nil) {
+                WordChip(model: model, w: w, frames: frames)
+              }
               // What the captions say over the words before it, after the last of them (Edit caption, Sankalp, 15 Nov 2026).
               // Word by word, so a long one wraps with the transcript.
               if w.captionEnd, let text = w.caption, !w.cut {
