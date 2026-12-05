@@ -10,6 +10,17 @@
         "dev"
       ],
       "port": 3010
+    },
+    {
+      "name": "reel-editor-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "WebApp",
+        "run",
+        "dev:web"
+      ],
+      "port": 5180
     }
   ]
 }

@@ -7,22 +7,36 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scissors, ArrowUUpLeft, ArrowsSplit, Trash, Play, Pause, Minus, Plus, Gauge, MagnifyingGlass, NavigationArrow,
   FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { useStore } from '../lib/store';
+import { clipName } from '../lib/clipName';
 import { editToOutput, outputOf, outputToEdit, timecode } from '../lib/time';
+import { clipColour } from '../lib/clipColour';
 import { seek, toggle, pause } from '../lib/player';
 
 const RULER = 32;
 const LANES = [
   { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: 72 },
-  { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: RULER + 88, h: 36 },
-  { key: 'voice', label: 'Voice and face', icon: <Microphone size={16} weight="bold" />, top: RULER + 132, h: 28 },
+  { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: RULER + 124, h: 36 }, // under Voice: the sound taken from the videos
+  { key: 'voice', label: 'Voice', icon: <Microphone size={16} weight="bold" />, top: RULER + 88, h: 28 }, // above Audio: what is recorded and laid over it (Sankalp, 5 Dec 2026)
   { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: RULER + 168, h: 28 },
 ];
 
 // Empty room before time zero, so a click there always lands on the very start (Sankalp, 5 Dec 2026).
 const LEAD = 40;
 
+/** A voice over's sound drawn as a wave across its block: a sine whose height swells and falls like speech, a stand in
+ *  until the real waveform is read from the file (Sankalp, 5 Dec 2026). */
+function VoiceWave({ w, h }: { w: number; h: number }) {
+  const mid = h / 2, n = Math.max(2, Math.round(w / 2));
+  const pts = Array.from({ length: n + 1 }, (_, k) => {
+    const x = (k / n) * w;
+    const swell = 0.35 + 0.65 * Math.abs(Math.sin(x / 37) * Math.cos(x / 13));
+    return `${x.toFixed(1)},${(mid + Math.sin(x / 2.2) * swell * (mid - 3)).toFixed(1)}`;
+  });
+  return <svg className="voice-wave" width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none"><polyline points={pts.join(' ')} /></svg>;
+}
+
 export function Timeline({ height }: { height: number }) {
-  const { project, playhead, playing, selected, range, zoom, follow, setSetting, set, run, busy, finalView } = useStore();
+  const { project, playhead, playing, selected, range, zoom, follow, setSetting, set, run, busy, finalView, paragraphs, colourCode } = useStore();
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
   const edit = project ? outputToEdit(project, playhead) : 0;
@@ -73,6 +87,11 @@ export function Timeline({ height }: { height: number }) {
   const toEdit = (s: number) => (fin ? outputToEdit(project, s * sp) : s);
   const toOutput = (s: number) => (fin ? s * sp : editToOutput(project, s));
   const takes = (project.audioOverlays ?? []).filter((o) => o.replaces);
+  // The clips, or in Final view each kept piece of them end to end: drawn on the Video lane, and on the Voice lane as the
+  // video's own voice.
+  const blocks = fin
+    ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip }))
+    : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true }));
   const underTake = (s: number, e: number) => takes.some((o) => s >= o.start - 0.05 && e <= o.start + o.duration + 0.05);
   const hasSel = selected.length > 0 || range !== null;
   const cutSel = async () => {
@@ -137,15 +156,13 @@ export function Timeline({ height }: { height: number }) {
               {ticks.map((t) => (<i key={'i' + t} style={{ left: t * zoom }} />))}
             </div>
             {/* the clips, or in Final view each kept piece of them end to end, its clip named on its first piece */}
-            {(fin
-              ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip }))
-              : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true }))
-            ).map((b) => {
+            {blocks.map((b) => {
               const c = project.clips.find((x) => x.id === b.clip);
               return (
                 <div key={b.key}>
-                  <div className="clip-block" style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h }}>{b.first && c ? `Clip ${c.id.replace(/^c/, '')}, ${c.source}` : ''}</div>
-                  <div className="wave" style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }} />
+                  <div className={'clip-block' + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '')} title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}` : ''}
+                    style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>{b.first && c ? `Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}` : ''}</div>
+                  <div className="wave" style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }}><VoiceWave w={Math.max(1, b.w - 2)} h={LANES[1].h} /></div>
                 </div>
               );
             })}
@@ -153,6 +170,10 @@ export function Timeline({ height }: { height: number }) {
               <div key={w.i} className={'word-block' + (w.cut ? ' cut' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
             ))}
             {/* the cuts over the clip, sound, voice and caption lanes; Final view closes them up, so there are none */}
+            {/* the other videos' words on the Captions lane too */}
+            {paragraphs.flatMap((g) => g.extra ?? []).filter((w) => !fin || editToOutput(project, (w.s + w.e) / 2) !== null).map((w, k) => (
+              <div key={'x' + k} className="word-block" style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
+            ))}
             {!fin && project.cuts.map((c, i) => {
               const w = Math.max(6, (c.e - c.s) * zoom);
               return (
@@ -198,13 +219,17 @@ export function Timeline({ height }: { height: number }) {
                 </>
               );
             })()}
-            {/* the Voice and face lane: voice overs, and new takes (New audio override) in green with the audio icon */}
-            {(project.audioOverlays ?? []).map((o) => (
-              <div key={o.id} className={'overlay-block' + (o.replaces ? ' take' : '')} title={o.label}
-                style={{ left: X(o.start), width: Math.max(4, X(o.start + o.duration) - X(o.start) - 1), top: LANES[2].top, height: LANES[2].h }}>
-                {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.label}</span>
-              </div>
-            ))}
+            {/* the Voice lane, above Audio: each part recorded and laid over the video's sound, a new take or a voice over, in green */}
+            {(project.audioOverlays ?? []).map((o) => {
+              const w = Math.max(4, X(o.start + o.duration) - X(o.start) - 1);
+              return (
+                <div key={o.id} className="overlay-block take" title={o.replaces ? 'New audio recorded over the video' : o.label}
+                  style={{ left: X(o.start), width: w, top: LANES[2].top, height: LANES[2].h }}>
+                  <VoiceWave w={w} h={LANES[2].h} />
+                  {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.replaces ? 'New audio' : o.label}</span>
+                </div>
+              );
+            })}
             {range && <div className="range-sel" style={{ left: X(range[0]), width: Math.max(1, X(range[1]) - X(range[0])) }} />}
             <div className="playhead" style={{ left: now * zoom }} />
           </div>

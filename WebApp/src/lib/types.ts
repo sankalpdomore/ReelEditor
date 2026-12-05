@@ -12,5 +12,8 @@ export type Project = {
   pendingWords: number[]; waitingCuts: number; duration: number; editDuration: number; speed: number; size: [number, number];
   captions: boolean; video: string; files: { project: string; exports: string }; audioOverlays?: AudioOverlay[];
 };
-export type Paragraph = { n: number; firstWord: number; lastWord: number; start: number; end: number; clip: string; title?: string };
+// A paragraph of the project's own video points at its words by index; one of another video carries its words itself
+// (extra, edit seconds), read with get_words.
+export type ExtraWord = { w: string; s: number; e: number };
+export type Paragraph = { n: number; firstWord: number; lastWord: number; start: number; end: number; clip: string; source?: string; title?: string; extra?: ExtraWord[] };
 export type ProjectSummary = { name: string; title: string; duration: number; editDuration: number; reelStatus: string; status: string; clips: number; cuts: number; hasWords: boolean; file: string; video: string };

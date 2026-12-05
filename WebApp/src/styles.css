@@ -62,8 +62,14 @@ body {
   background: var(--window); letter-spacing: -0.2px; -webkit-font-smoothing: antialiased; overflow: hidden;
 }
 button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(127, 127, 127, 0.3); border-radius: 4px; }
+/* Lean scroll bars everywhere, as NextDoorCompanyCode's app/globals.css has them (Sankalp, 5 Dec 2026): a 12px wide bar
+   whose thumb is inset 4px by a transparent border, so it reads as a 4px pill; 8px tall across with a 2px inset. */
+*::-webkit-scrollbar { width: 12px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; margin-top: 4px; margin-bottom: 16px; }
+*::-webkit-scrollbar-thumb { background: #bbb; border-radius: 12px; border: 4px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: #666; background-clip: padding-box; cursor: pointer; }
+*::-webkit-scrollbar-thumb:horizontal { border-width: 2px; background-clip: padding-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
 
 .app { height: 100%; display: flex; flex-direction: column; background: var(--window); }
 
@@ -177,8 +183,8 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-ui='framer'] .panel-label { text-transform: none; letter-spacing: -0.2px; color: var(--text); }
 
 /* ---------------------------------------------------------------- Transcript */
-.transcript { flex: 1; overflow-y: auto; padding: 0 24px 24px; }
-.reel-title { font-size: 28px; font-weight: 700; color: var(--strong); padding: 20px 8px 8px; outline: none; border-radius: 8px; }
+.transcript { flex: 1; overflow-y: auto; padding: 0 24px 24px; position: relative; }
+.reel-title { font-size: 28px; font-weight: 700; color: var(--strong); padding: 20px 8px 8px 0; outline: none; border-radius: 8px; }
 .para { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 8px 0; }
 .para-time { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; padding-top: 4px; }
 .words { line-height: 1.75; font-size: 16px; color: var(--text); user-select: none; }
@@ -188,10 +194,10 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .word.pending { color: var(--amber); opacity: 0.6; text-decoration: line-through; }
 .word.sel { background: var(--select); }
 .word.now { background: var(--strong); color: var(--on-primary); }
-.sel-menu { position: sticky; bottom: 12px; display: flex; justify-content: center; pointer-events: none; }
+.sel-menu { position: absolute; z-index: 20; transform: translateY(-100%); display: flex; pointer-events: none; } /* above the first selected word */
 .sel-menu .inner { pointer-events: auto; display: flex; gap: 4px; padding: 4px; background: var(--page); border: 1px solid var(--hairline); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
-:root[data-ui='framer'] .sel-menu .inner { border-radius: 12px; border-color: var(--border); }
-:root[data-ui='framer'] .words { font-weight: 550; letter-spacing: -0.6px; word-spacing: -2px; line-height: 1.6; }
+:root[data-ui='framer'] .sel-menu .inner { border-radius: 16px; border-color: var(--border); }
+:root[data-ui='framer'] .words { font-size: 15px; font-weight: 550; letter-spacing: -0.6px; word-spacing: -2px; line-height: 1.5; }
 :root[data-ui='framer'] .word { padding: 2px; } /* with the tighter space, about 6px between words instead of 10px */
 :root[data-ui='framer'] .word.now { font-weight: 650; } /* the word at the playhead, 100 heavier than the rest */
 :root[data-ui='framer']:not([data-scheme='dark']) .words { color: #666666; } /* dark keeps its own light text */
@@ -526,3 +532,128 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .me-agent { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .me-soon { font-size: 11px; color: var(--faint); }
 .me-btn svg:first-child { flex-shrink: 0; }
+
+/* Clip by clip: a head over each clip's words in the transcript, and each video its own colour on the timeline */
+.clip-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0; margin: 12px 0 4px 0; color: var(--muted); min-width: 0; }
+/* no box: the video's name and its part laid out plainly, then a thin line to the end (Sankalp, 5 Dec 2026) */
+.clip-head::after { content: ''; flex: 1; min-width: 24px; height: 1px; margin-left: 4px; background: var(--border); }
+.clip-head-name { font-size: 13px; font-weight: 600; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.clip-head-meta { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
+.clip-empty { margin: 4px 0 8px 0; }
+.clip-block.other { background: #3b3b3b linear-gradient(90deg, #12a594 0%, #2f9be0 100%); }
+
+/* A muted timeline in Framer: each video's clips a quiet tone of their own, dark text, no bright gradient (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .clip-block { background: #e4e6ea; color: #333; border: 1px solid rgba(0, 0, 0, 0.06); font-weight: 550; }
+:root[data-ui='framer'] .clip-block.src-1 { background: #e6e2db; }
+:root[data-ui='framer'] .clip-block.src-2 { background: #dde5df; }
+:root[data-ui='framer'] .clip-block.src-3 { background: #e5dfe6; }
+:root[data-ui='framer'] .clip-block.src-4 { background: #dfe3e8; }
+:root[data-ui='framer'][data-scheme='dark'] .clip-block { background: #2a2c30; color: #ddd; border-color: rgba(255, 255, 255, 0.06); }
+:root[data-ui='framer'][data-scheme='dark'] .clip-block.src-1 { background: #302c27; }
+:root[data-ui='framer'][data-scheme='dark'] .clip-block.src-2 { background: #27302a; }
+:root[data-ui='framer'][data-scheme='dark'] .clip-block.src-3 { background: #2f2830; }
+:root[data-ui='framer'][data-scheme='dark'] .clip-block.src-4 { background: #282c31; }
+:root[data-ui='framer'] .clip-block { white-space: nowrap; text-overflow: ellipsis; }
+/* A line down the time column the length of each paragraph, under its time (Sankalp, 5 Dec 2026) */
+.para-time { display: flex; flex-direction: column; }
+.para-time::after { content: ''; flex: 1; width: 2px; min-height: 8px; margin: 6px 0 -16px 2px; border-radius: 1px; background: var(--border); } /* runs on to 4px above the next time */
+:root[data-ui='framer'] .chat-status { color: var(--secondary); font-weight: 550; } /* as Open folder's text (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .transcript .word.now { font-size: 14px; } /* the word at the playhead at 14px (Sankalp, 5 Dec 2026) */
+.transcript > div:nth-of-type(n+3) > .clip-head { margin-top: 32px; } /* 40px from a clip's last words to the next clip (Sankalp, 5 Dec 2026) */
+
+/* A title being renamed: the same type, a light field under it (Sankalp, 5 Dec 2026) */
+.title-edit { font: inherit; color: inherit; letter-spacing: inherit; background: var(--sunken); border: 1px solid var(--focus, #0099ff); border-radius: 6px; padding: 0 4px; margin: -1px -5px; outline: none; max-width: 100%; }
+/* A clip's name being renamed in its head: the name's own type and width over the same light field, the text selectable
+   though the head it sits in is not (Sankalp, 5 Dec 2026) */
+.clip-head .title-edit.clip-head-name { font-size: 13px; font-weight: 600; color: var(--strong); max-width: 45%; margin: -1px 0 -1px -5px; user-select: text; cursor: text; }
+/* The last paragraph of a clip: its line runs on to 4px above the next clip's head */
+.transcript > div:not(:last-of-type) > .para:last-child .para-time::after { margin-bottom: -36px; }
+
+/* Tabs (Sankalp, 5 Dec 2026): a tab not in front always has the light fill it had on hover, a little stronger on hover;
+   on the Open a reel page, New / Open project is the tab in front, joined to the page as an open tab is. */
+:root[data-ui='framer'] .tab { background: rgba(255, 255, 255, 0.5); }
+:root[data-ui='framer'] .tab:hover { background: rgba(255, 255, 255, 0.8); }
+.tab-new.on { height: 36px; margin-bottom: -1px; border: 1px solid var(--border); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--page); color: var(--strong); }
+:root[data-ui='framer'] .tab-new.on { height: 37px; margin: 0 0 -1px; padding: 0 12px 1px; border: 1px solid var(--zone-line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--page); color: var(--strong); }
+/* The tab in front curves outward into the page at its foot, each side, its border following the curve (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .tab.on, :root[data-ui='framer'] .tab-new.on { position: relative; overflow: visible; z-index: 2; }
+:root[data-ui='framer'] .tab.on::before, :root[data-ui='framer'] .tab.on::after,
+:root[data-ui='framer'] .tab-new.on::before, :root[data-ui='framer'] .tab-new.on::after { content: ''; position: absolute; bottom: 0; width: 13px; height: 13px; pointer-events: none; } /* 13px, so each covers the tab's own side border below the curve */
+:root[data-ui='framer'] .tab.on::before, :root[data-ui='framer'] .tab-new.on::before { left: -13px; background: radial-gradient(circle at 0 0, transparent 12px, var(--zone-line) 12px, var(--zone-line) 13px, var(--page) 13px); }
+:root[data-ui='framer'] .tab.on::after, :root[data-ui='framer'] .tab-new.on::after { right: -13px; background: radial-gradient(circle at 100% 0, transparent 12px, var(--zone-line) 12px, var(--zone-line) 13px, var(--page) 13px); }
+
+/* The last paragraph of the reel has no line; under it, the end of the script (Sankalp, 5 Dec 2026) */
+.transcript > div:last-of-type > .para:last-child .para-time::after { display: none; }
+.script-end { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 32px 0 8px; padding: 20px 16px; text-align: center; }
+.script-end-title { font-size: 13px; font-weight: 600; color: var(--secondary); }
+.script-end-note { font-size: 12px; color: var(--faint); }
+
+/* Dragging clips: the head shows a grip on hover and grabs; the dragged clip lifts, the others glide aside */
+.clip-head { cursor: grab; user-select: none; touch-action: none; }
+.clip-head .clip-grip { display: none; }
+.clip-head:hover .clip-icon, .clip-group.dragging .clip-icon { display: none; }
+.clip-head:hover .clip-grip, .clip-group.dragging .clip-grip { display: inline-flex; }
+.clip-head .clip-icon, .clip-head .clip-grip { align-items: center; display: inline-flex; }
+.clip-head .clip-grip { display: none; }
+.clip-head:hover .clip-grip, .clip-group.dragging .clip-grip { display: inline-flex; }
+.clip-group { position: relative; }
+.clip-group.moving { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.clip-group.dragging { z-index: 5; background: var(--page); cursor: grabbing; }
+.clip-group.dragging .clip-head { cursor: grabbing; }
+
+/* A voice over block on the Voice lane, its wave behind its label */
+.overlay-block { position: absolute; overflow: hidden; }
+.overlay-block .voice-wave { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0.45; }
+.overlay-block .voice-wave polyline { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.overlay-block > svg:not(.voice-wave), .overlay-block > span { position: relative; }
+
+/* Selected words read as one band (Sankalp, 5 Dec 2026) */
+.word.sel.join-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.word.sel.join-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.sel-gap { background: var(--select); padding: 2px 0; }
+
+/* The video's own voice on the Voice lane, under what is recorded over it */
+.voice-native { position: absolute; overflow: hidden; border-radius: 6px; background: #f08a3c; color: #fff; }
+.voice-native .voice-wave { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0.5; }
+.voice-native .voice-wave polyline { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.overlay-block.take { z-index: 1; box-shadow: 0 0 0 1px var(--page); }
+
+/* The videos' sound on the Audio lane drawn with the same wave, in grey (Sankalp, 5 Dec 2026) */
+.wave { overflow: hidden; color: var(--ghost); }
+.wave .voice-wave { position: absolute; left: 0; top: 0; pointer-events: none; }
+.wave .voice-wave polyline { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.clip-head { margin-bottom: 0; } .clip-head + .para, .clip-head + .clip-empty + .para { padding-top: 0; } /* the clip's first words right under its head (Sankalp, 5 Dec 2026) */
+/* a short 20px line either side of End of script (Sankalp, 5 Dec 2026) */
+.script-end-title { display: inline-flex; align-items: center; gap: 8px; }
+.script-end-title::before, .script-end-title::after { content: ''; width: 80px; height: 1px; background: var(--border); }
+.script-end-title { color: var(--faint); } /* the same grey as the line under it (Sankalp, 5 Dec 2026) */
+.clip-head .clip-grip { margin: 0 -7px; } /* the 28px grip takes the 14px icon's place, so the name does not move */
+/* a clock before each paragraph's time, its line running down from under the clock (Sankalp, 5 Dec 2026) */
+.para-time-label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.para-time-label svg { flex-shrink: 0; }
+.para-time::after { margin-left: 5px; }
+.para .words { padding-right: 40px; } /* room on the right of each paragraph's words (Sankalp, 5 Dec 2026) */
+.script-end-note { display: none; } /* hidden for now, until dropping videos works (Sankalp, 5 Dec 2026) */
+/* paragraphs 20px apart (10px above and below each), the time lines still ending 4px above the next time or clip (Sankalp, 5 Dec 2026) */
+.para { padding: 10px 0; }
+.para-time::after { margin-bottom: -20px; }
+.transcript > div:not(:last-of-type) > .para:last-child .para-time::after { margin-bottom: -38px; }
+.clip-head + .para, .clip-head + .clip-empty + .para { padding-top: 0; }
+/* 60px from a clip's last words to the next clip head: the paragraph's 10px and the head's 50px; its time line still ends 4px above the head (Sankalp, 5 Dec 2026) */
+.transcript > div:nth-of-type(n+3) > .clip-head { margin-top: 50px; }
+.transcript > div:not(:last-of-type) > .para:last-child .para-time::after { margin-bottom: -56px; }
+
+/* Colour coded clips (Sankalp, 5 Dec 2026): a solid border in the clip's colour on the timeline, and the same colour on
+   its icon and name in the transcript */
+.clip-block.coded { border: 2px solid; border-radius: 8px; }
+.clip-head[style*='--clip-colour'] .clip-icon, .clip-head[style*='--clip-colour'] .clip-head-name { color: var(--clip-colour); }
+:root[data-ui='framer'] .clip-block.coded { border-width: 2px; border-style: solid; border-radius: 8px; }
+
+/* With colour coding off every clip is the same quiet grey; on, only its border takes its colour (Sankalp, 5 Dec 2026) */
+:root[data-ui='framer'] .clip-block.other { background: #e4e6ea; }
+:root[data-ui='framer'][data-scheme='dark'] .clip-block.other { background: #2a2c30; }
+.switch-btn { gap: 6px; }
+.switch { position: relative; display: inline-block; width: 24px; height: 14px; margin-left: 2px; border-radius: 999px; background: var(--track); transition: background 0.15s; flex-shrink: 0; }
+.switch i { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s; }
+.switch.on { background: var(--accent); }
+.switch.on i { transform: translateX(10px); }

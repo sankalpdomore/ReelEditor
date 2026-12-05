@@ -133,7 +133,7 @@ export function Chat() {
       <div className="panel-head">
         <span className="panel-label"><ChatCircleText size={16} weight="bold" />Chat with agent</span>
         <span className="grow" />
-        <span className="chat-status"><i />Session open</span>
+        <span className="chat-status"><i />Connected</span>
         <button className="btn ghost icon sm" onClick={() => setSetting({ chat: false })} title="Close the chat"><X size={14} weight="bold" /></button>
       </div>
 

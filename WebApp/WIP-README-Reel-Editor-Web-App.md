@@ -23,11 +23,22 @@
 - [x] Timeline in edit time with the ruler, clips, words, cuts in red or amber, range selection, split, delete clip, speed and zoom steppers and Follow - src/panels/Timeline.tsx
 - [x] Keys as in the Mac app - Space, Delete, Shift Delete, S, the arrows, Cmd Z and Shift Cmd Z, Escape
 - [x] Checked in the browser - opened demo, cut three words, played across the cut, undid it, switched to Framer and dark, reloaded and the choice came back
+- [x] Started from the Browser pane - reel-editor-web in the repo's .claude/launch.json runs npm run dev:web, so the app keeps running without a Terminal tab (Sankalp, 5 Dec 2026)
+- [x] Rename a reel by double clicking its title in the top bar, the transcript or its tab - rename_project, the tab follows the new name - src/ui/EditableTitle.tsx
+- [x] Tabs - a tab not in front keeps a light fill, New / Open project is the tab in front on its page, and the tab in front curves out into the page at its foot
+- [x] Lean scroll bars everywhere, copied from NextDoorCompanyCode's app/globals.css
 - [ ] The timeline toolbar narrows in steps in a narrow column, as TimelineToolbar does in the Swift app, instead of being cut off in the Tall layout
 
 ### Phase 2: Editing parity with the Mac app 🚧 IN PROGRESS
 - [x] Final view - the transcript head's toggle shows only what plays, the cut words and the words a new take says over left out and the timeline in the final reel's time with its cuts closed up; off, the trims show struck through to bring back, saved as a setting (Sankalp, 5 Dec 2026)
-- [ ] Paragraph and clip headers, waiting cuts in amber with Approve, Claude focus shimmer and the editing lock while Claude edits
+- [x] Trims on the timeline - a cut is a soft red tint with a blur, solid red edges and its length on top; a click selects it with a handle at each end to drag (resize_cut) and Uncut above it; the stripes, faded and gap looks stay in the code behind data-cut
+- [x] Clip by clip - with more than one clip the transcript reads clip by clip, each under a plain head with its video's name, its part and a line to the end; other videos' words shown from get_words; the timeline names each clip by its video, muted grey in Framer
+- [x] Clips put in a new order by dragging their heads (reorder_clips), the head's icon turning to a grip on hover, and renamed by double clicking the name (rename_clip, src/lib/clipName.ts)
+- [x] Colour code timeline switch beside Final view - each clip its own colour, a solid border on the timeline and its icon and name in the transcript, saved as a setting - src/lib/clipColour.ts, src/ui/Switch.tsx
+- [x] Transcript look - a clock and a line down the time column per paragraph reaching the next time, End of script at the foot, 15px text at line height 1.5, paragraphs 20px and clips 60px apart, selected words one blue band, the selection menu floating above the first selected word
+- [x] Voice lane above Audio - the parts recorded over the video (new takes) in green with a wave; the Audio lane shows the videos' sound with the same wave in grey (a drawn stand in until the real waveform is read)
+- [x] Demo with five clips of different lengths and transcripts in the test folder, renamed Dummy project, for checking clip by clip
+- [ ] Waiting cuts in amber with Approve, Claude focus shimmer and the editing lock while Claude edits
 - [ ] The selection menu in full - Edit caption, Highlight, Record new audio, Remove new audio and Comment for Claude
 - [ ] Every timeline layer - Animation, Filter, Video with thumbnails, Audio with its waveform, Voice and face overlays, Captions and Music, with drag to trim, move and slip
 - [ ] Right click menus on clips and overlays, rename, mute, split overlay and delete
@@ -42,6 +53,7 @@
 - [ ] The export card with progress, the Record new audio card with microphones, the rule books modal and the MCP details card
 
 ### Phase 5: Chat with Claude ⏳ PENDING
+- [x] Chat laid out as Canvas Studio's - one menu in the message box for the agent (Claude with the signed in email; Codex, Gemini and Cursor hidden until they work), the model by its full name (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5) and the effort with rising bars; replies marked with the chosen agent's logo; Connected in the header; rule books with a change folder button and Open folder - the conversation is still a sample (Sankalp, 5 Dec 2026)
 - [ ] The chat panel, floating or docked, on the Claude Agent SDK in the server as Canvas Studio does, with the account, model and effort pickers, connected to the engine's tools
 - [ ] Files in the chat, the usage row and the chat history per project
 

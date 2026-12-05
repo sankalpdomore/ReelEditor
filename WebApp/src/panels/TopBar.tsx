@@ -1,5 +1,6 @@
 // The top bar: room for the window buttons, the brand, undo and redo, the reel's name with its Draft or Live pill in
 // the middle, then the layouts, App settings and Export, as in the Mac app.
+import { EditableTitle } from '../ui/EditableTitle';
 import { FilmStrip, ArrowCounterClockwise, ArrowClockwise, Rows, Columns, CornersOut, Gear, DownloadSimple, NotePencil, Check, ChatCircleText } from '@phosphor-icons/react';
 import { useStore, type Layout } from '../lib/store';
 import { Seg } from '../ui/Seg';
@@ -27,7 +28,7 @@ export function TopBar() {
         </div>
       )}
       <div className="title">
-        <span className="name">{project?.projectTitle ?? front ?? 'Open a reel'}</span>
+        {project ? <EditableTitle className="name" value={project.projectTitle} /> : <span className="name">{front ?? 'Open a reel'}</span>}
         {project && (
           <span className={'status-pill ' + (live ? 'live' : 'draft')} title="Click to switch between Draft and Live" onClick={() => run('set_reel_status', { status: live ? 'draft' : 'live' })}>
             {live ? <Check size={12} weight="bold" /> : <NotePencil size={12} weight="bold" />}{live ? 'Live' : 'Draft'}
