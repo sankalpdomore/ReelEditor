@@ -1,7 +1,7 @@
-# Reel Editor Web App
+# Reel Editor App
 
 **Last Updated**: 5 December 2026
-**Status**: 🚧 Phase 1 In Progress - the browser copy runs at http://127.0.0.1:5180 on a test projects folder, editing through the Swift engine, with Classic and Framer styles.
+**Status**: 🚧 Phase 1 In Progress - the app runs at http://127.0.0.1:5180 for working on it, on a test projects folder, editing through the Swift engine, with Classic and Framer styles; the Mac version is built from this same folder (Phase 7).
 **Priority**: High
 
 ---
@@ -9,7 +9,7 @@
 ## ✅ Implementation Checklist
 
 ### Phase 1: A browser copy at a URL 🚧 IN PROGRESS
-- [x] New WebApp folder beside MacApp with Canvas Studio's split - React 19 and Vite in src, a Node server in server run by tsx watch, npm run dev:web runs both, MacApp left untouched (Sankalp, 5 Dec 2026)
+- [x] New App folder (named WebApp at first, beside MacApp) with Canvas Studio's split - React 19 and Vite in src, a Node server in server run by tsx watch, npm run dev:web runs both, MacApp left untouched (Sankalp, 5 Dec 2026)
 - [x] Ports clear of Canvas Studio - the server on 127.0.0.1:4600 and Vite on 127.0.0.1:5180, both set in server/index.ts and vite.config.ts
 - [x] The engine is the Swift app's own reel-mcp, run over stdio by server/engine.ts - every edit, read, undo and export uses the same 111 tools and writes the same reel.json files as the Mac app, so nothing is written twice and MCP tool names stay identical
 - [x] A test projects folder apart from Sankalp's real projects - ~/Library/Application Support/Reel Editor Web/projects, seeded with a demo project from MacApp/tests/media, set by REEL_EDITOR_HOME
@@ -23,6 +23,7 @@
 - [x] Timeline in edit time with the ruler, clips, words, cuts in red or amber, range selection, split, delete clip, speed and zoom steppers and Follow - src/panels/Timeline.tsx
 - [x] Keys as in the Mac app - Space, Delete, Shift Delete, S, the arrows, Cmd Z and Shift Cmd Z, Escape
 - [x] Checked in the browser - opened demo, cut three words, played across the cut, undid it, switched to Framer and dark, reloaded and the choice came back
+- [x] One folder for the app (Sankalp, 5 Dec 2026): WebApp renamed App, the main thing, and the Swift Mac app folded inside it as App/MacApp, all in the ReelEditor repo; the engine is found at App/MacApp/.build and Vite does not watch MacApp
 - [x] Started from the Browser pane - reel-editor-web in the repo's .claude/launch.json runs npm run dev:web, so the app keeps running without a Terminal tab (Sankalp, 5 Dec 2026)
 - [x] Rename a reel by double clicking its title in the top bar, the transcript or its tab - rename_project, the tab follows the new name - src/ui/EditableTitle.tsx
 - [x] Tabs - a tab not in front keeps a light fill, New / Open project is the tab in front on its page, and the tab in front curves out into the page at its foot
@@ -61,7 +62,7 @@
 - [ ] New project from videos with a file picker, transcription, move, rename and projects saved anywhere on the projects.json list
 - [ ] Switch from the test folder to the real ~/Movies/Reel Editor only when Sankalp says so
 
-### Phase 7: The Mac app on Electron ⏳ PENDING
+### Phase 7: The Mac version, compiled from App with Electron ⏳ PENDING
 - [ ] electron/main.ts and preload as in Canvas Studio, the server started inside the app, the window with its own title bar and traffic lights
 - [ ] npm run build and npm run dist package it, with a release build of reel-mcp bundled in the app
 - [ ] Menus as in the Swift app, View then Interface Style and Appearance included, and opening a reel.json from Finder
@@ -81,13 +82,13 @@
 **Issue**: The preview shows a plain caption line, not the caption styles, and does not play audio overlays or music yet; the timeline toolbar is cut off in the Tall layout
 **Fix**: Phases 1 and 3
 **Impact**: Edits, cuts, undo and export are complete through the engine; what is seen and heard while playing is simpler than the Mac app
-**Files Modified**: WebApp only; MacApp is not touched
+**Files Modified**: App only; MacApp is not touched
 
 ---
 
 ## 📋 Summary
 
-Reel Editor on web tech, the way Canvas Studio is built, so its interface can be opened and worked on in a browser tab at a localhost URL and then packaged as the Mac app with Electron. The interface is React 19 and Vite; a small Node server runs the Swift app's own engine, reel-mcp, and passes its tools to the interface, so the browser copy edits the same reel.json files with the same tools, undo history and AVFoundation export as the Mac app and as Claude over MCP. Both interface styles from the Mac app are here: Classic, the Mac app's own look, and Framer, Canvas Studio's.
+The Reel Editor app, built the way Canvas Studio is: one folder, App, whose interface is worked on in a browser tab at a localhost URL and is compiled into the Mac app with Electron from the same code (Sankalp, 5 Dec 2026: it is the app, not a web app, and the Mac version is built inside it). The interface is React 19 and Vite; a small Node server runs the Swift app's own engine, reel-mcp, and passes its tools to the interface, so the browser copy edits the same reel.json files with the same tools, undo history and AVFoundation export as the Mac app and as Claude over MCP. Both interface styles from the Mac app are here: Classic, the Mac app's own look, and Framer, Canvas Studio's.
 
 ```text
     +----------------------------------------------------------+
@@ -127,12 +128,12 @@ Reel Editor on web tech, the way Canvas Studio is built, so its interface can be
 ## How to run it
 
 ```bash
-cd ~/Coding\ projects/ReelEditor/WebApp
+cd ~/Coding\ projects/ReelEditor/App
 npm install
 npm run dev:web
 ```
 
-Then open http://127.0.0.1:5180. The engine is found at ../MacApp/.build/release/reel-mcp or ../MacApp/.build/debug/reel-mcp, so run swift build in MacApp first, or set REEL_ENGINE to its path. REEL_EDITOR_HOME sets the projects folder; by default it is ~/Library/Application Support/Reel Editor Web/projects, never Sankalp's real ~/Movies/Reel Editor. The app's own settings, the style, appearance, layout and open tabs, are kept in settings.json next to that folder.
+Then open http://127.0.0.1:5180. The engine is found at MacApp/.build/release/reel-mcp or MacApp/.build/debug/reel-mcp inside App, so run swift build in MacApp first, or set REEL_ENGINE to its path. REEL_EDITOR_HOME sets the projects folder; by default it is ~/Library/Application Support/Reel Editor Web/projects, never Sankalp's real ~/Movies/Reel Editor. The app's own settings, the style, appearance, layout and open tabs, are kept in settings.json next to that folder.
 
 ## Files
 

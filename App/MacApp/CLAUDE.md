@@ -22,7 +22,7 @@ Sankalp reads replies in a Claude Code terminal that is often narrow (a split pa
 
 ## What this is
 
-Reel Editor for Mac is Sankalp's native Mac video editor for his talking head and job lead reels (SwiftUI and AVFoundation), with an MCP server inside it, `reel-mcp`, so Claude or any agent edits the same projects through tools. It began as `tools/reel-editor-mac` inside the ContentApp repo and was detached into this repo on 1 Nov 2026; the copy in ContentApp is frozen as it was that day, so every change happens here. `README.md` explains how the app works in detail, and `WIP-README-Reel-Editor-Mac-App.md` is the PRD with the checklist of what is done and what is open.
+Reel Editor for Mac is Sankalp's native Mac video editor for his talking head and job lead reels (SwiftUI and AVFoundation), with an MCP server inside it, `reel-mcp`, so Claude or any agent edits the same projects through tools. It began as `tools/reel-editor-mac` inside the ContentApp repo and was detached into this repo on 1 Nov 2026; the copy in ContentApp is frozen as it was that day, so every change happens here. Since 5 Dec 2026 it lives inside the app's main folder, `ReelEditor/App/MacApp`: App is the Reel Editor app built on web tech (its plan is `App/WIP-README-Reel-Editor-App.md`), which runs this folder's reel-mcp as its engine and will compile the Mac version with Electron. `README.md` explains how the app works in detail, and `WIP-README-Reel-Editor-Mac-App.md` is the PRD with the checklist of what is done and what is open.
 
 ## Build, run and test
 

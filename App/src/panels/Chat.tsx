@@ -1,7 +1,7 @@
 // Chat with Claude, the panel on the right as the Mac app has it (ChatPanel.swift): the account, model and effort, the
 // project's rule books, the conversation with Claude's tool steps, what this chat has used, and the message box.
 // In the browser copy it is laid out for reviewing the interface: it holds a sample conversation, and a message sent
-// here is added to it with a short note, since the chat is not connected to Claude yet (phase 5 of the web app plan).
+// here is added to it with a short note, since the chat is not connected to Claude yet (phase 5 of the app's plan).
 import { useEffect, useRef, useState } from 'react';
 import { ChatCircleText, X, CaretDown, BookOpenText, ArrowsClockwise, FolderOpen, Paperclip,
   ArrowUp, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa } from '@phosphor-icons/react';

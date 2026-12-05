@@ -1,7 +1,7 @@
 // The engine: the Swift app's own reel-mcp, run as a child process and spoken to over stdio (JSON-RPC, as any MCP
 // client does). Every edit, every read and the export go through it, so the browser copy edits the same <name>.reel.json
 // files with the same 111 tools, the same undo history and the same AVFoundation export as the Mac app, with nothing
-// written twice. REEL_ENGINE names the binary; by default it is the debug build next door in ../MacApp/.build.
+// written twice. REEL_ENGINE names the binary; by default it is the build of the Mac app inside this folder, MacApp/.build.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
@@ -20,9 +20,9 @@ export class Engine {
   static findBinary(): string {
     const env = process.env.REEL_ENGINE;
     if (env) return env;
-    const macApp = path.resolve(import.meta.dirname, '../../MacApp/.build');
+    const macApp = path.resolve(import.meta.dirname, '../MacApp/.build');
     const found = ['release/reel-mcp', 'debug/reel-mcp'].map((p) => path.join(macApp, p)).find((p) => existsSync(p));
-    if (!found) throw new Error('reel-mcp not found: run swift build in ReelEditor/MacApp, or set REEL_ENGINE');
+    if (!found) throw new Error('reel-mcp not found: run swift build in ReelEditor/App/MacApp, or set REEL_ENGINE');
     return found;
   }
 
