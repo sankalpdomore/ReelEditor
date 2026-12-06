@@ -1,7 +1,8 @@
 // The reel's player in the browser: one <video> playing the kept segments one after another, so the cuts are skipped
 // as the Mac app's AVFoundation composition skips them. Output time (the reel as it plays) drives everything; the
-// transcript and the timeline seek through here. The audio overlays, music, captions burned in and looks are the
-// export's job (the engine's AVFoundation render) and are not played here yet.
+// transcript and the timeline seek through here. The audio layers (voice layers and new takes) play with it, each part
+// where the engine places it (its pieces, the cuts taken out), and a new take mutes the video's own sound under it
+// (Sankalp, 6 Dec 2026: a recorded take was silent here). Music, captions burned in and looks are the export's job.
 import { mediaUrl } from './api';
 import { segmentAt } from './time';
 import { useStore } from './store';
@@ -10,6 +11,46 @@ import type { Project, Segment } from './types';
 let video: HTMLVideoElement | null = null;
 let current: Segment | undefined;
 let raf = 0;
+// One <audio> for each audio layer, by its id, kept in a hidden box so a check can find them
+const voices = new Map<string, HTMLAudioElement>();
+let shelf: HTMLDivElement | null = null;
+
+function voiceFor(id: string, file: string): HTMLAudioElement {
+  let a = voices.get(id);
+  if (a && a.dataset.file === file) return a;
+  a?.pause(); a?.remove();
+  a = new Audio(mediaUrl(file));
+  a.preload = 'auto';
+  a.dataset.file = file; a.dataset.overlay = id;
+  if (!shelf) { shelf = document.createElement('div'); shelf.hidden = true; shelf.className = 'overlay-audio'; document.body.appendChild(shelf); }
+  shelf.appendChild(a);
+  voices.set(id, a);
+  return a;
+}
+
+/** The audio layers at an output time: the ones under it play from where they are (kept in step within 0.2 s), the
+ *  rest are quiet; the video's own sound is muted under a new take that says its words again. */
+function syncOverlays(out: number, playing: boolean) {
+  const p = project();
+  if (!p) return;
+  let mute = false;
+  const live = new Set<string>();
+  for (const o of p.audioOverlays ?? []) {
+    for (const pc of o.pieces ?? []) {
+      if (out < pc.outStart || out >= pc.outStart + (pc.fileOut - pc.fileIn)) continue;
+      if (o.replaces) mute = true;
+      if (!playing) continue;
+      live.add(o.id);
+      const a = voiceFor(o.id, o.file);
+      const want = pc.fileIn + (out - pc.outStart);
+      a.volume = Math.max(0, Math.min(1, o.gain ?? 1));
+      a.playbackRate = p.speed || 1;
+      if (a.paused || Math.abs(a.currentTime - want) > 0.2) { a.currentTime = want; if (a.paused) void a.play().catch(() => {}); }
+    }
+  }
+  for (const [id, a] of voices) if (!live.has(id) && !a.paused) a.pause();
+  if (video) video.muted = mute;
+}
 
 function project(): Project | null { return useStore.getState().project; }
 
@@ -33,6 +74,7 @@ function place(p: Project, out: number) {
     video.currentTime = at;
   }
   useStore.setState({ playhead: out });
+  syncOverlays(out, !video.paused);
 }
 
 // Each frame while playing: the playhead follows the video, and at a segment's end the next one starts.
@@ -47,6 +89,7 @@ function tick() {
     place(p, next.outStart);
   } else {
     useStore.setState({ playhead: Math.max(0, out) });
+    syncOverlays(Math.max(0, out), true);
   }
   if (!video.paused) raf = requestAnimationFrame(tick);
 }
@@ -77,6 +120,7 @@ export function play() {
 
 export function pause() {
   video?.pause();
+  for (const a of voices.values()) a.pause();
   cancelAnimationFrame(raf);
   useStore.setState({ playing: false });
 }

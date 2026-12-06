@@ -135,7 +135,7 @@ func obj(_ properties: [String: JSON], _ required: [String] = []) -> JSON {
 let projectArg: JSON = ["type": "string", "pattern": "^[a-z0-9-]{1,120}$", "description": "The project's name, as list_projects shows it. reel is taken as another name for it, as the web editor calls it."]
 func sec(_ d: String) -> JSON { ["type": "number", "minimum": 0, "description": .string(d)] }
 let wordsArg: JSON = ["type": "array", "items": ["type": "integer", "minimum": 0], "minItems": 1, "maxItems": 5000, "description": "Word indexes, the i of each word in get_project."]
-let clipArg: JSON = ["type": "string", "minLength": 1, "maxLength": 40, "description": "A clip id from get_project, for example c1."]
+let clipArg: JSON = ["type": "string", "minLength": 1, "maxLength": 40, "description": "A clip: its id from get_project (c1), the name the app shows (Clip 3 is c3), its place as the reel plays now counted from 1 (3, first, last), or its name or file name."]
 private let animFields: [String: JSON] = [
   "kind": ["type": "string", "enum": .array(ANIMATION_KIND_IDS.map { .string($0) }), "description": "One of the kinds list_animation_kinds describes."],
   "start": sec("Edit time it appears, seconds."),
@@ -313,8 +313,17 @@ let coreTools: [ReelTool] = [
   ReelTool(name: "correct_word", description: "Corrects how a word is spelled in the captions (the sound is untouched). text null or empty puts the heard word back.", inputSchema: obj(["project": projectArg, "index": ["type": "integer", "minimum": 0], "text": ["type": ["string", "null"], "maxLength": 100]], ["project", "index"])) { i in
     try edit(i, "correct_word") { e, _, m in e = try correctWord(e, m, i["index"]!.int!, i["text"]?.string).edl; return [:] }
   },
-  ReelTool(name: "trim_clip", description: "Sets where a clip starts (in) and ends (out) inside its source video, source seconds. Give either or both. The clips after it move up or back.", inputSchema: obj(["project": projectArg, "clip": clipArg, "in": sec("Seconds into the source where the clip starts."), "out": sec("Seconds into the source where it ends.")], ["project", "clip"])) { i in
-    try edit(i, "trim_clip") { e, _, m in let r = try trimClip(e, m, i["clip"]!.string!, i["in"]?.double, i["out"]?.double); e = r.edl; return r.info }
+  ReelTool(name: "trim_clip", description: "Sets where a clip starts (in) and ends (out) inside its source video, source seconds, or keeps the part of it between two edit times (from, to) as the timeline shows them. Give either or both. The clips after it move up or back.", inputSchema: obj(["project": projectArg, "clip": clipArg, "in": sec("Seconds into the source where the clip starts."), "out": sec("Seconds into the source where it ends."), "from": sec("Instead of in: the edit time, as the timeline shows it, where the part kept starts."), "to": sec("Instead of out: the edit time where the part kept ends.")], ["project", "clip"])) { i in
+    try edit(i, "trim_clip") { e, _, m in
+      var inn = i["in"]?.double, out = i["out"]?.double
+      // By edit time (Sankalp, 6 Dec 2026): from and to are where the timeline shows them, before the trim.
+      if i["from"] != nil || i["to"] != nil, let c = buildPlan(e, m).clips.first(where: { $0.id == i["clip"]!.string! }) {
+        for k in ["from", "to"] { if let x = i[k]?.double, x < c.editStart - EPS || x > c.editEnd + EPS { throw ToolError("invalid_range", "\(k) has to be inside the clip, which plays from \(round3(c.editStart)) to \(round3(c.editEnd)) s in edit time") } }
+        if let f = i["from"]?.double { inn = c.inn + max(0, f - c.editStart) }
+        if let t = i["to"]?.double { out = c.inn + max(0, t - c.editStart) }
+      }
+      let r = try trimClip(e, m, i["clip"]!.string!, inn, out); e = r.edl; return r.info
+    }
   },
   ReelTool(name: "split_clip", description: "Splits the clip playing at an edit time into two, so each part can be trimmed, moved or deleted. At a clip's edge nothing changes. The second part's id is returned as created.", inputSchema: obj(["project": projectArg, "at": sec("Edit time to split at.")], ["project", "at"])) { i in
     try edit(i, "split_clip") { e, _, m in let r = try splitClip(e, m, i["at"]!.double!); e = r.edl; return r.info }
@@ -325,14 +334,21 @@ let coreTools: [ReelTool] = [
   ReelTool(name: "reorder_clips", description: "Puts the clips in a new order. order lists every clip id exactly once, first to play first.", inputSchema: obj(["project": projectArg, "order": ["type": "array", "items": clipArg, "minItems": 1, "maxItems": 500]], ["project", "order"])) { i in
     try edit(i, "reorder_clips") { e, _, m in e = try reorderClips(e, m, i["order"]!.array!.compactMap(\.string)).edl; return [:] }
   },
-  ReelTool(name: "add_clip", description: "Adds a clip of another video (path) or of the project's own video (no path), at the end or at index. in and out pick the part of it, source seconds, default all of it. The added video is only read; a different size is fitted into the frame.", inputSchema: obj(["project": projectArg, "path": ["type": "string", "minLength": 1, "maxLength": 2048], "in": sec("Start in the added video."), "out": sec("End in the added video."), "index": ["type": "integer", "minimum": 0], "transcribe": ["type": "boolean", "default": true, "description": "Get the added video's words in the background (WhisperX), for the captions."]], ["project"])) { i in
+  ReelTool(name: "add_clip", description: "Adds a clip of another video (path) or of the project's own video (no path), at the end, at index, after or before a clip (an id, a place such as 3, or a name), or at an edit time at (the clip there is split and it goes between the halves). in and out pick the part of it, source seconds, default all of it. The added video is only read; a different size is fitted into the frame.", inputSchema: obj(["project": projectArg, "path": ["type": "string", "minLength": 1, "maxLength": 2048], "in": sec("Start in the added video."), "out": sec("End in the added video."), "index": ["type": "integer", "minimum": 0], "at": sec("An edit time to put it in at: the clip playing there is split and it goes between the halves."), "after": clipArg, "before": clipArg, "label": ["type": "string", "maxLength": 120, "description": "Its name on the timeline. Default the file's name."], "transcribe": ["type": "boolean", "default": true, "description": "Get the added video's words in the background (WhisperX), for the captions."]], ["project"])) { i in
     var src: Source? = nil
     if let p = i["path"]?.string {
       let url = try Store.videoURL(p)
       let info = try await Media.probe(url)
       src = Source(id: "", file: url.path, duration: info.duration, hasAudio: info.hasAudio, width: info.width, height: info.height, label: humanClipLabel(url.path))
     }
-    let out = try edit(i, "add_clip") { e, _, m in let r = try addClip(e, m, src, i["in"]?.double, i["out"]?.double, i["index"]?.int); e = r.edl; return r.info }
+    if let l = i["label"]?.string, !l.trimmingCharacters(in: .whitespaces).isEmpty { src?.label = l }
+    let out = try edit(i, "add_clip") { e, _, m in
+      // Where it goes: at an edit time, after or before a clip, at index, or at the end (Sankalp, 6 Dec 2026).
+      let r: OpResult
+      if let t = i["at"]?.double { r = try insertClip(e, m, src, i["in"]?.double, i["out"]?.double, at: t) }
+      else { r = try addClip(e, m, src, i["in"]?.double, i["out"]?.double, try placeIndex(i, materialize(e, m).clips!.map(\.id)) ?? i["index"]?.int) }
+      e = r.edl; return r.info
+    }
     // The added video's words, in the background, so the captions read the whole script.
     if let src, src.hasAudio, i["transcribe"]?.bool ?? true, Jobs.whisperx() != nil {
       let n = try name(i)
@@ -682,7 +698,7 @@ let coreTools: [ReelTool] = [
 
 // Every tool: the Mac app's own, the ones ported from the web editor (ToolsWeb.swift) and the web editor's names for the
 // Mac tools that do the same thing (list_reels, get_timeline, import_video).
-public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools; return base + webAliases(base) }()
+public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools; return base + webAliases(base) }()
 
 public let toolByName: [String: ReelTool] = Dictionary(uniqueKeysWithValues: reelTools.map { ($0.name, $0) })
 
@@ -696,6 +712,10 @@ public func callTool(_ name: String, _ input: JSON?) async -> ToolReply {
   if var o = args.object, let r = o["reel"], o["project"] == nil { o.removeValue(forKey: "reel"); o["project"] = r; args = .object(o) }
   let started = Date()
   let reply: ToolReply = await {
+    // A clip or an overlay named by its place, its name or its file becomes its id (AgentTools.swift).
+    do { args = try resolveRefs(tool, args) }
+    catch let e as ToolError { return .failure(code: e.code, message: e.message) }
+    catch { return .failure(code: "internal_error", message: String(describing: error).prefix(400).description) }
     let problems = validate(tool.inputSchema, args)
     if !problems.isEmpty { return .failure(code: "invalid_input", message: problems.joined(separator: "; ")) }
     do { return .ok(try await tool.run(args)) }

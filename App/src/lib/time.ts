@@ -4,7 +4,7 @@
 import type { Clip, Project, Segment } from './types';
 
 export function timecode(t: number): string {
-  const s = Math.max(0, t);
+  const s = Number.isFinite(t) ? Math.max(0, t) : 0; // a paragraph with no words yet has no start
   const m = Math.floor(s / 60);
   return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`;
 }

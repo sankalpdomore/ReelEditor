@@ -4,19 +4,26 @@
 // Final view (the head's toggle, as in the Mac app) shows only what plays: no cut words, no words a new take says over,
 // and no paragraph left with nothing in it that plays. Off, the trimmed words show struck through, to bring back.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette } from '@phosphor-icons/react';
+import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, CheckCircle, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette, CircleNotch, Waveform } from '@phosphor-icons/react';
 import { RetakeCard } from './RetakeCard';
 import { EditableTitle } from '../ui/EditableTitle';
 import { clipColour } from '../lib/clipColour';
 import { Switch } from '../ui/Switch';
 import { clipName } from '../lib/clipName';
-import { useStore } from '../lib/store';
+import { useStore, transcribingOverlay, paragraphIds, isWide, focusLabel, readStep } from '../lib/store';
+import { askClaude, wordsRef } from '../lib/context';
+import { AgentLogo } from '../ui/AgentLogos';
 import { editToOutput, timecode } from '../lib/time';
 import { seek, pause } from '../lib/player';
+import { overlayLength } from '../lib/types';
 
 export function Transcript() {
-  const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode } = useStore();
+  const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode, job, watchJob, agentFocus, reviewed, reviewStarted, claudeWorking, claudeDone, justIn } = useStore();
+  // a transcription runs: what has no words yet says it is being transcribed, as in the Mac app
+  const transcribing = job?.state === 'transcribing';
+  const transcribe = async (args: Record<string, unknown>, tool = 'transcribe_source') => { await run(tool, args); watchJob(5000); };
   const anchor = useRef<number | null>(null);
+  const downAt = useRef<{ x: number; y: number } | null>(null); // where the press on a word began
   const [dragging, setDragging] = useState(false);
   const [retake, setRetake] = useState<string | null>(null);
   // Clips put in a new order by dragging their heads (Sankalp, 5 Dec 2026): the clip follows the pointer and the others
@@ -32,6 +39,14 @@ export function Transcript() {
     const b = box.getBoundingClientRect(), r = first.getBoundingClientRect();
     setMenuAt({ x: Math.max(8, Math.min(r.left - b.left, b.width - 320)), y: r.top - b.top + box.scrollTop - 8 });
   }, [selected, finalView]);
+  // Follows Claude through the reel, as the Mac app's transcript does: the paragraph it works on comes into view, unless
+  // the video is playing.
+  useEffect(() => {
+    const box = scroller.current, el = box?.querySelector('.para.focus') as HTMLElement | null;
+    if (!box || !el || useStore.getState().playing) return;
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < b.top + 40 || r.bottom > b.bottom - 16) box.scrollTo({ top: r.top - b.top + box.scrollTop - 48, behavior: 'smooth' });
+  }, [agentFocus]);
   // A press on a head is only a drag once the pointer has moved 4px (live), so a double click on the clip's name opens
   // its name field and never moves the clip, and a drag never opens the field.
   const [drag, setDrag] = useState<{ id: string; i: number; y0: number; dy: number; t: number; spans: number[]; mids: number[]; live: boolean } | null>(null);
@@ -81,9 +96,35 @@ export function Transcript() {
   // New takes: the words a take says again are switched off (grey, never selected), and the take's own words follow
   // them on one green band with a microphone, as in the Mac app.
   const takes = (project.audioOverlays ?? []).filter((o) => o.replaces);
-  const takeOf = (i: number) => { const w = words[i]; return w ? takes.find((o) => w.s >= o.start - 0.05 && w.e <= o.start + o.duration + 0.05) : undefined; };
+  const takeOf = (i: number) => { const w = words[i]; return w ? takes.find((o) => w.s >= o.start - 0.05 && w.e <= o.start + overlayLength(o) + 0.05) : undefined; };
   const underTake = selected.some((i) => takeOf(i));
   const groups = paragraphs.length ? paragraphs : [{ n: 0, firstWord: 0, lastWord: words.length - 1, start: words[0]?.s ?? 0, end: 0, clip: '' }];
+  // What Claude works on, in the look Sankalp chose (Option B, karaoke, on dev/audit-looks.html, 6 Dec 2026), from the
+  // same focus as the Mac app's TranscriptView: the paragraph it reads lights word by word as it reaches them, with what
+  // it is doing in a tag above; work over nearly the whole reel (the audit of its sound) is a ripple through the script
+  // with one tag at the top; a spot it listens to again is tinted, with a small moving wave after it; in a pass through
+  // the reel the paragraphs it has not reached are greyed; and when it is done a green wash runs down the words.
+  const working = new Set(agentFocus ? paragraphIds(paragraphs, agentFocus) : []);
+  const wide = isWide([...working], paragraphs.length);
+  const lit = new Set(wide ? [] : [...working].filter((n) => {
+    const g = paragraphs.find((x) => x.n === n);
+    return !!g && (!!g.extra || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut || pending.has(w.i)));
+  }));
+  const firstLit = paragraphs.find((g) => lit.has(g.n))?.n;
+  const waits = (g: { n: number; firstWord: number; lastWord: number; extra?: unknown[] }) =>
+    !!agentFocus && reviewStarted && !reviewed.includes(g.n) && (!!g.extra || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut));
+  // listening again: the words inside the span are the spot, the wave after the last of them; when the span falls
+  // between words (speech the transcript may have missed), the wave goes after the last word before its end
+  const listening = !!agentFocus && !wide && agentFocus.action.startsWith('Listening');
+  const spot = new Set<number>();
+  let waveAfter = -1;
+  if (listening && agentFocus) {
+    const inLit = words.filter((w) => paragraphs.some((g) => lit.has(g.n) && !g.extra && w.i >= g.firstWord && w.i <= g.lastWord));
+    inLit.forEach((w) => { if (w.s >= agentFocus.start - 0.02 && w.e <= agentFocus.end + 0.02) spot.add(w.i); });
+    waveAfter = spot.size ? Math.max(...spot) : inLit.filter((w) => w.s < agentFocus.end).pop()?.i ?? -1;
+  }
+  // the whole script ripples, or washes green, each word a little after the one before it (its --i)
+  const flow = (wide && !!agentFocus) || claudeDone;
 
   return (
     <div className="zone" style={{ flex: 1 }}>
@@ -96,14 +137,16 @@ export function Transcript() {
         )}
         <button className="btn xs ghost switch-btn" role="switch" aria-checked={colourCode} onClick={() => setSetting({ colourCode: !colourCode })}
           title={colourCode ? 'Colour code timeline is on: each clip has its own colour. Click to turn it off' : 'Colour code timeline: give each clip its own colour on the timeline and in the transcript'}>
-          <Palette size={14} weight="bold" />Colour code timeline<Switch on={colourCode} />
+          <Palette size={14} weight="bold" /><span className="btn-label">Colour code timeline</span><Switch on={colourCode} />
         </button>
-        <button className={'btn xs ghost' + (finalView ? ' on' : '')} onClick={() => { setSetting({ finalView: !finalView }); set({ selected: [], range: null }); }}
+        <button className="btn xs ghost switch-btn" role="switch" aria-checked={finalView} onClick={() => { setSetting({ finalView: !finalView }); set({ selected: [], range: null }); }}
           title={finalView ? 'Final view is on: only what plays shows, the cuts closed up. Click to show the cuts again' : 'Final view: show only what plays, the transcript without its cut words and the timeline with its cuts closed up'}>
-          {finalView ? <Eye size={14} weight="bold" /> : <EyeSlash size={14} weight="bold" />}Final view
+          {finalView ? <Eye size={14} weight="bold" /> : <EyeSlash size={14} weight="bold" />}<span className="btn-label">Final view</span><Switch on={finalView} />
         </button>
       </div>
-      <div className="transcript" ref={scroller}>
+      <div className={'transcript' + (claudeWorking ? ' claude-editing' : '') + (claudeDone && !agentFocus ? ' claude-done' : '')} ref={scroller}>
+        {agentFocus && wide && <div className="focus-top"><FocusTag text={focusLabel(agentFocus, true)} /></div>}
+        {claudeDone && !agentFocus && <div className="focus-top"><FocusTag text="Claude is done" done /></div>}
         <div className="reel-title"><EditableTitle value={project.projectTitle} /></div>
         {/* With more than one clip, the reel is read clip by clip, each starting with its video's name and its part, as
             the Mac app's transcript does (ClipHeader); a clip of a video with no words yet says so (Sankalp, 5 Dec 2026). */}
@@ -119,7 +162,7 @@ export function Transcript() {
         <div key={clip?.id ?? 'all'} ref={(el) => { if (clip) groupEls.current[clip.id] = el; }}
           className={'clip-group' + (live?.id === clip?.id ? ' dragging' : live ? ' moving' : '')} style={shift ? { transform: `translateY(${shift}px)` } : undefined}>
         {clip && (
-          <div className="clip-head" title="Drag to put the clips in a new order" style={colourCode ? { ['--clip-colour' as string]: clipColour(ci) } : undefined}
+          <div className="clip-head" title={drag ? undefined : 'Drag to put the clips in a new order'} style={colourCode ? { ['--clip-colour' as string]: clipColour(ci) } : undefined}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.preventDefault();
@@ -150,59 +193,109 @@ export function Transcript() {
             <span className="clip-head-meta">Clip {clip.id.replace(/^c/, '')}, {timecode(clip.in)} to {timecode(clip.out)} of the video, {(clip.out - clip.in).toFixed(1)} s long</span>
           </div>
         )}
-        {clip && !groups.some((g) => g.clip === clip.id) && <div className="note clip-empty">No words for this video yet. Transcribing it runs in the Mac app or through the transcribe_source tool.</div>}
+        {clip && !groups.some((g) => g.clip === clip.id) && (transcribing
+          ? <div className="note clip-empty transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">No words yet, its video is being transcribed</span></div>
+          : <div className="note clip-empty">No words in this clip: its video has no speech, or no transcript yet.
+              <button className="btn xs" disabled={busy} onClick={() => transcribe(clip.source === 'main' ? {} : { source: clip.source }, clip.source === 'main' ? 'transcribe' : 'transcribe_source')}><Waveform size={12} weight="bold" />Transcribe</button></div>)}
         {groups.filter((g) => !clip || g.clip === clip.id).filter((g) => g.extra ? g.extra.length > 0 : !finalView || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut && !takeOf(w.i))
-          || takes.some((o) => words.slice(g.firstWord, g.lastWord + 1).some((w) => takeOf(w.i) === o))).map((g) => (
-          <div className="para" key={g.n}>
+          || takes.some((o) => words.slice(g.firstWord, g.lastWord + 1).some((w) => takeOf(w.i) === o))).map((g, k, shown) => (
+          <div key={g.n} className={['para', lit.has(g.n) ? 'focus' : waits(g) ? 'waiting' : '', lit.has(g.n) && !listening ? 'reading' : '',
+            justIn.includes(g.clip) ? 'arrived' : ''].join(' ')}>
             <div className="para-time"><span className="para-time-label"><Clock size={12} weight="bold" />{timecode(editToOutput(project, g.start) ?? g.start)}</span></div>
-            <div className="words">
+            <div className="para-body">
+            {agentFocus && g.n === firstLit && <FocusTag text={focusLabel(agentFocus)} />}
+            {/* the key starts the reading over when Claude moves on to a new action over the same paragraph */}
+            <div key={lit.has(g.n) && !listening ? agentFocus?.action : 'still'} className={'words' + (wide && working.has(g.n) ? ' ripple' : '')}
+              style={lit.has(g.n) && !listening ? { ['--step' as string]: `${readStep(g.extra ? g.extra.length : g.lastWord - g.firstWord + 1)}ms` } : undefined}>
               {/* another video's words: shown, lit at the playhead and clicked to play from, not selected for cuts here */}
               {g.extra && g.extra.map((w, k) => {
                 const o = editToOutput(project, (w.s + w.e) / 2);
                 const now = o !== null && playhead >= (editToOutput(project, w.s) ?? o) - 0.01 && playhead < (editToOutput(project, Math.max(w.s, w.e - 0.001)) ?? o) + 0.01;
                 if (finalView && o === null) return null;
-                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : '') + (now ? ' now' : '')} onClick={() => { if (o !== null) { pause(); seek(editToOutput(project, w.s) ?? o); } }}>{w.w}</span>{' '}</span>;
+                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : '') + (now ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }} onClick={() => { if (o !== null) { pause(); seek(editToOutput(project, w.s) ?? o); } }}>{w.w}</span>{' '}</span>;
               })}
               {!g.extra && words.slice(g.firstWord, g.lastWord + 1).map((w) => {
                 const take = takeOf(w.i);
                 if (take) {
                   // the last word under this take carries the take's band after it
                   const last = takeOf(w.i + 1) !== take;
-                  const said = words.filter((x) => takeOf(x.i) === take).map((x) => x.w).join(' ');
-                  const playing = playhead >= take.start && playhead < take.start + take.duration;
+                  // the take's own words once they are transcribed; until then it says it is being transcribed
+                  const own = (project.extraWords ?? []).filter((x) => x.from === take.id).map((x) => x.w);
+                  const waiting = transcribingOverlay(project, job, take);
+                  const said = own.length ? own.join(' ') : words.filter((x) => takeOf(x.i) === take).map((x) => x.w).join(' ');
+                  const playing = playhead >= take.start && playhead < take.start + overlayLength(take);
                   return (
                     <span key={w.i}>
                       {!finalView && <><span className="word under-take" title="Said again in the new audio">{w.w}</span>{' '}</>}
                       {last && (<><span className={'take-band' + (playing ? ' now' : '')} title="New audio: click to play from here" onClick={() => { pause(); seek(editToOutput(project, take.start) ?? take.start); }}>
-                        <Microphone size={12} weight="fill" />{said.split(' ').map((t, k) => <span key={k}>{k > 0 && ' '}<span className="take-word">{t}</span></span>)}</span>{' '}</>)}
+                        <Microphone size={12} weight="fill" />{waiting
+                          ? <span className="take-word shimmer-text">Transcribing the new take...</span>
+                          : said.split(' ').map((t, k) => <span key={k}>{k > 0 && ' '}<span className="take-word">{t}</span></span>)}</span>{' '}</>)}
                     </span>
                   );
                 }
                 if (finalView && w.cut) return null; // Final view: what is cut takes no place
                 // a run of selected words is one blue band: the spaces between them blue too, no rounding where they join
                 const joinL = sel.has(w.i) && sel.has(w.i - 1), joinR = sel.has(w.i) && sel.has(w.i + 1);
-                const cls = ['word', w.cut ? (pending.has(w.i) ? 'pending' : 'cut') : '', sel.has(w.i) ? 'sel' : '', joinL ? 'join-l' : '', joinR ? 'join-r' : '', w.i === nowWord && !sel.has(w.i) ? 'now' : ''].join(' ');
+                const cls = ['word', w.cut ? (pending.has(w.i) ? 'pending' : 'cut') : '', sel.has(w.i) ? 'sel' : '', joinL ? 'join-l' : '', joinR ? 'join-r' : '', w.i === nowWord && !sel.has(w.i) ? 'now' : '',
+                  spot.has(w.i) ? 'listen' : ''].join(' ');
+                // its place in the paragraph, for the reading, and in the script, for the ripple and the wash
+                const place = lit.has(g.n) || flow ? { ['--k' as string]: w.i - g.firstWord, ['--i' as string]: w.i } : undefined;
                 return (
                   <span key={w.i}>
-                    <span className={cls}
+                    <span className={cls} style={place}
                       onPointerDown={(e) => {
+                        if (claudeWorking) return; // nothing is selected while Claude edits, as in the Mac app
                         if (e.shiftKey && anchor.current !== null) { set({ selected: range(anchor.current, w.i) }); return; }
-                        anchor.current = w.i; setDragging(true); set({ selected: [] });
+                        anchor.current = w.i; downAt.current = { x: e.clientX, y: e.clientY }; setDragging(true); set({ selected: [] });
                       }}
-                      onPointerEnter={() => { if (dragging && anchor.current !== null && anchor.current !== w.i) set({ selected: range(anchor.current, w.i) }); }}
+                      // a drag selects from the word it started on to the one under the pointer, that word alone when it
+                      // comes back to it; a drag of 4px inside one word selects that word, as in the Mac app
+                      onPointerEnter={() => { if (dragging && anchor.current !== null) set({ selected: range(anchor.current, w.i) }); }}
+                      onPointerMove={(e) => {
+                        const d = downAt.current;
+                        if (!dragging || anchor.current !== w.i || !d || useStore.getState().selected.length) return;
+                        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) >= 4) set({ selected: [w.i] });
+                      }}
                       onClick={(e) => {
                         if (e.shiftKey || useStore.getState().selected.length) return;
                         const o = outTimes[w.i];
                         if (o !== null) { pause(); seek(editToOutput(project, w.s) ?? o); }
                       }}
-                    >{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}
+                    >{w.w}</span>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}
                   </span>
                 );
               })}
             </div>
+            </div>
           </div>
         ))}
         </div>
+          );
+        })}
+        {/* the voice layers' words, under the script, one part each in the order they play (ExtraTranscript in the Mac
+            app): the head names it, its words in italics, clicked to play from; while it is transcribed it says so */}
+        {(project.audioOverlays ?? []).filter((o) => !o.replaces && !o.sound).sort((a, b) => a.start - b.start).map((o) => {
+          const ws = (project.extraWords ?? []).filter((w) => w.from === o.id);
+          return (
+            <section className="voice-part" key={o.id}>
+              <div className="para-time"><span className="para-time-label"><Clock size={12} weight="bold" />{timecode(editToOutput(project, o.start) ?? o.start)}</span></div>
+              <div className="voice-body">
+                <div className="voice-head"><Microphone size={14} weight="bold" />Voice over, {o.label}</div>
+                {ws.length > 0 ? (
+                  <div className="words voice-words">{ws.map((w, k) => {
+                    const at = editToOutput(project, w.s);
+                    const now = at !== null && playhead >= at - 0.01 && playhead < (editToOutput(project, w.e) ?? at) + 0.01;
+                    return <span key={k}><span className={'word' + (at === null ? ' cut' : '') + (now ? ' now' : '')} onClick={() => { if (at !== null) { pause(); seek(at); } }}>{w.w}</span>{' '}</span>;
+                  })}</div>
+                ) : transcribingOverlay(project, job, o) ? (
+                  <div className="transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">Transcribing{job?.message ? `: ${job.message}` : '...'}</span></div>
+                ) : (
+                  <div className="note">No words yet: no speech in it, or it is not transcribed.
+                    <button className="btn xs" disabled={busy} onClick={() => transcribe({ overlay: o.id })}><Waveform size={12} weight="bold" />Transcribe</button></div>
+                )}
+              </div>
+            </section>
           );
         })}
         {/* the end of the script, and a reminder that more videos can be added (a section, so the clips stay the last divs) */}
@@ -212,13 +305,16 @@ export function Transcript() {
             <span className="script-end-note">You can always drag and drop more videos here</span>
           </section>
         )}
-        {words.length === 0 && <div className="note" style={{ padding: 8 }}>No transcript yet. Transcribing runs in the Mac app or through the transcribe tool.</div>}
+        {words.length === 0 && (transcribing
+          ? <div className="note transcribing-row" style={{ padding: 8 }}><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">{job?.message ?? 'Transcribing'}</span></div>
+          : <div className="note" style={{ padding: 8 }}>No transcript yet. <button className="btn xs" disabled={busy} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
         {selected.length > 0 && (
           <div className="sel-menu" style={menuAt ? { left: menuAt.x, top: menuAt.y } : { visibility: 'hidden' }}>
             <div className="inner">
               {anyKept && <button className="btn" disabled={busy} onClick={async () => { await run('delete_words', { indexes: selected, approved: true }); set({ selected: [] }); }}><Scissors size={14} weight="bold" />Cut</button>}
               {anyCut && <button className="btn" disabled={busy} onClick={async () => { await run('restore_words', { indexes: selected }); set({ selected: [] }); }}><ArrowCounterClockwise size={14} weight="bold" />Uncut</button>}
               {anyKept && !underTake && <button className="btn" disabled={busy} onClick={() => setRetake(selected.filter((i) => !words[i]?.cut).map((i) => words[i].w).join(' '))}><Microphone size={14} weight="bold" />Record new audio</button>}
+              {project && <button className="btn" onClick={() => { askClaude(wordsRef(project, selected)); set({ selected: [] }); }} title="Put these words in the message box, for Claude to work on"><AgentLogo id="claude" size={14} />Ask Claude</button>}
             </div>
           </div>
         )}
@@ -226,4 +322,19 @@ export function Transcript() {
       {retake !== null && <RetakeCard words={retake} onClose={() => { setRetake(null); set({ selected: [] }); }} />}
     </div>
   );
+}
+
+/** What Claude is doing, in a tinted pill above the paragraph it works on, as the Mac app's FocusTag: a spinner,
+ *  Claude's mark and "Claude is reading paragraph 3 of 10"; green with a tick once it is done. */
+function FocusTag({ text, done }: { text: string; done?: boolean }) {
+  return (
+    <span className={'focus-tag' + (done ? ' done' : '')}>
+      {done ? <CheckCircle size={14} weight="bold" /> : <CircleNotch size={12} weight="bold" className="spin" />}<AgentLogo id="claude" size={12} /><span>{text}</span>
+    </span>
+  );
+}
+
+/** The small moving sound wave after a spot Claude listens to again. */
+export function ListenWave() {
+  return <span className="listen-wave" aria-hidden><i /><i /><i /><i /><i /></span>;
 }

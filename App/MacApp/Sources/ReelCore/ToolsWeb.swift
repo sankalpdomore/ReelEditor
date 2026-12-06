@@ -11,7 +11,7 @@ private let lookValues: [String: JSON] = [
 ]
 private let placeSchema: JSON = ["type": "object", "description": "Zooms and moves the picture inside the window: zoom 0.5 to 4 (1 as recorded), x and y -1 to 1 as shares of the window's own width and height.",
                                  "properties": ["zoom": ["type": "number", "minimum": 0.5, "maximum": 4], "x": ["type": "number", "minimum": -1, "maximum": 1], "y": ["type": "number", "minimum": -1, "maximum": 1]], "additionalProperties": false]
-private let windowSchema: JSON = ["type": "object", "description": "The window: x (share of the frame's width its left edge is at), y (share of the height its middle is at) and w (share of the width it is wide), and moves, each { at, x, y, dur } easing to a new place at that many seconds into the overlay.",
+let windowSchema: JSON = ["type": "object", "description": "The window: x (share of the frame's width its left edge is at), y (share of the height its middle is at) and w (share of the width it is wide), and moves, each { at, x, y, dur } easing to a new place at that many seconds into the overlay.",
   "properties": [
     "x": ["type": "number", "minimum": -1, "maximum": 2], "y": ["type": "number", "minimum": -1, "maximum": 2], "w": ["type": "number", "minimum": 0.05, "maximum": 1],
     "ratio": ["type": "number", "minimum": 0.2, "maximum": 3, "description": "The window's height over its width, the picture cropped to fill it. Leave out to follow the file's own shape."],

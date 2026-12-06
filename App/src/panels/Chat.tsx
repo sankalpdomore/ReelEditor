@@ -4,35 +4,24 @@
 // here is added to it with a short note, since the chat is not connected to Claude yet (phase 5 of the app's plan).
 import { useEffect, useRef, useState } from 'react';
 import { ChatCircleText, X, CaretDown, BookOpenText, ArrowsClockwise, FolderOpen, Paperclip,
-  ArrowUp, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa } from '@phosphor-icons/react';
-import { useStore } from '../lib/store';
+  ArrowUp, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa, Wrench, Waveform, CircleNotch, FilmStrip, ArrowsHorizontal, ClosedCaptioning } from '@phosphor-icons/react';
+import { useStore, focusLabel } from '../lib/store';
+import { ListenWave } from './Transcript';
 import { UsageCard } from './UsageCard';
-import { getAccount } from '../lib/api';
-import { AGENTS, AgentLogo, type AgentId } from '../ui/AgentLogos';
+import { ChatTabs } from './ChatTabs';
+import { getAccounts, type ClaudeAccount } from '../lib/api';
+import { AgentLogo } from '../ui/AgentLogos';
+import { useChats, activeChat, addRows, setChatAccount, timeNow, type ToolIcon } from '../lib/chats';
+import { useAsk, dropRef, withContext, type ChatRef } from '../lib/context';
 
 // The conversation as Canvas Studio's chat timeline draws it (DesignApp/MacApp/src/claude/Timeline.tsx): your
 // messages as bubbles on the right with your icon, then each of Claude's steps as a row on a rail (icon, name, detail,
-// time), Claude's reply in a bordered bubble with its mark, and a Done row.
-type Row =
-  | { kind: 'you'; text: string; t: string }
-  | { kind: 'tool'; icon: React.ReactNode; name: string; detail?: string; t: string }
-  | { kind: 'claude'; text: string; t: string }
-  | { kind: 'done'; text: string; t: string };
-
-const SAMPLE: Row[] = [
-  { kind: 'you', text: 'Tighten the hook: cut the filler at the start and keep it under three seconds.', t: '10:42 AM' },
-  { kind: 'tool', icon: <MagnifyingGlass size={12} weight="bold" />, name: 'Read paragraph', detail: 'So here is the thing about job leads', t: '10:42 AM' },
-  { kind: 'tool', icon: <Scissors size={12} weight="bold" />, name: 'Cut words', detail: 'So here is the', t: '10:42 AM' },
-  { kind: 'tool', icon: <Check size={12} weight="bold" />, name: 'Approve cuts', detail: '1 cut, 0.9 s', t: '10:42 AM' },
-  { kind: 'claude', text: 'The hook now opens on "thing about job leads", 0.9 s shorter. The next sentence still runs on, so I left it for you to decide.', t: '10:43 AM' },
-  { kind: 'done', text: 'Done in 14.2s \u00b7 3 steps', t: '10:43 AM' },
-  { kind: 'you', text: 'Good. Make the captions bigger in the hook only.', t: '10:44 AM' },
-  { kind: 'tool', icon: <TextAa size={12} weight="bold" />, name: 'Caption style', detail: 'size 120% from 0:00 to 0:03', t: '10:44 AM' },
-  { kind: 'claude', text: 'The captions in the first three seconds are now 20% bigger. The rest of the reel keeps its size.', t: '10:44 AM' },
-  { kind: 'done', text: 'Done in 6.8s \u00b7 1 step', t: '10:44 AM' },
-];
-
-const now = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// time), Claude's reply in a bordered bubble with its mark, and a Done row. Each chat tab holds its own (lib/chats.ts).
+const ICONS: Record<ToolIcon, React.ReactNode> = {
+  read: <MagnifyingGlass size={12} weight="bold" />, cut: <Scissors size={12} weight="bold" />, approve: <Check size={12} weight="bold" />,
+  caption: <TextAa size={12} weight="bold" />, step: <Wrench size={12} weight="bold" />,
+  audit: <Waveform size={12} weight="bold" />, rules: <BookOpenText size={12} weight="bold" />,
+};
 
 /** One row on the rail: the line above and below the icon (not above the first row after a message of yours, not
  *  below the last), the content, and the time on the right. Every first line is 20px tall, as in Canvas Studio. */
@@ -58,18 +47,19 @@ const MODELS = [
   { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { value: 'claude-haiku-5-5', label: 'Haiku 5.5' },
 ];
 // In rising order, each with how many of the four bars it fills (Sankalp, 5 Dec 2026).
-const EFFORTS = [{ value: 'low', label: 'Low', level: 1 }, { value: 'default', label: 'Default', level: 2 }, { value: 'high', label: 'High', level: 3 }, { value: 'max', label: 'Max', level: 4 }];
+const EFFORTS = [{ value: 'low', label: 'Low', level: 1 }, { value: 'medium', label: 'Medium', level: 2 }, { value: 'high', label: 'High', level: 3 }, { value: 'max', label: 'Max', level: 4 }];
 
 /** How hard Claude thinks as four bars rising left to right, as many filled as the effort's level. */
 function EffortBars({ level }: { level: number }) {
   return <span className="effort-bars" aria-hidden="true">{[1, 2, 3, 4].map((k) => <i key={k} className={k <= level ? 'on' : ''} style={{ height: 3 + k * 2 }} />)}</span>;
 }
 
-/** The agent, the model and the effort in one button in the message box, the agent's logo then "Sonnet / Default",
+/** The agent, the model and the effort in one button in the message box, the agent's logo then "Sonnet 5.5 / Medium",
  *  opening a menu with all three lists, as Canvas Studio's chat box has it (DesignApp ChatPanel.tsx, ModelEffortMenu;
- *  Sankalp, 5 Dec 2026). Claude shows the account signed in on this Mac; agents still to come are not listed. */
-function ModelEffortMenu({ agent, setAgent, email, model, effort, setModel, setEffort }: { agent: AgentId; setAgent: (v: AgentId) => void; email: string | null;
-  model: string; effort: string; setModel: (v: string) => void; setEffort: (v: string) => void }) {
+ *  Sankalp, 5 Dec 2026). Agent lists Claude once for each account signed in on this Mac (6 Dec 2026), with its plan,
+ *  and the one this chat tab runs on ticked; agents still to come are not listed. */
+function ModelEffortMenu({ accounts, account, setAccount, model, effort, setModel, setEffort }: { accounts: ClaudeAccount[]; account: ClaudeAccount | null;
+  setAccount: (id: string) => void; model: string; effort: string; setModel: (v: string) => void; setEffort: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -79,18 +69,19 @@ function ModelEffortMenu({ agent, setAgent, email, model, effort, setModel, setE
     window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', esc, true);
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true); };
   }, [open]);
-  const m = MODELS.find((x) => x.value === model)?.label ?? 'Sonnet 5.5', ef = EFFORTS.find((x) => x.value === effort)?.label ?? 'Default';
+  const m = MODELS.find((x) => x.value === model)?.label ?? 'Sonnet 5.5', ef = EFFORTS.find((x) => x.value === effort)?.label ?? 'Medium';
   return (
     <div className="me-wrap" ref={ref}>
-      <button className={'me-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} title="The agent, its model and how hard it thinks"><AgentLogo id={agent} size={12} />{m} / <EffortBars level={EFFORTS.find((x) => x.value === effort)?.level ?? 2} />{ef}<CaretDown size={11} weight="bold" /></button>
+      <button className={'me-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} title={`${account ? `Claude on ${account.email}` : 'Claude'}: its model and how hard it thinks`}><AgentLogo id="claude" size={12} />{m} / <EffortBars level={EFFORTS.find((x) => x.value === effort)?.level ?? 2} />{ef}<CaretDown size={11} weight="bold" /></button>
       {open && (
         <div className="me-menu">
           <div className="me-head">Agent</div>
-          {AGENTS.filter((a) => a.id === 'claude').map((a) => ( /* only the agents that work; Codex, Gemini and Cursor come later */
-            <button key={a.id} className={'me-item' + (a.id === agent ? ' on' : '')} disabled={a.id !== 'claude'} onClick={() => setAgent(a.id)}
-              title={a.id === 'claude' ? 'Claude by Anthropic, signed in on this Mac' : `${a.name} by ${a.by}, coming soon`}>
-              <span className="me-label"><AgentLogo id={a.id} size={14} /><span className="me-agent">{a.id === 'claude' ? (email ?? 'Claude, not signed in') : a.name}</span></span>
-              {a.id === agent ? <SealCheck size={14} weight="fill" /> : a.id !== 'claude' && <span className="me-soon">Soon</span>}
+          {accounts.length === 0 && <div className="me-item" aria-disabled="true"><span className="me-label"><AgentLogo id="claude" size={14} /><span className="me-agent">Claude, not signed in on this Mac</span></span></div>}
+          {accounts.map((a) => ( /* only Claude for now; Codex, Gemini and Cursor come later */
+            <button key={a.id} className={'me-item' + (a.id === account?.id ? ' on' : '')} onClick={() => { setAccount(a.id); setOpen(false); }}
+              title={`Claude on ${a.email}${a.org ? `, ${a.org}` : ''}, signed in in ${a.dir}`}>
+              <span className="me-label"><AgentLogo id="claude" size={14} /><span className="me-agent">{a.email}</span>{a.plan && <span className="me-plan">{a.plan}</span>}</span>
+              {a.id === account?.id && <SealCheck size={14} weight="fill" />}
             </button>
           ))}
           <div className="me-sep" />
@@ -109,23 +100,52 @@ function ModelEffortMenu({ agent, setAgent, email, model, effort, setModel, setE
   );
 }
 
+/** A selection put in the message box by Ask Claude: what it is, and a cross to take it out. */
+function AskChip({ r }: { r: ChatRef }) {
+  const Icon = r.kind === 'words' ? TextAa : r.kind === 'clip' ? FilmStrip : r.kind === 'range' ? ArrowsHorizontal : r.kind === 'captions' ? ClosedCaptioning : Waveform;
+  return (
+    <span className="ask-chip" title={'Claude gets: ' + r.text}><Icon size={12} weight="bold" /><span className="ask-chip-label">{r.label}</span>
+      <button onClick={() => dropRef(r.key)} title="Take it out"><X size={10} weight="bold" /></button>
+    </span>
+  );
+}
+
 export function Chat() {
   const { setSetting } = useStore();
-  const [msgs, setMsgs] = useState<Row[]>(SAMPLE);
+  const inReel = useStore((s) => !!s.front); // on Open a reel there is no reel yet: the agent is asked to find one
+  const tab = useChats(activeChat);
+  const fresh = useChats((s) => s.fresh);
+  const msgs = tab.rows;
   const [draft, setDraft] = useState('');
-  const [agent, setAgent] = useState<AgentId>('claude');
-  const [email, setEmail] = useState<string | null>(null);
-  useEffect(() => { getAccount().then((a) => setEmail(a.email)); }, []);
+  const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
+  useEffect(() => { void getAccounts().then(setAccounts); }, []);
+  const account = accounts.find((a) => a.id === tab.accountId) ?? accounts[0] ?? null;
   const [model, setModel] = useState('claude-sonnet-5-5');
-  const [effort, setEffort] = useState('default');
+  const [effort, setEffort] = useState('medium');
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs]);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // While Claude works from this chat, a last row with a spinner says what it is on, as the Mac app's chat does
+  const working = useStore((s) => s.claudeWorking && s.workingChat === tab.id);
+  const focus = useStore((s) => s.agentFocus);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [msgs, tab.id, working, focus]);
+  // New chat: the message box is ready to type in
+  useEffect(() => { if (fresh) box.current?.focus(); }, [fresh]);
+  // What Ask Claude put in the message box (lib/context.ts): a chip each, sent with the message
+  const refs = useAsk((s) => s.refs);
+  useEffect(() => {
+    const focus = () => setTimeout(() => box.current?.focus(), 0);
+    window.addEventListener('ask-claude', focus);
+    return () => window.removeEventListener('ask-claude', focus);
+  }, []);
 
   const send = () => {
     const text = draft.trim();
     if (!text) return;
-    setMsgs((m) => [...m, { kind: 'you', text, t: now() }, { kind: 'claude', text: 'The chat is not connected to Claude in the browser copy yet, so this one stays here.', t: now() }]);
+    // what goes to Claude once the chat is connected (Phase 5): the chips' words in front of the message
+    const sent = withContext(text, refs);
+    addRows([{ kind: 'you', text, refs: refs.map((r) => r.label), sent, t: timeNow() }, { kind: 'claude', text: 'The chat is not connected to Claude in this copy yet, so this one stays here.', t: timeNow() }]);
     setDraft('');
+    useAsk.setState({ refs: [] });
   };
 
   return (
@@ -145,47 +165,67 @@ export function Chat() {
         <button className="btn ghost xs" title="Open the rule books folder in Finder"><FolderOpen size={14} weight="bold" />Open folder</button>
       </div>
 
+      <ChatTabs />
+
       <div className="chat-list" ref={list}>
+        {msgs.length === 0 && (
+          <div className="chat-empty">
+            <ChatCircleText size={24} weight="bold" />
+            <span>{inReel ? 'A new chat. Ask Claude to cut, trim, caption or check this reel.' : 'A new chat. Ask Claude to find a reel and open it, or to start one from a video.'}</span>
+          </div>
+        )}
         <div className="ctl">
           {msgs.map((r, k) => {
             const first = k === 0 || msgs[k - 1].kind === 'you';
-            const last = k === msgs.length - 1 || msgs[k + 1].kind === 'you';
+            const last = k === msgs.length - 1 ? !working : msgs[k + 1].kind === 'you';
             if (r.kind === 'you') return (
               <div key={k} className="ctl-row">
                 <div className="ctl-you">
-                  <div className="ctl-you-line"><div className="ctl-you-bubble">{r.text}</div><span className="ctl-icon ctl-you-icon"><User size={12} weight="bold" /></span></div>
+                  <div className="ctl-you-line"><div className="ctl-you-bubble">{r.refs?.length ? <span className="ctl-you-refs">{r.refs.map((l, j) => <span key={j} className="ask-chip sent">{l}</span>)}</span> : null}{r.text}</div><span className="ctl-icon ctl-you-icon"><User size={12} weight="bold" /></span></div>
                   <span className="ctl-time ctl-under">{r.t}</span>
                 </div>
               </div>
             );
             if (r.kind === 'tool') return (
-              <TLRow key={k} first={first} last={last} time={r.t} mark={r.icon}>
+              <TLRow key={k} first={first} last={last} time={r.t} mark={ICONS[r.icon] ?? ICONS.step}>
                 <span className="ctl-tool"><span className="ctl-tool-name">{r.name}</span>{r.detail && <span className="ctl-faint ctl-detail">{r.detail}</span>}</span>
               </TLRow>
             );
             if (r.kind === 'claude') return (
-              <TLRow key={k} first={first} last={last} markTop={8} mark={<AgentLogo id={agent} size={14} />} /* the agent that wrote the reply, by its logo */>
+              <TLRow key={k} first={first} last={last} markTop={8} mark={<AgentLogo id="claude" size={14} />} /* the agent that wrote the reply, by its logo */>
                 <div className="ctl-claude"><div className="ctl-bubble">{r.text}</div><span className="ctl-time ctl-under-left">{r.t}</span></div>
               </TLRow>
             );
             return (
-              <TLRow key={k} first={first} last={last} time={r.t} mark={<CheckCircle size={12} weight="bold" />}>
+              <TLRow key={k} first={first} last={last} time={r.t} mark={<CheckCircle size={12} weight="bold" className="ctl-done-mark" />}>
                 <span className="ctl-faint ctl-one">{r.text}</span>
               </TLRow>
             );
           })}
+          {working && (
+            // the working line in the transcript's look (Option B): blue, its mark the spot's wave while Claude listens again
+            <TLRow first={!msgs.length || msgs[msgs.length - 1].kind === 'you'} last
+              mark={focus?.action.startsWith('Listening') ? <ListenWave /> : <CircleNotch size={12} weight="bold" className="spin ctl-working-mark" />}>
+              <span className="ctl-faint ctl-working">{focus ? focusLabel(focus, true) : 'Claude is working'}</span>
+            </TLRow>
+          )}
         </div>
       </div>
 
       {/* the usage card and the message box share one shell, as in Canvas Studio's chat */}
       <div className="composer-shell">
-        <UsageCard />
+        <UsageCard email={account?.email} />
         <div className="chat-composer">
-          <textarea rows={3} value={draft} placeholder="Ask Claude to edit this reel..." onChange={(e) => setDraft(e.target.value)}
+          {refs.length > 0 && (
+            <div className="ask-chips">
+              {refs.map((r) => <AskChip key={r.key} r={r} />)}
+            </div>
+          )}
+          <textarea ref={box} rows={3} value={draft} placeholder={inReel ? 'Ask Claude to edit this reel...' : 'Ask Claude to find a reel and open it...'} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
           <div className="composer-bar">
             <button className="uc-btn composer-attach" title="Attach images, PDFs, audio or video"><Paperclip size={14} weight="bold" /></button>
-            <ModelEffortMenu agent={agent} setAgent={setAgent} email={email} model={model} effort={effort} setModel={setModel} setEffort={setEffort} />
+            <ModelEffortMenu accounts={accounts} account={account} setAccount={setChatAccount} model={model} effort={effort} setModel={setModel} setEffort={setEffort} />
             <button className="send-btn" disabled={!draft.trim()} onClick={send} title="Send (Enter)"><ArrowUp size={14} weight="bold" /></button>
           </div>
         </div>

@@ -4,11 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Reel Editor on web tech: a React interface in a browser tab or an Electron window, over the same engine and the same reel.json files as the Swift app",
+  "main": "dist-electron/main.mjs",
+  "productName": "Reel Editor",
   "scripts": {
     "dev:web": "concurrently -k -n server,web -c blue,magenta \"tsx watch server/index.ts\" \"vite\"",
     "server": "tsx server/index.ts",
-    "build": "vite build",
-    "typecheck": "tsc --noEmit -p ."
+    "build": "vite build && node scripts/build-electron.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "build:engine": "node scripts/build-engine.mjs",
+    "app": "npm run build && electron .",
+    "dist": "npm run build && npm run build:engine && electron-builder --mac --dir"
   },
   "dependencies": {
     "express": "^5.3.0"
@@ -22,11 +27,62 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "zustand": "^5.1.0"
+  },
+  "build": {
+    "appId": "com.sankalpsinha.reeleditor.app",
+    "productName": "Reel Editor",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/engine/reel-mcp",
+        "to": "reel-mcp"
+      },
+      {
+        "from": "MacApp/Resources/transcribe_whisperx.py",
+        "to": "transcribe_whisperx.py"
+      },
+      {
+        "from": "MacApp/Resources/audit_audio.py",
+        "to": "audit_audio.py"
+      },
+      {
+        "from": "MacApp/Resources/speech_vad.py",
+        "to": "speech_vad.py"
+      }
+    ],
+    "asar": false,
+    "mac": {
+      "category": "public.app-category.video",
+      "target": [
+        "dir"
+      ],
+      "icon": "MacApp/Resources/AppIcon.icns",
+      "identity": null,
+      "darkModeSupport": true,
+      "extendInfo": {
+        "NSDesktopFolderUsageDescription": "Reel Editor opens the videos and reels you keep on your Desktop when you ask it to.",
+        "NSDocumentsFolderUsageDescription": "Reel Editor opens the videos and reels you keep in your Documents folder when you ask it to.",
+        "NSDownloadsFolderUsageDescription": "Reel Editor opens videos you downloaded when you ask it to.",
+        "NSRemovableVolumesUsageDescription": "Reel Editor opens videos on an external drive when you ask it to.",
+        "NSMicrophoneUsageDescription": "Reel Editor records a new take of your voice when you ask it to."
+      }
+    }
   }
 }

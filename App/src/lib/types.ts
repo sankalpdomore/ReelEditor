@@ -5,15 +5,25 @@ export type Segment = { clip: string; source: string; in: number; out: number; o
 export type Source = { id: string; file: string; duration: number; width: number; height: number; label: string };
 export type Range = { s: number; e: number };
 // A sound laid over the reel: a voice over, or a new take (replaces true) that says some words again over the video's own.
-export type AudioOverlay = { id: string; label: string; file: string; start: number; duration: number; gain: number; replaces?: boolean; take?: string };
+// words: how many words its transcription has (0 until it is transcribed); sound: music or an effect, never transcribed.
+export type AudioOverlay = { id: string; label: string; file: string; start: number; duration: number; gain: number; replaces?: boolean; take?: string; words?: number; sound?: boolean;
+  in?: number; out?: number; // the part of the file that plays
+  pieces?: { fileIn: number; fileOut: number; outStart: number }[]; // where each part of it plays in the reel (output time), the cuts taken out
+};
 export type Project = {
   project: string; projectTitle: string; status: 'draft' | 'live'; rev: number; canUndo: boolean; canRedo: boolean;
   clips: Clip[]; segments: Segment[]; sources: Source[]; words?: Word[]; keep: Range[]; cuts: Range[]; rangeCuts: Range[];
   pendingWords: number[]; waitingCuts: number; duration: number; editDuration: number; speed: number; size: [number, number];
   captions: boolean; video: string; files: { project: string; exports: string }; audioOverlays?: AudioOverlay[];
+  extraWords?: { w: string; s: number; e: number; from: string }[]; // the words of added videos (s1) and audio overlays (o1), in edit time
 };
+// What runs on a project (get_status): a transcription or an export, with what it is doing now.
+export type JobStatus = { state: 'ready' | 'transcribing' | 'exporting' | 'error' | string; kind?: string; message?: string };
 // A paragraph of the project's own video points at its words by index; one of another video carries its words itself
 // (extra, edit seconds), read with get_words.
 export type ExtraWord = { w: string; s: number; e: number };
 export type Paragraph = { n: number; firstWord: number; lastWord: number; start: number; end: number; clip: string; source?: string; title?: string; extra?: ExtraWord[] };
-export type ProjectSummary = { name: string; title: string; duration: number; editDuration: number; reelStatus: string; status: string; clips: number; cuts: number; hasWords: boolean; file: string; video: string };
+export type ProjectSummary = { name: string; title: string; duration: number; editDuration: number; reelStatus: string; status: string; clips: number; cuts: number; hasWords: boolean; file: string; video: string | null; draft?: boolean; openedAt?: number | null; test?: boolean };
+/** How long an overlay plays: the part of its file between in and out (duration is the whole file's length, so a layer
+ *  split or trimmed would be drawn too long by it). */
+export function overlayLength(o: Pick<AudioOverlay, 'duration' | 'in' | 'out'>): number { return (o.out ?? o.duration) - (o.in ?? 0); }

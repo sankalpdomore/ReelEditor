@@ -20,7 +20,8 @@ function Bar({ label, value, color, sub }: { label: string; value: number; color
   );
 }
 
-export function UsageCard() {
+/** email: the account the open chat tab runs on, picked in the message box's agent menu; else the Mac's own sign-in. */
+export function UsageCard({ email }: { email?: string | null }) {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('usageOpen') !== '0'; } catch { return true; } });
   const [acct, setAcct] = useState<{ email: string | null; plan: string | null }>({ email: null, plan: null });
   useEffect(() => { getAccount().then(setAcct); }, []);
@@ -30,7 +31,7 @@ export function UsageCard() {
       <div className="uc-head" onClick={toggle}>
         <Gauge size={13} weight="bold" className="uc-icon" />
         <span className="uc-title">Usage</span>
-        <span className="uc-account" title={acct.email ?? ''}>{acct.email ?? 'Not signed in'}</span>
+        <span className="uc-account" title={email ?? acct.email ?? ''}>{email ?? acct.email ?? 'Not signed in'}</span>
         {/* the plan tag (Team, Max) is hidden for now, Sankalp 5 Dec 2026; the account's plan is still in acct.plan */}
         <span style={{ flex: 1 }} />
         {!open && <span className="uc-num uc-mini" title="This chat's share of your 5 hour limit"><span className="uc-dot orange" />{pct(0.8)}<span className="uc-mini-of">this chat</span></span>}

@@ -532,6 +532,12 @@ struct MainView: View {
         .scaleEffect(z, anchor: .topLeading)
         .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
         .environment(\.uiZoom, z)
+        // the window buttons, 16 by 16 whatever the zoom, 16 in from the left and centred on the top bar
+        .overlay(alignment: .topLeading) {
+          WindowLights()
+            .padding(.leading, WindowButtons.left)
+            .padding(.top, (Look.pick(56, 48) * z - WindowButtons.size) / 2)
+        }
     }
     .background(Ink.window)
     .ignoresSafeArea(.container, edges: .top)
@@ -612,7 +618,9 @@ struct TopBar: View {
     // (Sankalp, 19 Nov 2026).
     let compact = width < 1400
     HStack(spacing: 16) {
-      Color.clear.frame(width: 60 / zoom, height: 1) // the close, minimise and zoom buttons, which do not zoom
+      // room for the app's own close, minimise and full screen buttons (WindowLights, drawn over the window outside the
+      // zoom): the brand starts 20 after the green one, whatever the zoom
+      Color.clear.frame(width: max(0, WindowButtons.reserve / zoom - Look.pick(20, 10) - 16), height: 1)
       HStack(spacing: 8) {
         Icon("film-strip", size: Look.pick(16, 13)).foregroundStyle(Ink.onPrimary)
           .frame(width: Look.pick(28, 22), height: Look.pick(28, 22))

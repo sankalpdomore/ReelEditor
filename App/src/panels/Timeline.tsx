@@ -5,20 +5,72 @@
 // runs in the final reel's time instead, as in the Mac app: the cuts closed up and not drawn, the cut words left out.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scissors, ArrowUUpLeft, ArrowsSplit, Trash, Play, Pause, Minus, Plus, Gauge, MagnifyingGlass, NavigationArrow,
-  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise } from '@phosphor-icons/react';
-import { useStore } from '../lib/store';
+  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise, LockSimple, CircleNotch, CheckCircle } from '@phosphor-icons/react';
+import { useStore, transcribingOverlay, focusLabel, paragraphIds, isWide, readStep } from '../lib/store';
+import { ListenWave } from './Transcript';
+import { LayerCard, type LayerCardAt } from './LayerCard';
+import { stopSimulation } from '../lib/simulate';
 import { clipName } from '../lib/clipName';
 import { editToOutput, outputOf, outputToEdit, timecode } from '../lib/time';
 import { clipColour } from '../lib/clipColour';
 import { seek, toggle, pause } from '../lib/player';
+import { VoiceCard } from './VoiceCard';
+import { usePeaks, PEAKS_PER_SECOND } from '../lib/peaks';
+import { overlayLength, type AudioOverlay } from '../lib/types';
+import { AgentLogo } from '../ui/AgentLogos';
+import { askClaude, layerRef } from '../lib/context';
+import { addFiles, kindOf, pathsOf } from '../lib/drops';
 
 const RULER = 32;
-const LANES = [
-  { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: 72 },
-  { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: RULER + 124, h: 36 }, // under Voice: the sound taken from the videos
-  { key: 'voice', label: 'Voice', icon: <Microphone size={16} weight="bold" />, top: RULER + 88, h: 28 }, // above Audio: what is recorded and laid over it (Sankalp, 5 Dec 2026)
-  { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: RULER + 168, h: 28 },
-];
+// The Voice lane has a row for each layer that plays at the same time as another (Sankalp, 6 Dec 2026: two takes
+// recorded at one place were drawn over each other): it grows to fit them, and the lanes under it move down.
+const ROW = 28, ROW_GAP = 4;
+function lanesFor(voiceRows: number) {
+  const voiceH = voiceRows * ROW + (voiceRows - 1) * ROW_GAP;
+  const voiceTop = RULER + 88, audioTop = voiceTop + voiceH + 8;
+  return [
+    { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: 72 },
+    { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: audioTop, h: 36 }, // under Voice: the sound taken from the videos
+    { key: 'voice', label: 'Voice', icon: <Microphone size={16} weight="bold" />, top: voiceTop, h: voiceH }, // above Audio: what is recorded and laid over it (Sankalp, 5 Dec 2026)
+    { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: audioTop + 36 + 8, h: 28 },
+  ];
+}
+
+/** Each layer's row on the Voice lane: in the order they start, each in the first row where it overlaps nothing. The
+ *  one being dragged goes last, into the first row free where it is now, so the others never move under it. */
+function packRows(items: { id: string; s: number; e: number }[], moving?: string): Map<string, number> {
+  const rows: { s: number; e: number }[][] = [];
+  const out = new Map<string, number>();
+  const put = (it: { id: string; s: number; e: number }) => {
+    let r = rows.findIndex((row) => row.every((x) => it.e <= x.s + 0.001 || it.s >= x.e - 0.001));
+    if (r < 0) { r = rows.length; rows.push([]); }
+    rows[r].push(it);
+    out.set(it.id, r);
+  };
+  [...items].filter((x) => x.id !== moving).sort((a, b) => a.s - b.s || a.id.localeCompare(b.id)).forEach(put);
+  const m = items.find((x) => x.id === moving);
+  if (m) put(m);
+  return out;
+}
+
+/** A layer's own sound across its block: the file's loudness as thin bars, the part of the file that plays, scaled to
+ *  its loudest moment so a quiet recording still shows; the drawn stand in while the file is read. */
+function OverlayWave({ o, w, h }: { o: AudioOverlay; w: number; h: number }) {
+  const peaks = usePeaks(o.file);
+  if (!peaks) return <VoiceWave w={w} h={h} />;
+  const from = (o.in ?? 0) * PEAKS_PER_SECOND, to = (o.out ?? (o.in ?? 0) + o.duration) * PEAKS_PER_SECOND;
+  let max = 1e-4;
+  for (let k = Math.floor(from); k < Math.min(peaks.length, to); k++) max = Math.max(max, peaks[k]);
+  const cols = Math.max(1, Math.floor(w / 2)), mid = h / 2, d: string[] = [];
+  for (let c = 0; c < cols; c++) {
+    const a = from + (c / cols) * (to - from), b = from + ((c + 1) / cols) * (to - from);
+    let m = 0;
+    for (let k = Math.floor(a); k < Math.max(Math.floor(a) + 1, Math.ceil(b)) && k < peaks.length; k++) m = Math.max(m, peaks[k]);
+    const amp = Math.max(0.5, (m / max) * (mid - 3));
+    d.push(`M${c * 2 + 1} ${(mid - amp).toFixed(1)}V${(mid + amp).toFixed(1)}`);
+  }
+  return <svg className="voice-wave real" width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none"><path d={d.join('')} /></svg>;
+}
 
 // Empty room before time zero, so a click there always lands on the very start (Sankalp, 5 Dec 2026).
 const LEAD = 40;
@@ -36,7 +88,11 @@ function VoiceWave({ w, h }: { w: number; h: number }) {
 }
 
 export function Timeline({ height }: { height: number }) {
-  const { project, playhead, playing, selected, range, zoom, follow, setSetting, set, run, busy, finalView, paragraphs, colourCode } = useStore();
+  const { project, playhead, playing, selected, range, zoom, follow, setSetting, set, run, busy: working, finalView, paragraphs, colourCode, job, takeWaiting, agentFocus, claudeWorking, claudeDone, notice, sim } = useStore();
+  // while a new take's words are transcribed, or Claude edits, the edits wait, as in the Mac app; play, read and select
+  // still work
+  const busy = working || !!takeWaiting || claudeWorking || !!sim;
+  const transcribing = job?.state === 'transcribing';
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
   const edit = project ? outputToEdit(project, playhead) : 0;
@@ -46,6 +102,33 @@ export function Timeline({ height }: { height: number }) {
   // box with a handle at each end to drag it longer or shorter (resize_cut) and a menu above it to Uncut it.
   const [picked, setPicked] = useState<{ s: number; e: number } | null>(null);
   const [cutDrag, setCutDrag] = useState<{ edge: 0 | 1; to: number } | null>(null);
+  // A layer dragged along the Voice lane (Sankalp, 6 Dec 2026): where it started and where it is now (edit seconds), the
+  // edge it snaps to (the timeline's own seconds) for the guide line, and whether it has moved yet (a press that never
+  // moves is a click, which moves the playhead as anywhere else). Let go, it goes to update_audio_overlay.
+  const [ovDrag, setOvDrag] = useState<{ id: string; x0: number; from: number; start: number; snap: number | null; moved: boolean; saving?: boolean } | null>(null);
+  // Add layer, at the top of the lane names as in the Mac app; for now its menu has one choice, Voice layer, which
+  // records a voice onto the Voice lane (Sankalp, 5 Dec 2026). The other layers wait for his say.
+  const [adding, setAdding] = useState(false);
+  const [voice, setVoice] = useState(false);
+  // A layer's settings (Phase 4, Sankalp, 6 Dec 2026): a click on a block that does not move opens its card above it,
+  // as in the Mac app, and the block is outlined while it is open. The click still moves the playhead, and a drag still
+  // selects a range or moves a voice layer, so neither opens a card.
+  const [card, setCard] = useState<LayerCardAt | null>(null);
+  const pressAt = useRef<{ x: number; y: number } | null>(null);
+  // the block whose card is open is what is selected on the timeline, for get_app_state and Ask Claude
+  useEffect(() => { set({ layer: card ? { kind: card.kind, ...(card.id ? { id: card.id } : {}) } : null }); }, [card, set]);
+  // Files dragged over the lanes (Sankalp, 6 Dec 2026): where they would go, shown as a line, and the step running once
+  // they are dropped. They go in at the clip edge nearest the drop, in the order they were dropped (lib/drops.ts).
+  const [dropAt, setDropAt] = useState<number | null>(null);
+  const [adding2, setAdding2] = useState<string | null>(null);
+  const addBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!adding) return;
+    const away = (e: PointerEvent) => { if (!addBox.current?.contains(e.target as Node)) setAdding(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAdding(false); };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [adding]);
   // A cut that changed under the selection (a resize, an undo, Claude) stays selected as the cut over most of it.
   useEffect(() => {
     if (!picked || !project) return;
@@ -59,6 +142,20 @@ export function Timeline({ height }: { height: number }) {
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, []);
+
+  // The part Claude works on comes into view on the timeline too, unless the video is playing.
+  useEffect(() => {
+    const el = scroller.current, p = useStore.getState().project;
+    if (!el || !agentFocus || !p || useStore.getState().playing) return;
+    const a = LEAD + (finalView ? outputOf(p, agentFocus.start) / (p.speed || 1) : agentFocus.start) * zoom;
+    if (a < el.scrollLeft || a > el.scrollLeft + el.clientWidth - 80) el.scrollTo({ left: Math.max(0, a - 120), behavior: 'smooth' });
+  }, [agentFocus, zoom, finalView]);
+  // A job's end note stays a few seconds.
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => useStore.setState({ notice: null }), 4000);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   // Follow keeps the playhead in view while playing.
   useEffect(() => {
@@ -87,12 +184,17 @@ export function Timeline({ height }: { height: number }) {
   const toEdit = (s: number) => (fin ? outputToEdit(project, s * sp) : s);
   const toOutput = (s: number) => (fin ? s * sp : editToOutput(project, s));
   const takes = (project.audioOverlays ?? []).filter((o) => o.replaces);
+  const overlays = project.audioOverlays ?? [];
+  const startOf = (o: AudioOverlay) => (ovDrag?.id === o.id ? ovDrag.start : o.start);
+  const rowOf = packRows(overlays.map((o) => ({ id: o.id, s: startOf(o), e: startOf(o) + overlayLength(o) })), ovDrag?.moved ? ovDrag.id : undefined);
+  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)));
+  const contentH = LANES[3].top + LANES[3].h + 16;
   // The clips, or in Final view each kept piece of them end to end: drawn on the Video lane, and on the Voice lane as the
   // video's own voice.
   const blocks = fin
     ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip }))
     : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true }));
-  const underTake = (s: number, e: number) => takes.some((o) => s >= o.start - 0.05 && e <= o.start + o.duration + 0.05);
+  const underTake = (s: number, e: number) => takes.some((o) => s >= o.start - 0.05 && e <= o.start + overlayLength(o) + 0.05);
   const hasSel = selected.length > 0 || range !== null;
   const cutSel = async () => {
     if (selected.length) await run('delete_words', { indexes: selected, approved: true });
@@ -108,6 +210,31 @@ export function Timeline({ height }: { height: number }) {
   const clipAt = project.clips.find((c) => edit >= c.editStart && edit < c.editEnd);
   const speed = project.speed || 1;
   const setSpeed = (v: number) => run('set_speed', { speed: Math.round(Math.min(2, Math.max(0.5, v)) * 10) / 10 });
+  // The clip edge nearest an edit time: before the clip there when in its first half, after it in its second.
+  const dropEdge = (t: number): { x: number; before?: string; after?: string } => {
+    const c = project.clips.find((x) => t >= x.editStart && t < x.editEnd);
+    if (!c) return { x: project.editDuration };
+    return t < (c.editStart + c.editEnd) / 2 ? { x: c.editStart, before: c.id } : { x: c.editEnd, after: c.id };
+  };
+  const dropFiles = async (files: File[], t: number) => {
+    const st = useStore.getState();
+    if (busy) { set({ error: st.claudeWorking ? 'Claude is editing this reel: drop the files once it is done.' : 'The edits wait just now: drop the files again in a moment.' }); return; }
+    if (!files.some((f) => kindOf(f.name) && kindOf(f.name) !== 'project')) { set({ error: 'Drop videos (mp4, mov, m4v), images (png, jpg, heic) or audio (mp3, wav, m4a).' }); return; }
+    const { x: _x, ...where } = dropEdge(t);
+    set({ busy: true });
+    try {
+      const paths = await pathsOf(files.filter((f) => kindOf(f.name) !== 'project'), project.project, setAdding2);
+      const made = await addFiles(project.project, paths, { ...where, at: t }, setAdding2);
+      set({ notice: made.length === 1 ? `Added ${made[0]}` : `Added ${made.length} files` });
+      setTimeout(() => { if (useStore.getState().notice?.startsWith('Added')) set({ notice: null }); }, 4000);
+    } catch (err) {
+      set({ error: (err as Error).message });
+    } finally {
+      setAdding2(null); set({ busy: false });
+      await useStore.getState().refresh();
+      useStore.getState().watchJob(3000); // an added video's words come in the background
+    }
+  };
 
   return (
     <div className="zone" style={{ height, flexShrink: 0 }}>
@@ -117,7 +244,31 @@ export function Timeline({ height }: { height: number }) {
         <button className="btn ghost icon" disabled={busy} onClick={() => run('split_clip', { at: edit })} title="Split the clip at the playhead (S)"><ArrowsSplit size={16} weight="bold" /></button>
         <button className="btn ghost icon" disabled={project.clips.length < 2 || !clipAt || busy} onClick={() => clipAt && run('delete_clip', { clip: clipAt.id })} title="Take out the clip under the playhead"><Trash size={16} weight="bold" /></button>
         <button className="btn ghost icon" onClick={toggle} title="Play or pause (Space)">{playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}</button>
+        {/* the edits wait while a new take's words are transcribed; Stop lets them go, the take kept */}
+        {/* Claude edits this reel: the edits wait, and Stop ends its turn (in the browser copy, the simulation) */}
+        {claudeWorking && (
+          <span className="tl-pill lock" title="While Claude edits this reel your own edits are held, so neither undoes the other. Play, read, select and comment as you like.">
+            <LockSimple size={12} weight="bold" /><span>{job?.state === 'auditing' || job?.state === 'transcribing' ? 'Claude is editing' : 'Claude is editing, your edits wait'}</span>
+            <button onClick={stopSimulation} title="Stop Claude">Stop</button>
+          </span>
+        )}
+        {takeWaiting && (
+          <span className="tl-pill lock" title="Your edits wait while the new take's words are transcribed, so nothing moves under it. Play and read as you like.">
+            <LockSimple size={12} weight="bold" /><span>Transcribing the new take, your edits wait</span>
+            <button onClick={() => set({ takeWaiting: null })} title="Let your edits go now. The take stays.">Stop</button>
+          </span>
+        )}
+        {/* what runs on the reel: a transcription says which file and how far it is, an export too */}
+        {job && (job.state === 'transcribing' || job.state === 'exporting' || job.state === 'auditing') && job.message && (
+          <span className="tl-pill job" title={job.message}><CircleNotch size={12} weight="bold" className="spin" /><span>{job.message}</span></span>
+        )}
+        {adding2 && <span className="tl-pill job" title={adding2}><CircleNotch size={12} weight="bold" className="spin" /><span>{adding2}</span></span>}
+        {/* a job just ended: the Mac app sends a notification, here it shows a few seconds in the bar */}
+        {notice && !(job && (job.state === 'transcribing' || job.state === 'auditing')) && (
+          <span className="tl-pill done" title={notice}><CheckCircle size={12} weight="bold" /><span>{notice}</span></span>
+        )}
         <span className="grow" />
+        {range && <button className="btn ghost sm ask-btn" onClick={() => askClaude(layerRef(project, 'range', undefined, range))} title="Put this range in the message box, for Claude to work on"><AgentLogo id="claude" size={12} />Ask Claude</button>}
         <span className="meta"><PlayCircle size={12} weight="bold" />Current: {timecode(playhead / speed)}</span>
         <span className="meta" style={{ color: 'var(--ghost)' }}>/</span>
         <span className="meta"><Scissors size={12} weight="bold" />Trimmed: {timecode(project.duration / speed)}</span>
@@ -139,15 +290,55 @@ export function Timeline({ height }: { height: number }) {
         </button>
       </div>
       <div className="tl-body">
-        <div className="lane-names" style={{ position: 'relative' }}>
-          {LANES.map((l) => (
-            <div key={l.key} className="lane-name" style={{ position: 'absolute', top: l.top, height: l.h }}>{l.icon}{l.label}</div>
-          ))}
+        <div className="lane-names" style={{ position: 'relative', minHeight: contentH }}>
+          <div className="add-layer" ref={addBox} style={{ height: RULER }}>
+            <button className={'add-layer-button' + (adding ? ' open' : '')} disabled={busy} onClick={() => setAdding(!adding)} title="Add a layer to the reel">
+              <Plus size={14} weight="bold" />Add layer
+            </button>
+            {adding && (
+              <div className="dd-menu add-layer-menu" role="menu">
+                <button role="menuitem" className="dd-item" onClick={() => { setAdding(false); pause(); setVoice(true); }}>
+                  <Microphone size={14} weight="bold" /><span className="dd-item-text"><span>Voice layer</span><span className="dd-note">Record a voice at the playhead</span></span>
+                </button>
+              </div>
+            )}
+          </div>
+          {LANES.map((l) => {
+            // the Audio name opens the Voice card (all the voices' volume and tone), the Captions name the Captions card
+            const opens = l.key === 'audio' ? 'voice' : l.key === 'words' ? 'captions' : null;
+            const style = { position: 'absolute' as const, top: l.top, height: l.key === 'voice' ? ROW : l.h };
+            return opens ? (
+              <button key={l.key} data-layer={opens} className={'lane-name opens' + (card?.kind === opens ? ' selected' : '')} style={style}
+                title={opens === 'voice' ? 'Voice volume, up to 1000%, and its bass and treble' : 'Caption style, and where the captions are hidden'}
+                onClick={(e) => setCard(card?.kind === opens ? null : { kind: opens, x: e.clientX, y: e.currentTarget.getBoundingClientRect().top })}>{l.icon}{l.label}</button>
+            ) : <div key={l.key} className="lane-name" style={style}>{l.icon}{l.label}</div>;
+          })}
         </div>
-        <div className="tl-scroll" ref={scroller}
-          onPointerDown={(e) => { pause(); const s = shownAt(e.clientX); drag.current = s; set({ range: null, selected: [] }); const o = toOutput(s); if (o !== null) seek(o); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
-          onPointerMove={(e) => { if (drag.current === null || e.buttons !== 1) return; const s = shownAt(e.clientX); if (Math.abs(s - drag.current) * zoom > 4) set({ range: [toEdit(Math.min(s, drag.current)), toEdit(Math.max(s, drag.current))] }); }}
-          onPointerUp={() => { drag.current = null; }}
+        <div className="tl-scroll" ref={scroller} style={{ minHeight: contentH }}
+          // A click on the ruler or the lanes moves the playhead there: playing, it plays on from the new place, paused,
+          // it stays paused (Sankalp, 5 Dec 2026). A drag that becomes a range pauses, so the playhead holds still while
+          // the range is chosen.
+          onPointerDown={(e) => { pressAt.current = { x: e.clientX, y: e.clientY }; const s = shownAt(e.clientX); drag.current = s; set({ range: null, selected: [] }); const o = toOutput(s); if (o !== null) seek(o); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => {
+            if (drag.current === null || e.buttons !== 1) return;
+            const s = shownAt(e.clientX);
+            if (Math.abs(s - drag.current) * zoom > 4) {
+              if (useStore.getState().playing) pause();
+              set({ range: [toEdit(Math.min(s, drag.current)), toEdit(Math.max(s, drag.current))] });
+            }
+          }}
+          onPointerUp={(e) => {
+            drag.current = null;
+            // a click that did not move, on a clip or the captions, opens its card above where it was clicked
+            const p = pressAt.current; pressAt.current = null;
+            const el = (e.target as HTMLElement).closest<HTMLElement>('[data-layer]');
+            if (!p || !el || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 4) return;
+            const kind = el.dataset.layer as LayerCardAt['kind'];
+            setCard({ kind, id: el.dataset.id, x: e.clientX, y: el.getBoundingClientRect().top });
+          }}
+          onDragOver={(e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropAt(dropEdge(toEdit(shownAt(e.clientX))).x); }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt(null); }}
+          onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDropAt(null); void dropFiles(Array.from(e.dataTransfer.files), toEdit(shownAt(e.clientX))); }}
           onWheel={(e) => { if (e.metaKey || e.ctrlKey) { e.preventDefault(); setSetting({ zoom: Math.max(4, Math.min(800, zoom * (e.deltaY < 0 ? 1.1 : 0.9))) }); } }}
         >
           <div className="tl-canvas" style={{ width, marginLeft: LEAD }}>
@@ -160,19 +351,24 @@ export function Timeline({ height }: { height: number }) {
               const c = project.clips.find((x) => x.id === b.clip);
               return (
                 <div key={b.key}>
-                  <div className={'clip-block' + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '')} title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}` : ''}
+                  <div data-layer="clip" data-id={b.clip} className={'clip-block' + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '') + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
+                    title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}. Click for its settings` : ''}
                     style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>{b.first && c ? `Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}` : ''}</div>
-                  <div className="wave" style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }}><VoiceWave w={Math.max(1, b.w - 2)} h={LANES[1].h} /></div>
+                  <div data-layer="clip" data-id={b.clip} className={'wave' + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')} style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }}><VoiceWave w={Math.max(1, b.w - 2)} h={LANES[1].h} /></div>
                 </div>
               );
             })}
             {(project.words ?? []).filter((w) => !fin || (!w.cut && !underTake(w.s, w.e))).map((w) => (
-              <div key={w.i} className={'word-block' + (w.cut ? ' cut' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
+              <div key={w.i} data-layer="captions" className={'word-block' + (w.cut ? ' cut' : '') + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
             ))}
             {/* the cuts over the clip, sound, voice and caption lanes; Final view closes them up, so there are none */}
             {/* the other videos' words on the Captions lane too */}
             {paragraphs.flatMap((g) => g.extra ?? []).filter((w) => !fin || editToOutput(project, (w.s + w.e) / 2) !== null).map((w, k) => (
-              <div key={'x' + k} className="word-block" style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
+              <div key={'x' + k} data-layer="captions" className={'word-block' + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
+            ))}
+            {/* and the words of the voice layers and new takes, once they are transcribed */}
+            {(project.extraWords ?? []).filter((w) => w.from.startsWith('o') && (!fin || editToOutput(project, (w.s + w.e) / 2) !== null)).map((w, k) => (
+              <div key={'o' + k} data-layer="captions" className={'word-block voice' + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
             ))}
             {!fin && project.cuts.map((c, i) => {
               const w = Math.max(6, (c.e - c.s) * zoom);
@@ -220,21 +416,95 @@ export function Timeline({ height }: { height: number }) {
               );
             })()}
             {/* the Voice lane, above Audio: each part recorded and laid over the video's sound, a new take or a voice over, in green */}
-            {(project.audioOverlays ?? []).map((o) => {
-              const w = Math.max(4, X(o.start + o.duration) - X(o.start) - 1);
+            {overlays.map((o) => {
+              const at = startOf(o);
+              const w = Math.max(4, X(at + overlayLength(o)) - X(at) - 1);
+              // still being transcribed: its words are not in yet and a transcription runs (music and effects never are)
+              const listening = transcribingOverlay(project, job, o);
+              const dragging = ovDrag?.id === o.id && ovDrag.moved;
               return (
-                <div key={o.id} className="overlay-block take" title={o.replaces ? 'New audio recorded over the video' : o.label}
-                  style={{ left: X(o.start), width: w, top: LANES[2].top, height: LANES[2].h }}>
-                  <VoiceWave w={w} h={LANES[2].h} />
+                <div key={o.id} data-layer="overlay" data-id={o.id}
+                  className={'overlay-block take' + (listening ? ' transcribing' : '') + (dragging ? ' dragging' : '') + (busy ? '' : ' movable') + (card?.kind === 'overlay' && card.id === o.id ? ' selected' : '')}
+                  title={(o.replaces ? 'New audio recorded over the video' : o.label) + (listening ? '. Transcribing its words' : '') + '. Click for its settings' + (busy ? '' : '; drag to move it, it snaps to the edges near it, hold Option to move it freely')}
+                  style={{ left: X(at), width: w, top: LANES[2].top + (rowOf.get(o.id) ?? 0) * (ROW + ROW_GAP), height: ROW }}
+                  onPointerDown={(e) => {
+                    // while the edits wait, a press only moves the playhead, and a click that does not move opens its card
+                    if (e.button !== 0 || busy || ovDrag) return;
+                    e.stopPropagation();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    setOvDrag({ id: o.id, x0: e.clientX, from: o.start, start: o.start, snap: null, moved: false });
+                  }}
+                  onPointerMove={(e) => {
+                    const d = ovDrag;
+                    if (!d || d.id !== o.id || d.saving) return;
+                    const dx = e.clientX - d.x0;
+                    if (!d.moved && Math.abs(dx) < 3) return;
+                    if (useStore.getState().playing) pause();
+                    // in the timeline's own seconds: where its start would be, and how wide it is
+                    let s = Math.max(0, X(d.from) / zoom + dx / zoom);
+                    const len = (X(o.start + overlayLength(o)) - X(o.start)) / zoom;
+                    let snap: number | null = null;
+                    if (!e.altKey) {
+                      // the edges near it: the other layers', the clips', the cuts', the playhead and the start
+                      const edges = [0, now, ...blocks.flatMap((b) => [b.left / zoom, (b.left + b.w) / zoom]),
+                        ...(fin ? [] : project.cuts.flatMap((c) => [c.s, c.e])),
+                        ...overlays.filter((x) => x.id !== o.id).flatMap((x) => [X(x.start) / zoom, X(x.start + overlayLength(x)) / zoom])];
+                      let best = 8 / zoom, shift = 0;
+                      for (const t of edges) for (const gap of [t - s, t - (s + len)]) if (Math.abs(gap) < best) { best = Math.abs(gap); shift = gap; snap = t; }
+                      s = Math.max(0, s + shift);
+                    }
+                    setOvDrag({ ...d, start: Math.max(0, toEdit(s)), snap, moved: true });
+                  }}
+                  onPointerUp={async (e) => {
+                    const d = ovDrag;
+                    if (!d || d.id !== o.id || d.saving) return;
+                    if (!d.moved) {
+                      setOvDrag(null); const out = toOutput(shownAt(e.clientX)); if (out !== null) seek(out);
+                      setCard({ kind: 'overlay', id: o.id, x: e.clientX, y: e.currentTarget.getBoundingClientRect().top });
+                      return;
+                    }
+                    if (Math.abs(d.start - d.from) < 0.0005) { setOvDrag(null); return; }
+                    setOvDrag({ ...d, snap: null, saving: true }); // held where it was let go until the reel is read again
+                    await run('update_audio_overlay', { id: o.id, start: Math.round(d.start * 1000) / 1000 });
+                    setOvDrag(null);
+                  }}
+                  onPointerCancel={() => setOvDrag(null)}>
+                  <OverlayWave o={o} w={w} h={ROW} />
                   {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.replaces ? 'New audio' : o.label}</span>
+                  {listening && <span className="ov-note">Transcribing</span>}
                 </div>
               );
             })}
+            {/* what Claude works on, a band over the lanes in the transcript's look (Option B): it fills as Claude reads the
+                paragraph, in the time the transcript's words take to light; ripples over the whole reel; carries the wave
+                at a spot Claude listens to again; and flashes green over the reel when Claude is done */}
+            {agentFocus && (() => {
+              const ids = paragraphIds(paragraphs, agentFocus);
+              const kind = isWide(ids, paragraphs.length) ? 'wide' : agentFocus.action.startsWith('Listening') ? 'listen' : 'read';
+              const sweep = Math.max(0, ...paragraphs.filter((g) => ids.includes(g.n)).map((g) => {
+                const n = g.extra ? g.extra.length : g.lastWord - g.firstWord + 1;
+                return readStep(n) * (n + 4); // the last word lights, then fades over four more steps
+              }));
+              return (
+                <div key={agentFocus.action + agentFocus.start} className="focus-band" data-kind={kind} title={focusLabel(agentFocus, true).replace('Claude is ', 'Claude is editing this part: ')}
+                  style={{ left: X(agentFocus.start), width: Math.max(2, X(agentFocus.end) - X(agentFocus.start)), top: LANES[0].top - 4, height: LANES[3].top + LANES[3].h + 4 - (LANES[0].top - 4),
+                    ['--sweep' as string]: `${sweep || 1800}ms` }}>
+                  {kind === 'listen' && <ListenWave />}
+                </div>
+              );
+            })()}
+            {claudeDone && !agentFocus && (
+              <div className="focus-band" data-kind="done" style={{ left: X(0), width: X(project.editDuration) - X(0), top: LANES[0].top - 4, height: LANES[3].top + LANES[3].h + 4 - (LANES[0].top - 4) }} />
+            )}
+            {ovDrag?.snap != null && <div className="snap-guide" style={{ left: ovDrag.snap * zoom }} />}
+            {dropAt != null && <div className="snap-guide drop-guide" style={{ left: X(dropAt) }} />}
             {range && <div className="range-sel" style={{ left: X(range[0]), width: Math.max(1, X(range[1]) - X(range[0])) }} />}
             <div className="playhead" style={{ left: now * zoom }} />
           </div>
         </div>
       </div>
+      {voice && <VoiceCard onClose={() => setVoice(false)} />}
+      {card && <LayerCard key={card.kind + (card.id ?? '')} at={card} onClose={() => setCard(null)} onRecord={() => setVoice(true)} />}
     </div>
   );
 }

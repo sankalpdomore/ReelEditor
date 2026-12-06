@@ -237,6 +237,12 @@
 - [ ] Hands on check - the new controls in the Captions card, Flip and Terminal playing in the preview, placement on a reel with hands in frame, the first open of a long reel while its footage is read
 - [ ] Hands on check - each style on a real reel in the preview while playing, a behind you style on a walking selfie shot
 
+### Phase 11k: The window buttons drawn by the app 🚧 IN PROGRESS
+- [x] Close, minimise and full screen drawn at 16 by 16, 8 apart, 16 from the left and centred on the top bar, outside the interface zoom, as Canvas Studio does, macOS's own hidden from the start and after every full screen change (Sankalp, 5 Dec 2026) - Sources/ReelEditor/WindowLights.swift
+- [x] Marks on hover, a plus with Option, grey in the background, yellow greyed out in full screen, checked in debug snapshots in Classic and Framer, light and dark, with REEL_EDITOR_LIGHTS=rest, hover, alt, background or full
+- [x] Pressed through accessibility in a debug build - minimise and restore, full screen in and out with no macOS buttons, minimise doing nothing in full screen, close
+- [ ] Installed with ./build.sh once Sankalp says so, then a real click on each, Option-click zoom and a drag that starts on them
+
 ### Phase 11j: Files in the chat, music from a link, filters 🚧 IN PROGRESS
 - [x] Images, screenshots and PDFs go to Claude with a message: dropped, picked with the paperclip or pasted with Cmd V, waiting as chips, kept in _chat/files; audio and video go by their path (Sankalp, 24 Nov 2026)
 - [x] add_music_from_link downloads a YouTube or YouTube Music link's sound as an MP3 into _music with yt-dlp and makes it the music bed (Sankalp, 24 Nov 2026)
@@ -253,6 +259,11 @@
 - [x] Narrow windows (Sankalp, 19 Nov 2026) - the top bar, the transcript head, the timeline bar and the transport shrink to icons, stacked times and two rows in steps instead of running under the video, checked in snapshots at 1100 and 1500 points with `REEL_EDITOR_WINDOW`
 - [ ] Hands on check - a new project made after the speech detector, its captions compared with the same reel made before it, and the bars while Claude edits with the lock note showing
 - [ ] Hands on check - Edit caption typed and saved in the menu, the export of a merged caption, and captions off through the silences of a real reel
+
+### Phase 11l: The agent's tools by name 🚧 IN PROGRESS
+- [x] Clips and overlays named in every tool by what Sankalp calls them (Sankalp, 6 Dec 2026): Clip 3 is c3, a bare 3 or first or last its place as the reel plays, its name or file; an overlay by label, file or place from the left (AgentTools.swift, resolved in callTool before the schema check; an id that is not there still gets the tool's own error)
+- [x] move_clip, trim_overlay by edit time, add_image (a still video in _stills, as a clip or a window), add_clip at, after or before and with a label, trim_clip from and to in edit time; checks in tests/mcp_test.py, 864 pass
+- [ ] The installed app gets them at its next ./build.sh (not run: Sankalp builds it when he says so); the App's dev copy runs them now from .build/release
 
 ### Phase 12: Testing and Validation 🚧 IN PROGRESS
 - [x] MCP suite - 718 of 718 checks pass across the 105 tools, with `replace_audio` matching a quiet thin take, silencing the clip's sound under it in the export, putting the take's words in the captions, refusing a take over a take but not one beside it picked from cut words, edit_caption over a take's words and laying one over a cut, the developer's caption timing switch, captions fitted to speech from the detector and loud noise not taken for speech, `edit_caption` merging, rephrasing, replacing, by id and over cut words, `find_source` by name, length, copies, a named folder and without leave, `add_post_link` and `remove_post_link`, `set_reel_status` published, `check_rules` on every rule it measures, `resize_cut` longer, shorter, on a waiting cut and on cut words, the kind of every audit finding, `cut_range` of many ranges in one undo step and the short answer of an edit, a rename that copies the file whole first and the recording date, the voice at 200 and 1000 percent measured louder, the caption style, hidden captions, text layers and their export, `delete_rule_book`, `transcribe` of every video after a silent first one, `write_rule_book`, `edit_rule_book` and `make_project_rules_folder`, `move_range`, `insert_clip`, `create_project` of several videos, `get_words` of one video, `get_paragraphs`, `set_focus`, `get_words`, the long transcript left out of `get_project` and `audit_audio` added on 2 Nov 2026, rerun after the merge, the design work, the move to one file per project, `move_project`, the removal of the chat listening tools, and `open_in_app` by path with `get_app_state`, `get_rules`, per project rules folders with `set_rules_folder`, and the editors of a project

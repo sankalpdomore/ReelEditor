@@ -1,0 +1,5177 @@
+{
+  "animations" : {
+    "animations" : [
+
+    ],
+    "app" : "reel-editor-mac",
+    "rev" : 0,
+    "version" : 1
+  },
+  "format" : "reel-editor-mac/1",
+  "history" : {
+    "future" : [
+
+    ],
+    "past" : [
+      {
+        "label" : "replace_audio",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+
+          ],
+          "captions" : {
+
+          },
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+
+          ],
+          "sources" : [
+
+          ]
+        }
+      },
+      {
+        "label" : "delete_words",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+
+          ],
+          "sources" : [
+
+          ]
+        }
+      },
+      {
+        "label" : "add_clip",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+
+          ]
+        }
+      },
+      {
+        "label" : "add_clip",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "add_clip",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "add_clip",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "reorder_clips",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "reorder_clips",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "add_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "delete_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            },
+            {
+              "duration" : 3.9750000000000001,
+              "file" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/demo voice over.m4a",
+              "gain" : 0,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice over",
+              "origin" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/demo voice over.m4a",
+              "out" : 3.9750000000000001,
+              "sound" : true,
+              "start" : 30
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "rename_clip",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "add_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "delete_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 5.7000000000000002,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/_voice/dummy-project/voice-2026-12-05T19-17-24-007Z.wav",
+              "gain" : 1,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice 1",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/_voice/dummy-project/voice-2026-12-05T19-17-24-007Z.wav",
+              "out" : 5.7000000000000002,
+              "start" : 0
+            },
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "add_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "add_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            },
+            {
+              "duration" : 3.9750000000000001,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "gain" : 1,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "out" : 3.9750000000000001,
+              "sound" : true,
+              "start" : 30
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "update_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            },
+            {
+              "duration" : 3.9750000000000001,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "gain" : 1,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "out" : 3.9750000000000001,
+              "sound" : true,
+              "start" : 30
+            },
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o3",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "sound" : true,
+              "start" : 30
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "update_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            },
+            {
+              "duration" : 3.9750000000000001,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "gain" : 1,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "out" : 3.9750000000000001,
+              "sound" : true,
+              "start" : 30
+            },
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o3",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "sound" : true,
+              "start" : 33.975000000000001
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "delete_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            },
+            {
+              "duration" : 3.9750000000000001,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "gain" : 1,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "out" : 3.9750000000000001,
+              "sound" : true,
+              "start" : 30
+            },
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o3",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "sound" : true,
+              "start" : 33.896000000000001
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      },
+      {
+        "label" : "delete_audio_overlay",
+        "snap" : {
+          "animations" : [
+
+          ],
+          "audioOverlays" : [
+            {
+              "duration" : 3.02,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "gain" : 1,
+              "id" : "o1",
+              "in" : 0,
+              "label" : "New audio override",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+              "out" : 3.02,
+              "replaces" : true,
+              "start" : 10.5,
+              "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+            },
+            {
+              "duration" : 3.9750000000000001,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "gain" : 1,
+              "id" : "o2",
+              "in" : 0,
+              "label" : "Voice test",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo voice over.m4a",
+              "out" : 3.9750000000000001,
+              "sound" : true,
+              "start" : 30
+            }
+          ],
+          "captions" : {
+
+          },
+          "clips" : [
+            {
+              "id" : "c1",
+              "in" : 0,
+              "label" : "V1",
+              "out" : 79,
+              "source" : "main"
+            },
+            {
+              "id" : "c3",
+              "in" : 0,
+              "label" : "Demo clip three",
+              "out" : 21,
+              "source" : "s2"
+            },
+            {
+              "id" : "c2",
+              "in" : 0,
+              "label" : "Demo second clip",
+              "out" : 8,
+              "source" : "s1"
+            },
+            {
+              "id" : "c4",
+              "in" : 0,
+              "label" : "Demo clip four",
+              "out" : 4,
+              "source" : "s3"
+            },
+            {
+              "id" : "c5",
+              "in" : 0,
+              "label" : "Demo clip five",
+              "out" : 46,
+              "source" : "s4"
+            }
+          ],
+          "corrections" : {
+
+          },
+          "cuts" : [
+
+          ],
+          "deleted" : [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            104,
+            105,
+            106,
+            107,
+            108
+          ],
+          "sources" : [
+            {
+              "duration" : 8,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s1",
+              "label" : "Demo second clip",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s2",
+              "label" : "Demo clip three",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s3",
+              "label" : "Demo clip four",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+              "width" : 1280
+            },
+            {
+              "duration" : 79,
+              "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "hasAudio" : true,
+              "height" : 720,
+              "id" : "s4",
+              "label" : "Demo clip five",
+              "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+              "width" : 1280
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "name" : "dummy-project",
+  "project" : {
+    "app" : "reel-editor-mac",
+    "createdAt" : "2026-12-05T08:04:19Z",
+    "edits" : {
+      "audioOverlays" : [
+        {
+          "duration" : 3.02,
+          "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+          "gain" : 1,
+          "id" : "o1",
+          "in" : 0,
+          "label" : "New audio override",
+          "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo-take-1-matched.wav",
+          "out" : 3.02,
+          "replaces" : true,
+          "start" : 10.5,
+          "take" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_takes/demo-take-1.wav"
+        }
+      ],
+      "clips" : [
+        {
+          "id" : "c1",
+          "in" : 0,
+          "label" : "V1",
+          "out" : 79,
+          "source" : "main"
+        },
+        {
+          "id" : "c3",
+          "in" : 0,
+          "label" : "Demo clip three",
+          "out" : 21,
+          "source" : "s2"
+        },
+        {
+          "id" : "c2",
+          "in" : 0,
+          "label" : "Demo second clip",
+          "out" : 8,
+          "source" : "s1"
+        },
+        {
+          "id" : "c4",
+          "in" : 0,
+          "label" : "Demo clip four",
+          "out" : 4,
+          "source" : "s3"
+        },
+        {
+          "id" : "c5",
+          "in" : 0,
+          "label" : "Demo clip five",
+          "out" : 46,
+          "source" : "s4"
+        }
+      ],
+      "corrections" : {
+
+      },
+      "cuts" : [
+
+      ],
+      "deleted" : [
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        104,
+        105,
+        106,
+        107,
+        108
+      ],
+      "export" : {
+
+      },
+      "sources" : [
+        {
+          "duration" : 8,
+          "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+          "hasAudio" : true,
+          "height" : 720,
+          "id" : "s1",
+          "label" : "Demo second clip",
+          "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo second clip.mp4",
+          "width" : 1280
+        },
+        {
+          "duration" : 79,
+          "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+          "hasAudio" : true,
+          "height" : 720,
+          "id" : "s2",
+          "label" : "Demo clip three",
+          "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip three.mp4",
+          "width" : 1280
+        },
+        {
+          "duration" : 79,
+          "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+          "hasAudio" : true,
+          "height" : 720,
+          "id" : "s3",
+          "label" : "Demo clip four",
+          "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip four.mp4",
+          "width" : 1280
+        },
+        {
+          "duration" : 79,
+          "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+          "hasAudio" : true,
+          "height" : 720,
+          "id" : "s4",
+          "label" : "Demo clip five",
+          "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo clip five.mp4",
+          "width" : 1280
+        }
+      ]
+    },
+    "main" : {
+      "duration" : 79,
+      "file" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo backdrop.mp4",
+      "hasAudio" : true,
+      "height" : 720,
+      "id" : "main",
+      "label" : "test.mp4",
+      "origin" : "/Users/sankalpsinha/Coding projects/ReelEditor/App/dev/media/demo backdrop.mp4",
+      "width" : 1280
+    },
+    "name" : "dummy-project",
+    "rev" : 55,
+    "rulesDir" : "/Users/sankalpsinha/Library/Application Support/Reel Editor Web/projects/_rules",
+    "title" : "Dummy project",
+    "version" : 1
+  },
+  "transcript" : {
+    "engine" : "imported",
+    "words" : [
+      {
+        "e" : 0.32000000000000001,
+        "s" : 0.050000000000000003,
+        "w" : "So"
+      },
+      {
+        "e" : 0.73999999999999999,
+        "s" : 0.38,
+        "w" : "here"
+      },
+      {
+        "e" : 1.0700000000000001,
+        "s" : 0.80000000000000004,
+        "w" : "is"
+      },
+      {
+        "e" : 1.45,
+        "s" : 1.1299999999999999,
+        "w" : "the"
+      },
+      {
+        "e" : 1.9099999999999999,
+        "s" : 1.51,
+        "w" : "thing"
+      },
+      {
+        "e" : 2.3799999999999999,
+        "s" : 1.97,
+        "w" : "about"
+      },
+      {
+        "e" : 2.75,
+        "s" : 2.4399999999999999,
+        "w" : "job"
+      },
+      {
+        "e" : 3.21,
+        "s" : 2.8100000000000001,
+        "w" : "leads."
+      },
+      {
+        "e" : 3.98,
+        "s" : 3.6200000000000001,
+        "w" : "Most"
+      },
+      {
+        "e" : 4.5,
+        "s" : 4.04,
+        "w" : "people"
+      },
+      {
+        "e" : 4.96,
+        "s" : 4.5499999999999998,
+        "w" : "never"
+      },
+      {
+        "e" : 5.4699999999999998,
+        "s" : 5.0199999999999996,
+        "w" : "follow"
+      },
+      {
+        "e" : 5.7999999999999998,
+        "s" : 5.5300000000000002,
+        "w" : "up,"
+      },
+      {
+        "e" : 6.1699999999999999,
+        "s" : 5.8600000000000003,
+        "w" : "and"
+      },
+      {
+        "e" : 6.5899999999999999,
+        "s" : 6.2300000000000004,
+        "w" : "that"
+      },
+      {
+        "e" : 6.9199999999999999,
+        "s" : 6.6500000000000004,
+        "w" : "is"
+      },
+      {
+        "e" : 7.3899999999999997,
+        "s" : 6.9800000000000004,
+        "w" : "where"
+      },
+      {
+        "e" : 7.7599999999999998,
+        "s" : 7.4500000000000002,
+        "w" : "the"
+      },
+      {
+        "e" : 8.1799999999999997,
+        "s" : 7.8200000000000003,
+        "w" : "real"
+      },
+      {
+        "e" : 8.6899999999999995,
+        "s" : 8.2400000000000002,
+        "w" : "offers"
+      },
+      {
+        "e" : 9.1099999999999994,
+        "s" : 8.75,
+        "w" : "hide."
+      },
+      {
+        "e" : 10.98,
+        "s" : 10.619999999999999,
+        "w" : "Last"
+      },
+      {
+        "e" : 11.449999999999999,
+        "s" : 11.039999999999999,
+        "w" : "month"
+      },
+      {
+        "e" : 11.73,
+        "s" : 11.51,
+        "w" : "I"
+      },
+      {
+        "e" : 12.15,
+        "s" : 11.789999999999999,
+        "w" : "sent"
+      },
+      {
+        "e" : 12.619999999999999,
+        "s" : 12.210000000000001,
+        "w" : "forty"
+      },
+      {
+        "e" : 13.4,
+        "s" : 12.68,
+        "w" : "applications."
+      },
+      {
+        "e" : 14.26,
+        "s" : 13.81,
+        "w" : "Thirty"
+      },
+      {
+        "e" : 14.630000000000001,
+        "s" : 14.32,
+        "w" : "two"
+      },
+      {
+        "e" : 14.960000000000001,
+        "s" : 14.69,
+        "w" : "of"
+      },
+      {
+        "e" : 15.380000000000001,
+        "s" : 15.02,
+        "w" : "them"
+      },
+      {
+        "e" : 15.800000000000001,
+        "s" : 15.44,
+        "w" : "went"
+      },
+      {
+        "e" : 16.359999999999999,
+        "s" : 15.859999999999999,
+        "w" : "nowhere."
+      },
+      {
+        "e" : 17.09,
+        "s" : 16.77,
+        "w" : "But"
+      },
+      {
+        "e" : 17.460000000000001,
+        "s" : 17.140000000000001,
+        "w" : "the"
+      },
+      {
+        "e" : 17.93,
+        "s" : 17.52,
+        "w" : "eight"
+      },
+      {
+        "e" : 18.390000000000001,
+        "s" : 17.98,
+        "w" : "where"
+      },
+      {
+        "e" : 18.68,
+        "s" : 18.449999999999999,
+        "w" : "I"
+      },
+      {
+        "e" : 19.27,
+        "s" : 18.73,
+        "w" : "followed"
+      },
+      {
+        "e" : 19.609999999999999,
+        "s" : 19.34,
+        "w" : "up"
+      },
+      {
+        "e" : 20.109999999999999,
+        "s" : 19.66,
+        "w" : "within"
+      },
+      {
+        "e" : 20.489999999999998,
+        "s" : 20.18,
+        "w" : "two"
+      },
+      {
+        "e" : 20.91,
+        "s" : 20.550000000000001,
+        "w" : "days?"
+      },
+      {
+        "e" : 21.68,
+        "s" : 21.32,
+        "w" : "Five"
+      },
+      {
+        "e" : 22.190000000000001,
+        "s" : 21.739999999999998,
+        "w" : "turned"
+      },
+      {
+        "e" : 22.609999999999999,
+        "s" : 22.25,
+        "w" : "into"
+      },
+      {
+        "e" : 23.079999999999998,
+        "s" : 22.670000000000002,
+        "w" : "calls."
+      },
+      {
+        "e" : 24.899999999999999,
+        "s" : 24.59,
+        "w" : "The"
+      },
+      {
+        "e" : 25.41,
+        "s" : 24.960000000000001,
+        "w" : "follow"
+      },
+      {
+        "e" : 25.739999999999998,
+        "s" : 25.469999999999999,
+        "w" : "up"
+      },
+      {
+        "e" : 26.16,
+        "s" : 25.800000000000001,
+        "w" : "does"
+      },
+      {
+        "e" : 26.539999999999999,
+        "s" : 26.219999999999999,
+        "w" : "not"
+      },
+      {
+        "e" : 26.960000000000001,
+        "s" : 26.600000000000001,
+        "w" : "need"
+      },
+      {
+        "e" : 27.289999999999999,
+        "s" : 27.02,
+        "w" : "to"
+      },
+      {
+        "e" : 27.620000000000001,
+        "s" : 27.350000000000001,
+        "w" : "be"
+      },
+      {
+        "e" : 28.129999999999999,
+        "s" : 27.68,
+        "w" : "clever."
+      },
+      {
+        "e" : 28.850000000000001,
+        "s" : 28.539999999999999,
+        "w" : "One"
+      },
+      {
+        "e" : 29.27,
+        "s" : 28.91,
+        "w" : "line"
+      },
+      {
+        "e" : 29.600000000000001,
+        "s" : 29.329999999999998,
+        "w" : "is"
+      },
+      {
+        "e" : 30.109999999999999,
+        "s" : 29.66,
+        "w" : "enough."
+      },
+      {
+        "e" : 30.84,
+        "s" : 30.52,
+        "w" : "Say"
+      },
+      {
+        "e" : 31.260000000000002,
+        "s" : 30.899999999999999,
+        "w" : "what"
+      },
+      {
+        "e" : 31.629999999999999,
+        "s" : 31.32,
+        "w" : "you"
+      },
+      {
+        "e" : 32.189999999999998,
+        "s" : 31.690000000000001,
+        "w" : "applied"
+      },
+      {
+        "e" : 32.560000000000002,
+        "s" : 32.25,
+        "w" : "for,"
+      },
+      {
+        "e" : 32.939999999999998,
+        "s" : 32.619999999999997,
+        "w" : "say"
+      },
+      {
+        "e" : 33.310000000000002,
+        "s" : 33,
+        "w" : "why"
+      },
+      {
+        "e" : 33.689999999999998,
+        "s" : 33.369999999999997,
+        "w" : "you"
+      },
+      {
+        "e" : 34.109999999999999,
+        "s" : 33.75,
+        "w" : "care,"
+      },
+      {
+        "e" : 34.479999999999997,
+        "s" : 34.170000000000002,
+        "w" : "and"
+      },
+      {
+        "e" : 34.859999999999999,
+        "s" : 34.539999999999999,
+        "w" : "ask"
+      },
+      {
+        "e" : 35.229999999999997,
+        "s" : 34.920000000000002,
+        "w" : "one"
+      },
+      {
+        "e" : 35.740000000000002,
+        "s" : 35.289999999999999,
+        "w" : "simple"
+      },
+      {
+        "e" : 36.340000000000003,
+        "s" : 35.799999999999997,
+        "w" : "question."
+      },
+      {
+        "e" : 38.210000000000001,
+        "s" : 37.850000000000001,
+        "w" : "Here"
+      },
+      {
+        "e" : 38.539999999999999,
+        "s" : 38.270000000000003,
+        "w" : "is"
+      },
+      {
+        "e" : 38.920000000000002,
+        "s" : 38.600000000000001,
+        "w" : "the"
+      },
+      {
+        "e" : 39.380000000000003,
+        "s" : 38.979999999999997,
+        "w" : "exact"
+      },
+      {
+        "e" : 39.939999999999998,
+        "s" : 39.439999999999998,
+        "w" : "message"
+      },
+      {
+        "e" : 40.219999999999999,
+        "s" : 40,
+        "w" : "I"
+      },
+      {
+        "e" : 40.600000000000001,
+        "s" : 40.280000000000001,
+        "w" : "use."
+      },
+      {
+        "e" : 41.280000000000001,
+        "s" : 41.009999999999998,
+        "w" : "Hi,"
+      },
+      {
+        "e" : 41.560000000000002,
+        "s" : 41.340000000000003,
+        "w" : "I"
+      },
+      {
+        "e" : 42.119999999999997,
+        "s" : 41.619999999999997,
+        "w" : "applied"
+      },
+      {
+        "e" : 42.490000000000002,
+        "s" : 42.18,
+        "w" : "for"
+      },
+      {
+        "e" : 42.869999999999997,
+        "s" : 42.549999999999997,
+        "w" : "the"
+      },
+      {
+        "e" : 43.380000000000003,
+        "s" : 42.93,
+        "w" : "design"
+      },
+      {
+        "e" : 43.799999999999997,
+        "s" : 43.439999999999998,
+        "w" : "role"
+      },
+      {
+        "e" : 44.130000000000003,
+        "s" : 43.859999999999999,
+        "w" : "on"
+      },
+      {
+        "e" : 44.68,
+        "s" : 44.189999999999998,
+        "w" : "Tuesday."
+      },
+      {
+        "e" : 45.32,
+        "s" : 45.090000000000003,
+        "w" : "I"
+      },
+      {
+        "e" : 45.780000000000001,
+        "s" : 45.380000000000003,
+        "w" : "loved"
+      },
+      {
+        "e" : 46.159999999999997,
+        "s" : 45.840000000000003,
+        "w" : "how"
+      },
+      {
+        "e" : 46.579999999999998,
+        "s" : 46.219999999999999,
+        "w" : "your"
+      },
+      {
+        "e" : 47,
+        "s" : 46.640000000000001,
+        "w" : "team"
+      },
+      {
+        "e" : 47.549999999999997,
+        "s" : 47.060000000000002,
+        "w" : "rebuilt"
+      },
+      {
+        "e" : 48.240000000000002,
+        "s" : 47.609999999999999,
+        "w" : "onboarding."
+      },
+      {
+        "e" : 48.920000000000002,
+        "s" : 48.649999999999999,
+        "w" : "Is"
+      },
+      {
+        "e" : 49.390000000000001,
+        "s" : 48.979999999999997,
+        "w" : "there"
+      },
+      {
+        "e" : 49.990000000000002,
+        "s" : 49.450000000000003,
+        "w" : "anything"
+      },
+      {
+        "e" : 50.409999999999997,
+        "s" : 50.049999999999997,
+        "w" : "else"
+      },
+      {
+        "e" : 50.689999999999998,
+        "s" : 50.469999999999999,
+        "w" : "I"
+      },
+      {
+        "e" : 51.07,
+        "s" : 50.75,
+        "w" : "can"
+      },
+      {
+        "e" : 51.530000000000001,
+        "s" : 51.130000000000003,
+        "w" : "share?"
+      },
+      {
+        "e" : 53.670000000000002,
+        "s" : 53.039999999999999,
+        "w" : "Recruiters"
+      },
+      {
+        "e" : 54.049999999999997,
+        "s" : 53.729999999999997,
+        "w" : "are"
+      },
+      {
+        "e" : 54.649999999999999,
+        "s" : 54.109999999999999,
+        "w" : "drowning"
+      },
+      {
+        "e" : 54.979999999999997,
+        "s" : 54.710000000000001,
+        "w" : "in"
+      },
+      {
+        "e" : 55.759999999999998,
+        "s" : 55.039999999999999,
+        "w" : "applications."
+      },
+      {
+        "e" : 56.390000000000001,
+        "s" : 56.170000000000002,
+        "w" : "A"
+      },
+      {
+        "e" : 56.859999999999999,
+        "s" : 56.450000000000003,
+        "w" : "short,"
+      },
+      {
+        "e" : 57.280000000000001,
+        "s" : 56.920000000000002,
+        "w" : "kind"
+      },
+      {
+        "e" : 57.700000000000003,
+        "s" : 57.340000000000003,
+        "w" : "note"
+      },
+      {
+        "e" : 58.119999999999997,
+        "s" : 57.759999999999998,
+        "w" : "puts"
+      },
+      {
+        "e" : 58.539999999999999,
+        "s" : 58.18,
+        "w" : "your"
+      },
+      {
+        "e" : 58.960000000000001,
+        "s" : 58.600000000000001,
+        "w" : "name"
+      },
+      {
+        "e" : 59.380000000000003,
+        "s" : 59.020000000000003,
+        "w" : "back"
+      },
+      {
+        "e" : 59.710000000000001,
+        "s" : 59.439999999999998,
+        "w" : "on"
+      },
+      {
+        "e" : 60.079999999999998,
+        "s" : 59.770000000000003,
+        "w" : "top"
+      },
+      {
+        "e" : 60.409999999999997,
+        "s" : 60.140000000000001,
+        "w" : "of"
+      },
+      {
+        "e" : 60.789999999999999,
+        "s" : 60.469999999999999,
+        "w" : "the"
+      },
+      {
+        "e" : 61.210000000000001,
+        "s" : 60.850000000000001,
+        "w" : "pile,"
+      },
+      {
+        "e" : 61.670000000000002,
+        "s" : 61.270000000000003,
+        "w" : "right"
+      },
+      {
+        "e" : 62.090000000000003,
+        "s" : 61.729999999999997,
+        "w" : "when"
+      },
+      {
+        "e" : 62.509999999999998,
+        "s" : 62.149999999999999,
+        "w" : "they"
+      },
+      {
+        "e" : 62.890000000000001,
+        "s" : 62.57,
+        "w" : "are"
+      },
+      {
+        "e" : 63.490000000000002,
+        "s" : 62.950000000000003,
+        "w" : "deciding"
+      },
+      {
+        "e" : 63.859999999999999,
+        "s" : 63.549999999999997,
+        "w" : "who"
+      },
+      {
+        "e" : 64.189999999999998,
+        "s" : 63.920000000000002,
+        "w" : "to"
+      },
+      {
+        "e" : 64.609999999999999,
+        "s" : 64.25,
+        "w" : "call."
+      },
+      {
+        "e" : 66.390000000000001,
+        "s" : 66.120000000000005,
+        "w" : "So"
+      },
+      {
+        "e" : 66.810000000000002,
+        "s" : 66.450000000000003,
+        "w" : "this"
+      },
+      {
+        "e" : 67.230000000000004,
+        "s" : 66.870000000000005,
+        "w" : "week,"
+      },
+      {
+        "e" : 67.650000000000006,
+        "s" : 67.290000000000006,
+        "w" : "pick"
+      },
+      {
+        "e" : 68.120000000000005,
+        "s" : 67.709999999999994,
+        "w" : "three"
+      },
+      {
+        "e" : 68.579999999999998,
+        "s" : 68.180000000000007,
+        "w" : "roles"
+      },
+      {
+        "e" : 68.959999999999994,
+        "s" : 68.640000000000001,
+        "w" : "you"
+      },
+      {
+        "e" : 69.510000000000005,
+        "s" : 69.019999999999996,
+        "w" : "already"
+      },
+      {
+        "e" : 70.069999999999993,
+        "s" : 69.569999999999993,
+        "w" : "applied"
+      },
+      {
+        "e" : 70.400000000000006,
+        "s" : 70.129999999999995,
+        "w" : "to."
+      },
+      {
+        "e" : 71.170000000000002,
+        "s" : 70.810000000000002,
+        "w" : "Send"
+      },
+      {
+        "e" : 71.540000000000006,
+        "s" : 71.230000000000004,
+        "w" : "one"
+      },
+      {
+        "e" : 72.049999999999997,
+        "s" : 71.599999999999994,
+        "w" : "follow"
+      },
+      {
+        "e" : 72.379999999999995,
+        "s" : 72.109999999999999,
+        "w" : "up"
+      },
+      {
+        "e" : 72.799999999999997,
+        "s" : 72.439999999999998,
+        "w" : "each."
+      },
+      {
+        "e" : 73.569999999999993,
+        "s" : 73.209999999999994,
+        "w" : "Then"
+      },
+      {
+        "e" : 73.989999999999995,
+        "s" : 73.629999999999995,
+        "w" : "tell"
+      },
+      {
+        "e" : 74.319999999999993,
+        "s" : 74.049999999999997,
+        "w" : "me"
+      },
+      {
+        "e" : 74.650000000000006,
+        "s" : 74.379999999999995,
+        "w" : "in"
+      },
+      {
+        "e" : 75.030000000000001,
+        "s" : 74.709999999999994,
+        "w" : "the"
+      },
+      {
+        "e" : 75.629999999999995,
+        "s" : 75.090000000000003,
+        "w" : "comments"
+      },
+      {
+        "e" : 76.049999999999997,
+        "s" : 75.689999999999998,
+        "w" : "what"
+      },
+      {
+        "e" : 76.650000000000006,
+        "s" : 76.109999999999999,
+        "w" : "happened."
+      }
+    ]
+  },
+  "words" : {
+    "2fdc4cf6bb28d6ae" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.59999999999999998,
+          "s" : 0.29999999999999999,
+          "w" : "Here"
+        },
+        {
+          "e" : 0.95999999999999996,
+          "s" : 0.71999999999999997,
+          "w" : "is"
+        },
+        {
+          "e" : 1.3799999999999999,
+          "s" : 1.0800000000000001,
+          "w" : "what"
+        },
+        {
+          "e" : 1.71,
+          "s" : 1.5,
+          "w" : "a"
+        },
+        {
+          "e" : 2.1299999999999999,
+          "s" : 1.8300000000000001,
+          "w" : "good"
+        },
+        {
+          "e" : 2.6099999999999999,
+          "s" : 2.25,
+          "w" : "follow"
+        },
+        {
+          "e" : 2.9700000000000002,
+          "s" : 2.73,
+          "w" : "up"
+        },
+        {
+          "e" : 3.4199999999999999,
+          "s" : 3.0899999999999999,
+          "w" : "looks"
+        },
+        {
+          "e" : 3.8399999999999999,
+          "s" : 3.54,
+          "w" : "like"
+        },
+        {
+          "e" : 4.2000000000000002,
+          "s" : 3.96,
+          "w" : "in"
+        },
+        {
+          "e" : 4.7699999999999996,
+          "s" : 4.3200000000000003,
+          "w" : "practice."
+        },
+        {
+          "e" : 5.1600000000000001,
+          "s" : 4.8899999999999997,
+          "w" : "Two"
+        },
+        {
+          "e" : 5.6399999999999997,
+          "s" : 5.2800000000000002,
+          "w" : "lines,"
+        },
+        {
+          "e" : 6,
+          "s" : 5.7599999999999998,
+          "w" : "no"
+        },
+        {
+          "e" : 6.6600000000000001,
+          "s" : 6.1200000000000001,
+          "w" : "attachments,"
+        },
+        {
+          "e" : 7.0199999999999996,
+          "s" : 6.7800000000000002,
+          "w" : "no"
+        },
+        {
+          "e" : 7.5899999999999999,
+          "s" : 7.1399999999999997,
+          "w" : "pressure."
+        },
+        {
+          "e" : 7.9800000000000004,
+          "s" : 7.71,
+          "w" : "You"
+        },
+        {
+          "e" : 8.4299999999999997,
+          "s" : 8.0999999999999996,
+          "w" : "thank"
+        },
+        {
+          "e" : 8.8499999999999996,
+          "s" : 8.5500000000000007,
+          "w" : "them"
+        },
+        {
+          "e" : 9.2400000000000002,
+          "s" : 8.9700000000000006,
+          "w" : "for"
+        },
+        {
+          "e" : 9.6300000000000008,
+          "s" : 9.3599999999999994,
+          "w" : "the"
+        },
+        {
+          "e" : 10.08,
+          "s" : 9.75,
+          "w" : "post,"
+        },
+        {
+          "e" : 10.470000000000001,
+          "s" : 10.199999999999999,
+          "w" : "you"
+        },
+        {
+          "e" : 10.890000000000001,
+          "s" : 10.59,
+          "w" : "name"
+        },
+        {
+          "e" : 11.279999999999999,
+          "s" : 11.01,
+          "w" : "the"
+        },
+        {
+          "e" : 11.73,
+          "s" : 11.4,
+          "w" : "role,"
+        },
+        {
+          "e" : 12.119999999999999,
+          "s" : 11.85,
+          "w" : "and"
+        },
+        {
+          "e" : 12.51,
+          "s" : 12.24,
+          "w" : "you"
+        },
+        {
+          "e" : 12.9,
+          "s" : 12.630000000000001,
+          "w" : "ask"
+        },
+        {
+          "e" : 13.26,
+          "s" : 13.02,
+          "w" : "if"
+        },
+        {
+          "e" : 13.710000000000001,
+          "s" : 13.380000000000001,
+          "w" : "there"
+        },
+        {
+          "e" : 14.07,
+          "s" : 13.83,
+          "w" : "is"
+        },
+        {
+          "e" : 14.609999999999999,
+          "s" : 14.19,
+          "w" : "anything"
+        },
+        {
+          "e" : 15.029999999999999,
+          "s" : 14.73,
+          "w" : "else"
+        },
+        {
+          "e" : 15.449999999999999,
+          "s" : 15.15,
+          "w" : "they"
+        },
+        {
+          "e" : 15.869999999999999,
+          "s" : 15.57,
+          "w" : "need"
+        },
+        {
+          "e" : 16.289999999999999,
+          "s" : 15.99,
+          "w" : "from"
+        },
+        {
+          "e" : 16.710000000000001,
+          "s" : 16.41,
+          "w" : "you."
+        },
+        {
+          "e" : 17.129999999999999,
+          "s" : 16.829999999999998,
+          "w" : "That"
+        },
+        {
+          "e" : 17.489999999999998,
+          "s" : 17.25,
+          "w" : "is"
+        },
+        {
+          "e" : 17.879999999999999,
+          "s" : 17.609999999999999,
+          "w" : "all"
+        },
+        {
+          "e" : 18.239999999999998,
+          "s" : 18,
+          "w" : "it"
+        },
+        {
+          "e" : 18.690000000000001,
+          "s" : 18.359999999999999,
+          "w" : "takes"
+        },
+        {
+          "e" : 19.050000000000001,
+          "s" : 18.809999999999999,
+          "w" : "to"
+        },
+        {
+          "e" : 19.440000000000001,
+          "s" : 19.170000000000002,
+          "w" : "get"
+        },
+        {
+          "e" : 19.949999999999999,
+          "s" : 19.559999999999999,
+          "w" : "noticed"
+        },
+        {
+          "e" : 20.43,
+          "s" : 20.07,
+          "w" : "again."
+        }
+      ]
+    },
+    "4e34a23137449f31" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.63,
+          "s" : 0.29999999999999999,
+          "w" : "Quick"
+        },
+        {
+          "e" : 1.02,
+          "s" : 0.75,
+          "w" : "tip"
+        },
+        {
+          "e" : 1.5,
+          "s" : 1.1399999999999999,
+          "w" : "before"
+        },
+        {
+          "e" : 1.8600000000000001,
+          "s" : 1.6200000000000001,
+          "w" : "we"
+        },
+        {
+          "e" : 2.2200000000000002,
+          "s" : 1.98,
+          "w" : "go"
+        },
+        {
+          "e" : 2.6099999999999999,
+          "s" : 2.3399999999999999,
+          "w" : "on."
+        },
+        {
+          "e" : 3.0299999999999998,
+          "s" : 2.73,
+          "w" : "Keep"
+        },
+        {
+          "e" : 3.3599999999999999,
+          "s" : 3.1499999999999999,
+          "w" : "a"
+        },
+        {
+          "e" : 3.7799999999999998,
+          "s" : 3.48,
+          "w" : "list"
+        },
+        {
+          "e" : 4.1399999999999997,
+          "s" : 3.8999999999999999,
+          "w" : "of"
+        },
+        {
+          "e" : 4.5899999999999999,
+          "s" : 4.2599999999999998,
+          "w" : "every"
+        },
+        {
+          "e" : 5.0099999999999998,
+          "s" : 4.71,
+          "w" : "role"
+        },
+        {
+          "e" : 5.4000000000000004,
+          "s" : 5.1299999999999999,
+          "w" : "you"
+        },
+        {
+          "e" : 5.8499999999999996,
+          "s" : 5.5199999999999996,
+          "w" : "apply"
+        },
+        {
+          "e" : 6.2400000000000002,
+          "s" : 5.9699999999999998,
+          "w" : "to,"
+        },
+        {
+          "e" : 6.6600000000000001,
+          "s" : 6.3600000000000003,
+          "w" : "with"
+        },
+        {
+          "e" : 7.0499999999999998,
+          "s" : 6.7800000000000002,
+          "w" : "the"
+        },
+        {
+          "e" : 7.4699999999999998,
+          "s" : 7.1699999999999999,
+          "w" : "date"
+        },
+        {
+          "e" : 7.8600000000000003,
+          "s" : 7.5899999999999999,
+          "w" : "and"
+        },
+        {
+          "e" : 8.25,
+          "s" : 7.9800000000000004,
+          "w" : "who"
+        },
+        {
+          "e" : 8.7300000000000004,
+          "s" : 8.3699999999999992,
+          "w" : "posted"
+        },
+        {
+          "e" : 9.1199999999999992,
+          "s" : 8.8499999999999996,
+          "w" : "it."
+        }
+      ]
+    },
+    "8dd81fde3875f469" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.59999999999999998,
+          "s" : 0.29999999999999999,
+          "w" : "Here"
+        },
+        {
+          "e" : 0.95999999999999996,
+          "s" : 0.71999999999999997,
+          "w" : "is"
+        },
+        {
+          "e" : 1.3799999999999999,
+          "s" : 1.0800000000000001,
+          "w" : "what"
+        },
+        {
+          "e" : 1.71,
+          "s" : 1.5,
+          "w" : "a"
+        },
+        {
+          "e" : 2.1299999999999999,
+          "s" : 1.8300000000000001,
+          "w" : "good"
+        },
+        {
+          "e" : 2.6099999999999999,
+          "s" : 2.25,
+          "w" : "follow"
+        },
+        {
+          "e" : 2.9700000000000002,
+          "s" : 2.73,
+          "w" : "up"
+        },
+        {
+          "e" : 3.4199999999999999,
+          "s" : 3.0899999999999999,
+          "w" : "looks"
+        },
+        {
+          "e" : 3.8399999999999999,
+          "s" : 3.54,
+          "w" : "like"
+        },
+        {
+          "e" : 4.2000000000000002,
+          "s" : 3.96,
+          "w" : "in"
+        },
+        {
+          "e" : 4.7699999999999996,
+          "s" : 4.3200000000000003,
+          "w" : "practice."
+        },
+        {
+          "e" : 5.1600000000000001,
+          "s" : 4.8899999999999997,
+          "w" : "Two"
+        },
+        {
+          "e" : 5.6399999999999997,
+          "s" : 5.2800000000000002,
+          "w" : "lines,"
+        },
+        {
+          "e" : 6,
+          "s" : 5.7599999999999998,
+          "w" : "no"
+        },
+        {
+          "e" : 6.6600000000000001,
+          "s" : 6.1200000000000001,
+          "w" : "attachments,"
+        },
+        {
+          "e" : 7.0199999999999996,
+          "s" : 6.7800000000000002,
+          "w" : "no"
+        },
+        {
+          "e" : 7.5899999999999999,
+          "s" : 7.1399999999999997,
+          "w" : "pressure."
+        },
+        {
+          "e" : 7.9800000000000004,
+          "s" : 7.71,
+          "w" : "You"
+        },
+        {
+          "e" : 8.4299999999999997,
+          "s" : 8.0999999999999996,
+          "w" : "thank"
+        },
+        {
+          "e" : 8.8499999999999996,
+          "s" : 8.5500000000000007,
+          "w" : "them"
+        },
+        {
+          "e" : 9.2400000000000002,
+          "s" : 8.9700000000000006,
+          "w" : "for"
+        },
+        {
+          "e" : 9.6300000000000008,
+          "s" : 9.3599999999999994,
+          "w" : "the"
+        },
+        {
+          "e" : 10.08,
+          "s" : 9.75,
+          "w" : "post,"
+        },
+        {
+          "e" : 10.470000000000001,
+          "s" : 10.199999999999999,
+          "w" : "you"
+        },
+        {
+          "e" : 10.890000000000001,
+          "s" : 10.59,
+          "w" : "name"
+        },
+        {
+          "e" : 11.279999999999999,
+          "s" : 11.01,
+          "w" : "the"
+        },
+        {
+          "e" : 11.73,
+          "s" : 11.4,
+          "w" : "role,"
+        },
+        {
+          "e" : 12.119999999999999,
+          "s" : 11.85,
+          "w" : "and"
+        },
+        {
+          "e" : 12.51,
+          "s" : 12.24,
+          "w" : "you"
+        },
+        {
+          "e" : 12.9,
+          "s" : 12.630000000000001,
+          "w" : "ask"
+        },
+        {
+          "e" : 13.26,
+          "s" : 13.02,
+          "w" : "if"
+        },
+        {
+          "e" : 13.710000000000001,
+          "s" : 13.380000000000001,
+          "w" : "there"
+        },
+        {
+          "e" : 14.07,
+          "s" : 13.83,
+          "w" : "is"
+        },
+        {
+          "e" : 14.609999999999999,
+          "s" : 14.19,
+          "w" : "anything"
+        },
+        {
+          "e" : 15.029999999999999,
+          "s" : 14.73,
+          "w" : "else"
+        },
+        {
+          "e" : 15.449999999999999,
+          "s" : 15.15,
+          "w" : "they"
+        },
+        {
+          "e" : 15.869999999999999,
+          "s" : 15.57,
+          "w" : "need"
+        },
+        {
+          "e" : 16.289999999999999,
+          "s" : 15.99,
+          "w" : "from"
+        },
+        {
+          "e" : 16.710000000000001,
+          "s" : 16.41,
+          "w" : "you."
+        },
+        {
+          "e" : 17.129999999999999,
+          "s" : 16.829999999999998,
+          "w" : "That"
+        },
+        {
+          "e" : 17.489999999999998,
+          "s" : 17.25,
+          "w" : "is"
+        },
+        {
+          "e" : 17.879999999999999,
+          "s" : 17.609999999999999,
+          "w" : "all"
+        },
+        {
+          "e" : 18.239999999999998,
+          "s" : 18,
+          "w" : "it"
+        },
+        {
+          "e" : 18.690000000000001,
+          "s" : 18.359999999999999,
+          "w" : "takes"
+        },
+        {
+          "e" : 19.050000000000001,
+          "s" : 18.809999999999999,
+          "w" : "to"
+        },
+        {
+          "e" : 19.440000000000001,
+          "s" : 19.170000000000002,
+          "w" : "get"
+        },
+        {
+          "e" : 19.949999999999999,
+          "s" : 19.559999999999999,
+          "w" : "noticed"
+        },
+        {
+          "e" : 20.43,
+          "s" : 20.07,
+          "w" : "again."
+        }
+      ]
+    },
+    "55738c960457a6da" : {
+      "engine" : "whisperx",
+      "words" : [
+        {
+          "e" : 0.45300000000000001,
+          "s" : 0.35199999999999998,
+          "w" : "in"
+        },
+        {
+          "e" : 0.59299999999999997,
+          "s" : 0.49299999999999999,
+          "w" : "the"
+        },
+        {
+          "e" : 1.0349999999999999,
+          "s" : 0.63300000000000001,
+          "w" : "browser"
+        },
+        {
+          "e" : 1.417,
+          "s" : 1.075,
+          "w" : "copy"
+        },
+        {
+          "e" : 1.8779999999999999,
+          "s" : 1.698,
+          "w" : "here"
+        },
+        {
+          "e" : 2.0790000000000002,
+          "s" : 1.9790000000000001,
+          "w" : "is"
+        },
+        {
+          "e" : 2.1800000000000002,
+          "s" : 2.1400000000000001,
+          "w" : "a"
+        },
+        {
+          "e" : 2.4209999999999998,
+          "s" : 2.2200000000000002,
+          "w" : "quick"
+        },
+        {
+          "e" : 2.782,
+          "s" : 2.4809999999999999,
+          "w" : "voice"
+        },
+        {
+          "e" : 3.1440000000000001,
+          "s" : 2.9430000000000001,
+          "w" : "over"
+        },
+        {
+          "e" : 3.3439999999999999,
+          "s" : 3.2240000000000002,
+          "w" : "to"
+        },
+        {
+          "e" : 3.605,
+          "s" : 3.4049999999999998,
+          "w" : "check"
+        },
+        {
+          "e" : 3.746,
+          "s" : 3.6659999999999999,
+          "w" : "the"
+        },
+        {
+          "e" : 4.569,
+          "s" : 3.806,
+          "w" : "transcription"
+        },
+        {
+          "e" : 4.75,
+          "s" : 4.6699999999999999,
+          "w" : "in"
+        },
+        {
+          "e" : 4.891,
+          "s" : 4.8099999999999996,
+          "w" : "the"
+        },
+        {
+          "e" : 5.3319999999999999,
+          "s" : 4.9509999999999996,
+          "w" : "browser"
+        },
+        {
+          "e" : 5.7140000000000004,
+          "s" : 5.3730000000000002,
+          "w" : "copy"
+        },
+        {
+          "e" : 6.1959999999999997,
+          "s" : 5.9950000000000001,
+          "w" : "here"
+        },
+        {
+          "e" : 6.3769999999999998,
+          "s" : 6.2960000000000003,
+          "w" : "is"
+        },
+        {
+          "e" : 6.4969999999999999,
+          "s" : 6.4370000000000003,
+          "w" : "a"
+        },
+        {
+          "e" : 6.7380000000000004,
+          "s" : 6.5369999999999999,
+          "w" : "quick"
+        },
+        {
+          "e" : 7.0789999999999997,
+          "s" : 6.798,
+          "w" : "voice"
+        },
+        {
+          "e" : 7.2000000000000002,
+          "s" : 7.0999999999999996,
+          "w" : "over"
+        }
+      ]
+    },
+    "adee0763a15b30cc" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.63,
+          "s" : 0.29999999999999999,
+          "w" : "Quick"
+        },
+        {
+          "e" : 1.02,
+          "s" : 0.75,
+          "w" : "tip"
+        },
+        {
+          "e" : 1.5,
+          "s" : 1.1399999999999999,
+          "w" : "before"
+        },
+        {
+          "e" : 1.8600000000000001,
+          "s" : 1.6200000000000001,
+          "w" : "we"
+        },
+        {
+          "e" : 2.2200000000000002,
+          "s" : 1.98,
+          "w" : "go"
+        },
+        {
+          "e" : 2.6099999999999999,
+          "s" : 2.3399999999999999,
+          "w" : "on."
+        },
+        {
+          "e" : 3.0299999999999998,
+          "s" : 2.73,
+          "w" : "Keep"
+        },
+        {
+          "e" : 3.3599999999999999,
+          "s" : 3.1499999999999999,
+          "w" : "a"
+        },
+        {
+          "e" : 3.7799999999999998,
+          "s" : 3.48,
+          "w" : "list"
+        },
+        {
+          "e" : 4.1399999999999997,
+          "s" : 3.8999999999999999,
+          "w" : "of"
+        },
+        {
+          "e" : 4.5899999999999999,
+          "s" : 4.2599999999999998,
+          "w" : "every"
+        },
+        {
+          "e" : 5.0099999999999998,
+          "s" : 4.71,
+          "w" : "role"
+        },
+        {
+          "e" : 5.4000000000000004,
+          "s" : 5.1299999999999999,
+          "w" : "you"
+        },
+        {
+          "e" : 5.8499999999999996,
+          "s" : 5.5199999999999996,
+          "w" : "apply"
+        },
+        {
+          "e" : 6.2400000000000002,
+          "s" : 5.9699999999999998,
+          "w" : "to,"
+        },
+        {
+          "e" : 6.6600000000000001,
+          "s" : 6.3600000000000003,
+          "w" : "with"
+        },
+        {
+          "e" : 7.0499999999999998,
+          "s" : 6.7800000000000002,
+          "w" : "the"
+        },
+        {
+          "e" : 7.4699999999999998,
+          "s" : 7.1699999999999999,
+          "w" : "date"
+        },
+        {
+          "e" : 7.8600000000000003,
+          "s" : 7.5899999999999999,
+          "w" : "and"
+        },
+        {
+          "e" : 8.25,
+          "s" : 7.9800000000000004,
+          "w" : "who"
+        },
+        {
+          "e" : 8.7300000000000004,
+          "s" : 8.3699999999999992,
+          "w" : "posted"
+        },
+        {
+          "e" : 9.1199999999999992,
+          "s" : 8.8499999999999996,
+          "w" : "it."
+        }
+      ]
+    },
+    "c9631eb839e07774" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.56999999999999995,
+          "s" : 0.29999999999999999,
+          "w" : "Now"
+        },
+        {
+          "e" : 0.95999999999999996,
+          "s" : 0.68999999999999995,
+          "w" : "let"
+        },
+        {
+          "e" : 1.3200000000000001,
+          "s" : 1.0800000000000001,
+          "w" : "me"
+        },
+        {
+          "e" : 1.74,
+          "s" : 1.4399999999999999,
+          "w" : "show"
+        },
+        {
+          "e" : 2.1299999999999999,
+          "s" : 1.8600000000000001,
+          "w" : "you"
+        },
+        {
+          "e" : 2.52,
+          "s" : 2.25,
+          "w" : "the"
+        },
+        {
+          "e" : 3.0299999999999998,
+          "s" : 2.6400000000000001,
+          "w" : "replies"
+        },
+        {
+          "e" : 3.3599999999999999,
+          "s" : 3.1499999999999999,
+          "w" : "I"
+        },
+        {
+          "e" : 3.7799999999999998,
+          "s" : 3.48,
+          "w" : "got."
+        },
+        {
+          "e" : 4.1699999999999999,
+          "s" : 3.8999999999999999,
+          "w" : "The"
+        },
+        {
+          "e" : 4.6200000000000001,
+          "s" : 4.29,
+          "w" : "first"
+        },
+        {
+          "e" : 5.04,
+          "s" : 4.7400000000000002,
+          "w" : "came"
+        },
+        {
+          "e" : 5.46,
+          "s" : 5.1600000000000001,
+          "w" : "back"
+        },
+        {
+          "e" : 5.8200000000000003,
+          "s" : 5.5800000000000001,
+          "w" : "in"
+        },
+        {
+          "e" : 6.2400000000000002,
+          "s" : 5.9400000000000004,
+          "w" : "four"
+        },
+        {
+          "e" : 6.6900000000000004,
+          "s" : 6.3600000000000003,
+          "w" : "hours"
+        },
+        {
+          "e" : 7.0800000000000001,
+          "s" : 6.8099999999999996,
+          "w" : "and"
+        },
+        {
+          "e" : 7.5300000000000002,
+          "s" : 7.2000000000000002,
+          "w" : "asked"
+        },
+        {
+          "e" : 7.9199999999999999,
+          "s" : 7.6500000000000004,
+          "w" : "for"
+        },
+        {
+          "e" : 8.25,
+          "s" : 8.0399999999999991,
+          "w" : "a"
+        },
+        {
+          "e" : 8.6699999999999999,
+          "s" : 8.3699999999999992,
+          "w" : "call"
+        },
+        {
+          "e" : 9.0600000000000005,
+          "s" : 8.7899999999999991,
+          "w" : "the"
+        },
+        {
+          "e" : 9.4800000000000004,
+          "s" : 9.1799999999999997,
+          "w" : "next"
+        },
+        {
+          "e" : 9.9000000000000004,
+          "s" : 9.5999999999999996,
+          "w" : "day."
+        },
+        {
+          "e" : 10.289999999999999,
+          "s" : 10.02,
+          "w" : "The"
+        },
+        {
+          "e" : 10.77,
+          "s" : 10.41,
+          "w" : "second"
+        },
+        {
+          "e" : 11.19,
+          "s" : 10.890000000000001,
+          "w" : "said"
+        },
+        {
+          "e" : 11.58,
+          "s" : 11.31,
+          "w" : "the"
+        },
+        {
+          "e" : 12,
+          "s" : 11.699999999999999,
+          "w" : "role"
+        },
+        {
+          "e" : 12.390000000000001,
+          "s" : 12.119999999999999,
+          "w" : "was"
+        },
+        {
+          "e" : 12.9,
+          "s" : 12.51,
+          "w" : "filled,"
+        },
+        {
+          "e" : 13.289999999999999,
+          "s" : 13.02,
+          "w" : "but"
+        },
+        {
+          "e" : 13.710000000000001,
+          "s" : 13.41,
+          "w" : "they"
+        },
+        {
+          "e" : 14.130000000000001,
+          "s" : 13.83,
+          "w" : "kept"
+        },
+        {
+          "e" : 14.49,
+          "s" : 14.25,
+          "w" : "my"
+        },
+        {
+          "e" : 14.91,
+          "s" : 14.609999999999999,
+          "w" : "name"
+        },
+        {
+          "e" : 15.300000000000001,
+          "s" : 15.029999999999999,
+          "w" : "for"
+        },
+        {
+          "e" : 15.69,
+          "s" : 15.42,
+          "w" : "the"
+        },
+        {
+          "e" : 16.109999999999999,
+          "s" : 15.81,
+          "w" : "next"
+        },
+        {
+          "e" : 16.530000000000001,
+          "s" : 16.23,
+          "w" : "one,"
+        },
+        {
+          "e" : 16.98,
+          "s" : 16.649999999999999,
+          "w" : "which"
+        },
+        {
+          "e" : 17.52,
+          "s" : 17.100000000000001,
+          "w" : "honestly"
+        },
+        {
+          "e" : 17.879999999999999,
+          "s" : 17.640000000000001,
+          "w" : "is"
+        },
+        {
+          "e" : 18.329999999999998,
+          "s" : 18,
+          "w" : "still"
+        },
+        {
+          "e" : 18.66,
+          "s" : 18.449999999999999,
+          "w" : "a"
+        },
+        {
+          "e" : 19.079999999999998,
+          "s" : 18.780000000000001,
+          "w" : "win."
+        },
+        {
+          "e" : 19.469999999999999,
+          "s" : 19.199999999999999,
+          "w" : "The"
+        },
+        {
+          "e" : 19.920000000000002,
+          "s" : 19.59,
+          "w" : "third"
+        },
+        {
+          "e" : 20.489999999999998,
+          "s" : 20.039999999999999,
+          "w" : "recruiter"
+        },
+        {
+          "e" : 21.059999999999999,
+          "s" : 20.609999999999999,
+          "w" : "forwarded"
+        },
+        {
+          "e" : 21.420000000000002,
+          "s" : 21.18,
+          "w" : "my"
+        },
+        {
+          "e" : 21.84,
+          "s" : 21.539999999999999,
+          "w" : "note"
+        },
+        {
+          "e" : 22.199999999999999,
+          "s" : 21.960000000000001,
+          "w" : "to"
+        },
+        {
+          "e" : 22.59,
+          "s" : 22.32,
+          "w" : "the"
+        },
+        {
+          "e" : 23.07,
+          "s" : 22.710000000000001,
+          "w" : "hiring"
+        },
+        {
+          "e" : 23.579999999999998,
+          "s" : 23.190000000000001,
+          "w" : "manager"
+        },
+        {
+          "e" : 24.149999999999999,
+          "s" : 23.699999999999999,
+          "w" : "directly,"
+        },
+        {
+          "e" : 24.539999999999999,
+          "s" : 24.27,
+          "w" : "and"
+        },
+        {
+          "e" : 24.960000000000001,
+          "s" : 24.66,
+          "w" : "that"
+        },
+        {
+          "e" : 25.440000000000001,
+          "s" : 25.079999999999998,
+          "w" : "turned"
+        },
+        {
+          "e" : 25.859999999999999,
+          "s" : 25.559999999999999,
+          "w" : "into"
+        },
+        {
+          "e" : 26.219999999999999,
+          "s" : 25.98,
+          "w" : "my"
+        },
+        {
+          "e" : 26.670000000000002,
+          "s" : 26.34,
+          "w" : "first"
+        },
+        {
+          "e" : 27.149999999999999,
+          "s" : 26.789999999999999,
+          "w" : "round."
+        },
+        {
+          "e" : 27.539999999999999,
+          "s" : 27.27,
+          "w" : "Out"
+        },
+        {
+          "e" : 27.899999999999999,
+          "s" : 27.66,
+          "w" : "of"
+        },
+        {
+          "e" : 28.350000000000001,
+          "s" : 28.02,
+          "w" : "eight"
+        },
+        {
+          "e" : 28.829999999999998,
+          "s" : 28.469999999999999,
+          "w" : "follow"
+        },
+        {
+          "e" : 29.25,
+          "s" : 28.949999999999999,
+          "w" : "ups,"
+        },
+        {
+          "e" : 29.670000000000002,
+          "s" : 29.370000000000001,
+          "w" : "five"
+        },
+        {
+          "e" : 30.149999999999999,
+          "s" : 29.789999999999999,
+          "w" : "turned"
+        },
+        {
+          "e" : 30.57,
+          "s" : 30.27,
+          "w" : "into"
+        },
+        {
+          "e" : 30.989999999999998,
+          "s" : 30.690000000000001,
+          "w" : "real"
+        },
+        {
+          "e" : 31.710000000000001,
+          "s" : 31.109999999999999,
+          "w" : "conversations."
+        },
+        {
+          "e" : 32.219999999999999,
+          "s" : 31.829999999999998,
+          "w" : "Compare"
+        },
+        {
+          "e" : 32.640000000000001,
+          "s" : 32.340000000000003,
+          "w" : "that"
+        },
+        {
+          "e" : 33.060000000000002,
+          "s" : 32.759999999999998,
+          "w" : "with"
+        },
+        {
+          "e" : 33.509999999999998,
+          "s" : 33.18,
+          "w" : "forty"
+        },
+        {
+          "e" : 33.93,
+          "s" : 33.630000000000003,
+          "w" : "cold"
+        },
+        {
+          "e" : 34.590000000000003,
+          "s" : 34.049999999999997,
+          "w" : "applications"
+        },
+        {
+          "e" : 34.979999999999997,
+          "s" : 34.710000000000001,
+          "w" : "and"
+        },
+        {
+          "e" : 35.460000000000001,
+          "s" : 35.100000000000001,
+          "w" : "almost"
+        },
+        {
+          "e" : 35.82,
+          "s" : 35.579999999999998,
+          "w" : "no"
+        },
+        {
+          "e" : 36.329999999999998,
+          "s" : 35.939999999999998,
+          "w" : "replies"
+        },
+        {
+          "e" : 36.689999999999998,
+          "s" : 36.450000000000003,
+          "w" : "at"
+        },
+        {
+          "e" : 37.109999999999999,
+          "s" : 36.810000000000002,
+          "w" : "all."
+        },
+        {
+          "e" : 37.5,
+          "s" : 37.229999999999997,
+          "w" : "The"
+        },
+        {
+          "e" : 37.979999999999997,
+          "s" : 37.619999999999997,
+          "w" : "follow"
+        },
+        {
+          "e" : 38.340000000000003,
+          "s" : 38.100000000000001,
+          "w" : "up"
+        },
+        {
+          "e" : 38.700000000000003,
+          "s" : 38.460000000000001,
+          "w" : "is"
+        },
+        {
+          "e" : 39.090000000000003,
+          "s" : 38.82,
+          "w" : "the"
+        },
+        {
+          "e" : 39.630000000000003,
+          "s" : 39.210000000000001,
+          "w" : "cheapest"
+        },
+        {
+          "e" : 40.079999999999998,
+          "s" : 39.75,
+          "w" : "thing"
+        },
+        {
+          "e" : 40.469999999999999,
+          "s" : 40.200000000000003,
+          "w" : "you"
+        },
+        {
+          "e" : 40.859999999999999,
+          "s" : 40.590000000000003,
+          "w" : "can"
+        },
+        {
+          "e" : 41.219999999999999,
+          "s" : 40.979999999999997,
+          "w" : "do"
+        },
+        {
+          "e" : 41.579999999999998,
+          "s" : 41.340000000000003,
+          "w" : "in"
+        },
+        {
+          "e" : 41.909999999999997,
+          "s" : 41.700000000000003,
+          "w" : "a"
+        },
+        {
+          "e" : 42.299999999999997,
+          "s" : 42.030000000000001,
+          "w" : "job"
+        },
+        {
+          "e" : 42.810000000000002,
+          "s" : 42.420000000000002,
+          "w" : "search,"
+        },
+        {
+          "e" : 43.200000000000003,
+          "s" : 42.93,
+          "w" : "and"
+        },
+        {
+          "e" : 43.68,
+          "s" : 43.32,
+          "w" : "almost"
+        },
+        {
+          "e" : 44.159999999999997,
+          "s" : 43.799999999999997,
+          "w" : "nobody"
+        },
+        {
+          "e" : 44.579999999999998,
+          "s" : 44.280000000000001,
+          "w" : "does"
+        },
+        {
+          "e" : 44.969999999999999,
+          "s" : 44.700000000000003,
+          "w" : "it."
+        }
+      ]
+    },
+    "f6b707dec94404" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.54000000000000004,
+          "s" : 0.29999999999999999,
+          "w" : "Do"
+        },
+        {
+          "e" : 0.93000000000000005,
+          "s" : 0.66000000000000003,
+          "w" : "not"
+        },
+        {
+          "e" : 1.3500000000000001,
+          "s" : 1.05,
+          "w" : "send"
+        },
+        {
+          "e" : 1.71,
+          "s" : 1.47,
+          "w" : "it"
+        },
+        {
+          "e" : 2.0699999999999998,
+          "s" : 1.8300000000000001,
+          "w" : "on"
+        },
+        {
+          "e" : 2.3999999999999999,
+          "s" : 2.1899999999999999,
+          "w" : "a"
+        },
+        {
+          "e" : 2.8799999999999999,
+          "s" : 2.52,
+          "w" : "Friday"
+        },
+        {
+          "e" : 3.4199999999999999,
+          "s" : 3,
+          "w" : "evening."
+        }
+      ]
+    },
+    "f8e55834ec389024" : {
+      "engine" : "whisperx",
+      "words" : [
+        {
+          "e" : 0.433,
+          "s" : 0.35299999999999998,
+          "w" : "in"
+        },
+        {
+          "e" : 0.57399999999999995,
+          "s" : 0.49299999999999999,
+          "w" : "the"
+        },
+        {
+          "e" : 1.016,
+          "s" : 0.63400000000000001,
+          "w" : "browser"
+        },
+        {
+          "e" : 1.397,
+          "s" : 1.056,
+          "w" : "copy"
+        },
+        {
+          "e" : 1.8799999999999999,
+          "s" : 1.679,
+          "w" : "here"
+        },
+        {
+          "e" : 2.081,
+          "s" : 1.98,
+          "w" : "is"
+        },
+        {
+          "e" : 2.161,
+          "s" : 2.121,
+          "w" : "a"
+        },
+        {
+          "e" : 2.4220000000000002,
+          "s" : 2.2010000000000001,
+          "w" : "quick"
+        },
+        {
+          "e" : 2.7839999999999998,
+          "s" : 2.4830000000000001,
+          "w" : "voice"
+        },
+        {
+          "e" : 3.1259999999999999,
+          "s" : 2.9449999999999998,
+          "w" : "over"
+        },
+        {
+          "e" : 3.327,
+          "s" : 3.206,
+          "w" : "to"
+        },
+        {
+          "e" : 3.5880000000000001,
+          "s" : 3.387,
+          "w" : "check"
+        },
+        {
+          "e" : 3.7490000000000001,
+          "s" : 3.6480000000000001,
+          "w" : "the"
+        },
+        {
+          "e" : 4.5730000000000004,
+          "s" : 3.7890000000000001,
+          "w" : "transcription"
+        },
+        {
+          "e" : 4.7329999999999997,
+          "s" : 4.6529999999999996,
+          "w" : "in"
+        },
+        {
+          "e" : 4.8940000000000001,
+          "s" : 4.7939999999999996,
+          "w" : "the"
+        },
+        {
+          "e" : 5.3360000000000003,
+          "s" : 4.9340000000000002,
+          "w" : "browser"
+        },
+        {
+          "e" : 5.6580000000000004,
+          "s" : 5.3760000000000003,
+          "w" : "copy"
+        }
+      ]
+    },
+    "f08eab42a23fc3f1" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.56999999999999995,
+          "s" : 0.29999999999999999,
+          "w" : "Now"
+        },
+        {
+          "e" : 0.95999999999999996,
+          "s" : 0.68999999999999995,
+          "w" : "let"
+        },
+        {
+          "e" : 1.3200000000000001,
+          "s" : 1.0800000000000001,
+          "w" : "me"
+        },
+        {
+          "e" : 1.74,
+          "s" : 1.4399999999999999,
+          "w" : "show"
+        },
+        {
+          "e" : 2.1299999999999999,
+          "s" : 1.8600000000000001,
+          "w" : "you"
+        },
+        {
+          "e" : 2.52,
+          "s" : 2.25,
+          "w" : "the"
+        },
+        {
+          "e" : 3.0299999999999998,
+          "s" : 2.6400000000000001,
+          "w" : "replies"
+        },
+        {
+          "e" : 3.3599999999999999,
+          "s" : 3.1499999999999999,
+          "w" : "I"
+        },
+        {
+          "e" : 3.7799999999999998,
+          "s" : 3.48,
+          "w" : "got."
+        },
+        {
+          "e" : 4.1699999999999999,
+          "s" : 3.8999999999999999,
+          "w" : "The"
+        },
+        {
+          "e" : 4.6200000000000001,
+          "s" : 4.29,
+          "w" : "first"
+        },
+        {
+          "e" : 5.04,
+          "s" : 4.7400000000000002,
+          "w" : "came"
+        },
+        {
+          "e" : 5.46,
+          "s" : 5.1600000000000001,
+          "w" : "back"
+        },
+        {
+          "e" : 5.8200000000000003,
+          "s" : 5.5800000000000001,
+          "w" : "in"
+        },
+        {
+          "e" : 6.2400000000000002,
+          "s" : 5.9400000000000004,
+          "w" : "four"
+        },
+        {
+          "e" : 6.6900000000000004,
+          "s" : 6.3600000000000003,
+          "w" : "hours"
+        },
+        {
+          "e" : 7.0800000000000001,
+          "s" : 6.8099999999999996,
+          "w" : "and"
+        },
+        {
+          "e" : 7.5300000000000002,
+          "s" : 7.2000000000000002,
+          "w" : "asked"
+        },
+        {
+          "e" : 7.9199999999999999,
+          "s" : 7.6500000000000004,
+          "w" : "for"
+        },
+        {
+          "e" : 8.25,
+          "s" : 8.0399999999999991,
+          "w" : "a"
+        },
+        {
+          "e" : 8.6699999999999999,
+          "s" : 8.3699999999999992,
+          "w" : "call"
+        },
+        {
+          "e" : 9.0600000000000005,
+          "s" : 8.7899999999999991,
+          "w" : "the"
+        },
+        {
+          "e" : 9.4800000000000004,
+          "s" : 9.1799999999999997,
+          "w" : "next"
+        },
+        {
+          "e" : 9.9000000000000004,
+          "s" : 9.5999999999999996,
+          "w" : "day."
+        },
+        {
+          "e" : 10.289999999999999,
+          "s" : 10.02,
+          "w" : "The"
+        },
+        {
+          "e" : 10.77,
+          "s" : 10.41,
+          "w" : "second"
+        },
+        {
+          "e" : 11.19,
+          "s" : 10.890000000000001,
+          "w" : "said"
+        },
+        {
+          "e" : 11.58,
+          "s" : 11.31,
+          "w" : "the"
+        },
+        {
+          "e" : 12,
+          "s" : 11.699999999999999,
+          "w" : "role"
+        },
+        {
+          "e" : 12.390000000000001,
+          "s" : 12.119999999999999,
+          "w" : "was"
+        },
+        {
+          "e" : 12.9,
+          "s" : 12.51,
+          "w" : "filled,"
+        },
+        {
+          "e" : 13.289999999999999,
+          "s" : 13.02,
+          "w" : "but"
+        },
+        {
+          "e" : 13.710000000000001,
+          "s" : 13.41,
+          "w" : "they"
+        },
+        {
+          "e" : 14.130000000000001,
+          "s" : 13.83,
+          "w" : "kept"
+        },
+        {
+          "e" : 14.49,
+          "s" : 14.25,
+          "w" : "my"
+        },
+        {
+          "e" : 14.91,
+          "s" : 14.609999999999999,
+          "w" : "name"
+        },
+        {
+          "e" : 15.300000000000001,
+          "s" : 15.029999999999999,
+          "w" : "for"
+        },
+        {
+          "e" : 15.69,
+          "s" : 15.42,
+          "w" : "the"
+        },
+        {
+          "e" : 16.109999999999999,
+          "s" : 15.81,
+          "w" : "next"
+        },
+        {
+          "e" : 16.530000000000001,
+          "s" : 16.23,
+          "w" : "one,"
+        },
+        {
+          "e" : 16.98,
+          "s" : 16.649999999999999,
+          "w" : "which"
+        },
+        {
+          "e" : 17.52,
+          "s" : 17.100000000000001,
+          "w" : "honestly"
+        },
+        {
+          "e" : 17.879999999999999,
+          "s" : 17.640000000000001,
+          "w" : "is"
+        },
+        {
+          "e" : 18.329999999999998,
+          "s" : 18,
+          "w" : "still"
+        },
+        {
+          "e" : 18.66,
+          "s" : 18.449999999999999,
+          "w" : "a"
+        },
+        {
+          "e" : 19.079999999999998,
+          "s" : 18.780000000000001,
+          "w" : "win."
+        },
+        {
+          "e" : 19.469999999999999,
+          "s" : 19.199999999999999,
+          "w" : "The"
+        },
+        {
+          "e" : 19.920000000000002,
+          "s" : 19.59,
+          "w" : "third"
+        },
+        {
+          "e" : 20.489999999999998,
+          "s" : 20.039999999999999,
+          "w" : "recruiter"
+        },
+        {
+          "e" : 21.059999999999999,
+          "s" : 20.609999999999999,
+          "w" : "forwarded"
+        },
+        {
+          "e" : 21.420000000000002,
+          "s" : 21.18,
+          "w" : "my"
+        },
+        {
+          "e" : 21.84,
+          "s" : 21.539999999999999,
+          "w" : "note"
+        },
+        {
+          "e" : 22.199999999999999,
+          "s" : 21.960000000000001,
+          "w" : "to"
+        },
+        {
+          "e" : 22.59,
+          "s" : 22.32,
+          "w" : "the"
+        },
+        {
+          "e" : 23.07,
+          "s" : 22.710000000000001,
+          "w" : "hiring"
+        },
+        {
+          "e" : 23.579999999999998,
+          "s" : 23.190000000000001,
+          "w" : "manager"
+        },
+        {
+          "e" : 24.149999999999999,
+          "s" : 23.699999999999999,
+          "w" : "directly,"
+        },
+        {
+          "e" : 24.539999999999999,
+          "s" : 24.27,
+          "w" : "and"
+        },
+        {
+          "e" : 24.960000000000001,
+          "s" : 24.66,
+          "w" : "that"
+        },
+        {
+          "e" : 25.440000000000001,
+          "s" : 25.079999999999998,
+          "w" : "turned"
+        },
+        {
+          "e" : 25.859999999999999,
+          "s" : 25.559999999999999,
+          "w" : "into"
+        },
+        {
+          "e" : 26.219999999999999,
+          "s" : 25.98,
+          "w" : "my"
+        },
+        {
+          "e" : 26.670000000000002,
+          "s" : 26.34,
+          "w" : "first"
+        },
+        {
+          "e" : 27.149999999999999,
+          "s" : 26.789999999999999,
+          "w" : "round."
+        },
+        {
+          "e" : 27.539999999999999,
+          "s" : 27.27,
+          "w" : "Out"
+        },
+        {
+          "e" : 27.899999999999999,
+          "s" : 27.66,
+          "w" : "of"
+        },
+        {
+          "e" : 28.350000000000001,
+          "s" : 28.02,
+          "w" : "eight"
+        },
+        {
+          "e" : 28.829999999999998,
+          "s" : 28.469999999999999,
+          "w" : "follow"
+        },
+        {
+          "e" : 29.25,
+          "s" : 28.949999999999999,
+          "w" : "ups,"
+        },
+        {
+          "e" : 29.670000000000002,
+          "s" : 29.370000000000001,
+          "w" : "five"
+        },
+        {
+          "e" : 30.149999999999999,
+          "s" : 29.789999999999999,
+          "w" : "turned"
+        },
+        {
+          "e" : 30.57,
+          "s" : 30.27,
+          "w" : "into"
+        },
+        {
+          "e" : 30.989999999999998,
+          "s" : 30.690000000000001,
+          "w" : "real"
+        },
+        {
+          "e" : 31.710000000000001,
+          "s" : 31.109999999999999,
+          "w" : "conversations."
+        },
+        {
+          "e" : 32.219999999999999,
+          "s" : 31.829999999999998,
+          "w" : "Compare"
+        },
+        {
+          "e" : 32.640000000000001,
+          "s" : 32.340000000000003,
+          "w" : "that"
+        },
+        {
+          "e" : 33.060000000000002,
+          "s" : 32.759999999999998,
+          "w" : "with"
+        },
+        {
+          "e" : 33.509999999999998,
+          "s" : 33.18,
+          "w" : "forty"
+        },
+        {
+          "e" : 33.93,
+          "s" : 33.630000000000003,
+          "w" : "cold"
+        },
+        {
+          "e" : 34.590000000000003,
+          "s" : 34.049999999999997,
+          "w" : "applications"
+        },
+        {
+          "e" : 34.979999999999997,
+          "s" : 34.710000000000001,
+          "w" : "and"
+        },
+        {
+          "e" : 35.460000000000001,
+          "s" : 35.100000000000001,
+          "w" : "almost"
+        },
+        {
+          "e" : 35.82,
+          "s" : 35.579999999999998,
+          "w" : "no"
+        },
+        {
+          "e" : 36.329999999999998,
+          "s" : 35.939999999999998,
+          "w" : "replies"
+        },
+        {
+          "e" : 36.689999999999998,
+          "s" : 36.450000000000003,
+          "w" : "at"
+        },
+        {
+          "e" : 37.109999999999999,
+          "s" : 36.810000000000002,
+          "w" : "all."
+        },
+        {
+          "e" : 37.5,
+          "s" : 37.229999999999997,
+          "w" : "The"
+        },
+        {
+          "e" : 37.979999999999997,
+          "s" : 37.619999999999997,
+          "w" : "follow"
+        },
+        {
+          "e" : 38.340000000000003,
+          "s" : 38.100000000000001,
+          "w" : "up"
+        },
+        {
+          "e" : 38.700000000000003,
+          "s" : 38.460000000000001,
+          "w" : "is"
+        },
+        {
+          "e" : 39.090000000000003,
+          "s" : 38.82,
+          "w" : "the"
+        },
+        {
+          "e" : 39.630000000000003,
+          "s" : 39.210000000000001,
+          "w" : "cheapest"
+        },
+        {
+          "e" : 40.079999999999998,
+          "s" : 39.75,
+          "w" : "thing"
+        },
+        {
+          "e" : 40.469999999999999,
+          "s" : 40.200000000000003,
+          "w" : "you"
+        },
+        {
+          "e" : 40.859999999999999,
+          "s" : 40.590000000000003,
+          "w" : "can"
+        },
+        {
+          "e" : 41.219999999999999,
+          "s" : 40.979999999999997,
+          "w" : "do"
+        },
+        {
+          "e" : 41.579999999999998,
+          "s" : 41.340000000000003,
+          "w" : "in"
+        },
+        {
+          "e" : 41.909999999999997,
+          "s" : 41.700000000000003,
+          "w" : "a"
+        },
+        {
+          "e" : 42.299999999999997,
+          "s" : 42.030000000000001,
+          "w" : "job"
+        },
+        {
+          "e" : 42.810000000000002,
+          "s" : 42.420000000000002,
+          "w" : "search,"
+        },
+        {
+          "e" : 43.200000000000003,
+          "s" : 42.93,
+          "w" : "and"
+        },
+        {
+          "e" : 43.68,
+          "s" : 43.32,
+          "w" : "almost"
+        },
+        {
+          "e" : 44.159999999999997,
+          "s" : 43.799999999999997,
+          "w" : "nobody"
+        },
+        {
+          "e" : 44.579999999999998,
+          "s" : 44.280000000000001,
+          "w" : "does"
+        },
+        {
+          "e" : 44.969999999999999,
+          "s" : 44.700000000000003,
+          "w" : "it."
+        }
+      ]
+    },
+    "f58621919428c605" : {
+      "engine" : "simulated",
+      "words" : [
+        {
+          "e" : 0.54000000000000004,
+          "s" : 0.29999999999999999,
+          "w" : "Do"
+        },
+        {
+          "e" : 0.93000000000000005,
+          "s" : 0.66000000000000003,
+          "w" : "not"
+        },
+        {
+          "e" : 1.3500000000000001,
+          "s" : 1.05,
+          "w" : "send"
+        },
+        {
+          "e" : 1.71,
+          "s" : 1.47,
+          "w" : "it"
+        },
+        {
+          "e" : 2.0699999999999998,
+          "s" : 1.8300000000000001,
+          "w" : "on"
+        },
+        {
+          "e" : 2.3999999999999999,
+          "s" : 2.1899999999999999,
+          "w" : "a"
+        },
+        {
+          "e" : 2.8799999999999999,
+          "s" : 2.52,
+          "w" : "Friday"
+        },
+        {
+          "e" : 3.4199999999999999,
+          "s" : 3,
+          "w" : "evening."
+        }
+      ]
+    }
+  }
+}

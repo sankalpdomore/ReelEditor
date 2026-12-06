@@ -7,6 +7,19 @@ import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 
+// The engine's Python helpers (WhisperX's transcriber, the audio audit, the speech finder) are in MacApp/Resources. A
+// reel-mcp built in MacApp/.build looks for them beside itself and does not find them, so every transcription failed
+// with no_transcriber (Sankalp, 6 Dec 2026): they are named here. The Electron app carries them in its Resources,
+// beside its reel-mcp, where it finds them itself.
+function helperScripts(): Record<string, string> {
+  const dir = path.resolve(import.meta.dirname, '../MacApp/Resources');
+  const out: Record<string, string> = {};
+  for (const [k, f] of [['REEL_WHISPERX_SCRIPT', 'transcribe_whisperx.py'], ['REEL_AUDIT_SCRIPT', 'audit_audio.py'], ['REEL_VAD_SCRIPT', 'speech_vad.py']]) {
+    if (existsSync(path.join(dir, f))) out[k] = path.join(dir, f);
+  }
+  return out;
+}
+
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 
 export class Engine {
@@ -30,7 +43,7 @@ export class Engine {
   private start(): Promise<void> {
     if (this.ready) return this.ready;
     const proc = spawn(this.bin, [], {
-      env: { ...process.env, REEL_EDITOR_HOME: this.home, REEL_EDITOR_NO_OPEN: '1', REEL_MCP_SESSION_NAME: 'Reel Editor web' },
+      env: { ...helperScripts(), ...process.env, REEL_EDITOR_HOME: this.home, REEL_EDITOR_NO_OPEN: '1', REEL_MCP_SESSION_NAME: 'Reel Editor web' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.proc = proc;

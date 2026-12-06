@@ -119,6 +119,7 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-ui='framer'] .topbar .right .btn.md:not(.primary) { background: var(--bar-control); }
 /* every top bar control is 32px tall with 12px each side: App settings, Export, and the layout group (24px options
    inside its 4px padding) */
+:root[data-ui='framer'] .topbar .right { gap: 8px; } /* (Sankalp, 6 Dec 2026) */
 :root[data-ui='framer'] .topbar .right .btn.md { height: 32px; padding: 0 12px; }
 :root[data-ui='framer'] .topbar .right .seg { padding: 4px; border-radius: 12px; } /* 4px inset, so the 32px group holds 24px options */
 :root[data-ui='framer'] .topbar .right .seg button { height: 24px; padding: 0 12px; border-radius: 8px; } /* 12px group less its 4px inset */
@@ -127,13 +128,13 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-ui='framer'] .topbar .right .btn.md:not(.primary):hover { background: var(--bar-control-on); } /* Chat stays white while open, as the others (Sankalp, 5 Dec 2026) */
 
 /* ---------------------------------------------------------------- Top bar and tabs */
-.topbar { position: relative; display: flex; align-items: center; gap: 16px; height: var(--bar-h); padding: 0 20px 0 84px; border-bottom: 1px solid var(--hairline); background: var(--page); flex-shrink: 0; }
+.topbar { position: relative; display: flex; align-items: center; gap: 16px; height: var(--bar-h); padding: 0 20px 0 100px; border-bottom: 1px solid var(--hairline); background: var(--page); flex-shrink: 0; }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--strong); white-space: nowrap; }
 .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--strong); color: var(--on-primary); display: flex; align-items: center; justify-content: center; }
 .topbar .title { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; color: var(--secondary); }
 .topbar .title span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .right { display: flex; align-items: center; gap: 12px; }
-:root[data-ui='framer'] .topbar { background: transparent; border-bottom: 0; padding: 0 10px 0 84px; }
+:root[data-ui='framer'] .topbar { background: transparent; border-bottom: 0; padding: 0 10px 0 100px; }
 :root[data-ui='framer'] .brand { font-size: 13px; }
 :root[data-ui='framer'] .brand-mark { width: 22px; height: 22px; border-radius: 6px; }
 :root[data-ui='framer'] .topbar .title { color: var(--text); }
@@ -294,19 +295,67 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .menu-label { font-size: 11px; color: var(--faint); padding: 6px 12px 3px; }
 
 /* ---------------------------------------------------------------- Welcome */
-.welcome { flex: 1; overflow-y: auto; padding: 48px; display: flex; flex-direction: column; gap: 24px; align-items: center; }
-.welcome h1 { font-size: 28px; color: var(--strong); margin: 0; }
-.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; width: 100%; max-width: 1000px; }
-.project-card { padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--raised); cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
-.project-card:hover { border-color: var(--border-hover); background: var(--hover); }
-.project-card .name { font-weight: 600; color: var(--strong); }
-:root[data-ui='framer'] .project-card { border-radius: 12px; background: var(--page); }
+/* Open a reel, as the Mac app's: a column of 720 with the drop area, then Recent projects as full width cards */
+.welcome { flex: 1; overflow-y: auto; padding: 40px 48px; display: flex; justify-content: center; }
+.welcome-col { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 24px; }
+.welcome h1 { font-size: 32px; font-weight: 700; color: var(--strong); margin: 0; }
+.welcome h2 { font-size: 18px; font-weight: 600; color: var(--strong); margin: 8px 0 0; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 24px; border: 1px dashed var(--border-hover); border-radius: 16px; text-align: center; }
+.drop-zone.over { border-color: var(--focus); background: var(--select); }
+.drop-text { font-size: 16px; color: var(--secondary); }
+.drop-actions { display: flex; gap: 12px; }
+.drop-switch { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-size: var(--size-sm); color: var(--text); cursor: pointer; }
+.drop-busy { display: flex; align-items: center; gap: 8px; height: 40px; color: var(--secondary); }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.recent-list { display: flex; flex-direction: column; gap: 12px; }
+.recent-card { display: flex; align-items: flex-start; gap: 12px; padding: 16px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--page); cursor: pointer; }
+.recent-card:hover { background: var(--sunken); border-color: var(--border-hover); }
+.recent-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.recent-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.recent-name { font-size: 16px; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-title .status-pill { cursor: inherit; }
+.recent-meta { display: flex; gap: 8px; font-size: 13px; color: var(--faint); }
+.recent-file { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ghost); min-width: 0; }
+.recent-file span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-length { font-size: 16px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drop-zone .btn, .recent-card { transition: background 0.15s, border-color 0.15s; }
+/* Framer: its smaller type and 12px corners, the drop area a soft grey card with the buttons 32 tall, the cards white
+   with a 1px border that greys on hover */
+:root[data-ui='framer'] .welcome { padding: 48px 32px; }
+:root[data-ui='framer'] .welcome-col { max-width: 680px; gap: 20px; }
+:root[data-ui='framer'] .welcome h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+:root[data-ui='framer'] .welcome h2 { font-size: 14px; font-weight: 600; margin-top: 12px; }
+:root[data-ui='framer'] .drop-zone { gap: 12px; padding: 40px 24px; border-radius: 20px; border-color: var(--border-hover); background: var(--sunken); }
+:root[data-ui='framer'] .drop-zone.over { border-color: var(--focus); background: var(--select); }
+:root[data-ui='framer'] .drop-text { font-size: 14px; max-width: 360px; line-height: 20px; }
+:root[data-ui='framer'] .drop-actions { gap: 8px; margin-top: 4px; }
+:root[data-ui='framer'] .drop-zone .btn:not(.primary) { background: var(--page); border: 1px solid var(--border); }
+:root[data-ui='framer'] .drop-zone .btn:not(.primary):hover { background: var(--hover); border-color: var(--border-hover); }
+:root[data-ui='framer'] .drop-switch { font-size: 12px; color: var(--secondary); }
+:root[data-ui='framer'] .recent-list { gap: 8px; }
+:root[data-ui='framer'] .recent-card { padding: 12px 16px; border-radius: 12px; align-items: center; }
+:root[data-ui='framer'] .recent-name { font-size: 14px; font-weight: 550; }
+:root[data-ui='framer'] .recent-meta { font-size: 12px; }
+:root[data-ui='framer'] .recent-file { font-size: 12px; }
+:root[data-ui='framer'] .recent-length { font-size: 14px; }
 .error-pill { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--red); font-size: 12px; margin-left: 8px; }
 
-/* ---------------------------------------------------------------- The macOS window buttons, browser copy only
-   12 point circles 8 apart, 16 from the left, centred in the bar, each with a faint darker ring. */
-.traffic-lights { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; gap: 8px; pointer-events: none; }
-.traffic-lights span { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
+/* ---------------------------------------------------------------- The window buttons (src/ui/WindowLights.tsx)
+   Canvas Studio's: 16 by 16 circles 8 apart, the first 16 from the window's left edge, centred on the bar, each with a
+   hairline inner shadow; the next thing in the bar starts 20 after the green one (the top bar's 100px left padding).
+   The marks show while the pointer is over the group, in a dark translucent ink; in the background the three turn grey
+   until the pointer is over them, and minimise is greyed out in full screen (Sankalp, 5 Dec 2026). */
+.window-lights { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
+.window-light { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: default; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); color: rgba(0, 0, 0, 0.5); outline: none; -webkit-app-region: no-drag; }
+.window-light svg { opacity: 0; }
+.window-lights:hover .window-light:not(:disabled) svg { opacity: 1; }
+.window-light.close { background: #FF5F57; }
+.window-light.min { background: #FEBC2E; }
+.window-light.zoom { background: #28C840; }
+.window-light:active:not(:disabled) { filter: brightness(0.85); }
+.window-lights.blurred:not(:hover) .window-light, .window-light.min:disabled { background: #D6D6D8; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.1); }
+:root[data-scheme='dark'] .window-lights.blurred:not(:hover) .window-light, :root[data-scheme='dark'] .window-light.min:disabled { background: #48484A; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08); }
 
 /* ---------------------------------------------------------------- New takes (Record new audio)
    In the transcript the words a take says again are grey and cannot be selected; the take's own words follow them on
@@ -657,3 +706,253 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .switch i { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s; }
 .switch.on { background: var(--accent); }
 .switch.on i { transform: translateX(10px); }
+
+/* The transcript head in a narrow column (Sankalp, 5 Dec 2026): first the cut count goes, then the buttons keep only their
+   icons (and the switch), so nothing is cut off; their names stay in their tooltips */
+.panel-head { container-type: inline-size; min-width: 0; }
+.panel-head > * { flex-shrink: 0; }
+@container (max-width: 600px) { .panel-head .meta { display: none; } }
+@container (max-width: 400px) { .panel-head .btn-label { display: none; } .panel-head .switch-btn, .panel-head .btn.xs { padding: 0 8px; } }
+
+/* The Electron app (Phase 7): no drawn title bar, so the top bar and the tab strip move the window, as a Mac title bar
+   does, and everything in them that is clicked or typed in keeps its clicks, the window buttons included. */
+:root[data-native] .topbar, :root[data-native] .tabstrip { -webkit-app-region: drag; }
+:root[data-native] .topbar :is(button, input, a, [title], .title > *, .seg, .status-pill),
+:root[data-native] .tabstrip :is(.tab, button, input) { -webkit-app-region: no-drag; }
+
+/* Add layer, at the top of the lane names over the ruler, and its menu (Sankalp, 5 Dec 2026): one choice for now, Voice
+   layer. The menu opens right under the button, as every dropdown does. */
+.add-layer { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; padding-left: 8px; z-index: 30; }
+.add-layer-button { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.add-layer-button:hover:not(:disabled), .add-layer-button.open { background: var(--hover); }
+.add-layer-button svg { color: var(--muted); }
+.add-layer-button:disabled { opacity: 0.4; cursor: default; }
+.add-layer-menu { top: 28px; left: 8px; right: auto; width: 240px; }
+.add-layer-menu .dd-note { display: block; }
+:root[data-ui='framer'] .add-layer-button { font-size: 12px; }
+/* The Voice layer card's meter follows the microphone's real level, so its bars do not bounce on their own */
+.retake-meter.level i.lit { animation: none; }
+.retake-error { margin: 0 0 8px 0; color: var(--red); }
+/* the Voice layer card holds four buttons once recorded (Listen, Record again, Discard, Save), so it is wider */
+.retake-card.voice-card { width: 480px; outline: none; }
+
+/* ---------------------------------------------------------------- Chat tabs (Sankalp, 6 Dec 2026), as Canvas Studio's,
+   in a row inside the chat card under the rule books: each a conversation, the open one underlined, then the Mac app's
+   chat (clock) and New chat (+) at the row's end. */
+.chat-side { display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; }
+.chat-side > .chat { flex: 1; }
+.chat-tabs { display: flex; align-items: stretch; gap: 4px; height: 40px; padding: 0 8px 0 8px; border-bottom: 1px solid var(--hairline); flex-shrink: 0; }
+.ct-scroll { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.ct-scroll::-webkit-scrollbar { display: none; }
+.ct-tab { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; max-width: 160px; padding: 0 4px 0 8px; color: var(--secondary); font-size: var(--size-sm); font-weight: var(--weight-ui); cursor: pointer; user-select: none; }
+.ct-tab::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: -1px; height: 2px; border-radius: 2px; background: transparent; }
+.ct-tab:hover { color: var(--text); }
+.ct-tab.on { color: var(--strong); }
+.ct-tab.on::after { background: var(--strong); }
+.ct-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ct-close { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--faint); cursor: pointer; flex-shrink: 0; visibility: hidden; }
+.ct-tab:hover .ct-close, .ct-tab.on .ct-close { visibility: visible; }
+.ct-close:hover { background: var(--shell); color: var(--text); }
+.ct-btn { align-self: center; flex-shrink: 0; }
+.chat-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px 0; text-align: center; color: var(--faint); font-size: var(--size-sm); line-height: 20px; }
+.me-plan { margin-left: 4px; padding: 0 6px; border-radius: 4px; background: var(--shell); color: var(--muted); font-size: 11px; line-height: 16px; }
+:root[data-ui='framer'] .chat-tabs { height: 36px; padding: 0 8px 0 12px; }
+:root[data-ui='framer'] .ct-tab { padding: 0 2px 0 4px; }
+:root[data-ui='framer'] .ct-tab.on::after { background: var(--accent); }
+.test-pill { display: inline-flex; align-items: center; height: 18px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--shell); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+:root[data-ui='framer'] .transport .time, :root[data-ui='framer'] .transport .time .total, :root[data-ui='framer'] .transport .orig { font-size: 15px; } /* (Sankalp, 6 Dec 2026) */
+
+/* ---------------------------------------------------------------- Transcribing (Sankalp, 6 Dec 2026), as the Mac app shows
+   it: a new voice layer or take shimmers on the Voice lane and says Transcribing until its words are in, the transcript
+   has a Transcribing row where its words will be, and the timeline's bar says what runs and holds the edits for a take. */
+.tl-pill { display: inline-flex; align-items: center; gap: 8px; height: 28px; margin-left: 8px; padding: 0 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; min-width: 0; }
+.tl-pill.job { max-width: 320px; color: var(--secondary); background: var(--sunken); border: 1px solid var(--border); }
+.tl-pill.job span { overflow: hidden; text-overflow: ellipsis; }
+.tl-pill.lock { color: var(--secondary); background: var(--select); border: 1px solid color-mix(in srgb, var(--focus) 40%, transparent); }
+.tl-pill.lock button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
+.overlay-block.transcribing::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; pointer-events: none; }
+.overlay-block .ov-note { margin-left: 4px; font-weight: 500; opacity: 0.85; }
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.shimmer-text { background: linear-gradient(100deg, var(--faint) 30%, var(--strong) 50%, var(--faint) 70%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.6s linear infinite; }
+.transcribing-row { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: var(--size-sm); }
+.take-band .shimmer-text { font-style: italic; }
+.note .btn.xs { margin-left: 8px; }
+.word-block.voice { background: color-mix(in srgb, #22a55a 14%, var(--page)); border-color: color-mix(in srgb, #22a55a 40%, transparent); }
+.voice-part { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 8px 0 16px; }
+.voice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.voice-head { display: flex; align-items: center; gap: 8px; font-size: var(--size-sm); font-weight: var(--weight-ui); color: var(--muted); }
+.voice-head svg { color: #22a55a; }
+.voice-words .word { font-style: italic; color: var(--secondary); }
+
+/* Claude at work and the transcription coming in (Sankalp, 6 Dec 2026). What Claude works on comes from the same focus
+   as the Mac app's (TranscriptView, FocusTag, FocusBand, the editing lock), drawn in the look Sankalp chose on
+   dev/audit-looks.html, Option B, karaoke: the paragraph it reads lights word by word as it reaches them (each word its
+   --k, the paragraph its --step), with a tinted tag above saying what it does; the audit of the whole reel is a ripple
+   through the script (each word its --i) with one tag at the top; a spot it listens to again is tinted, with a small
+   moving wave after it; in a pass through the reel the paragraphs it has not reached are greyed; and a green wash runs
+   down the words when it is done. On the timeline a band over the same span fills as the paragraph is read, ripples for
+   the whole reel, carries the wave at a spot and flashes green at the end. A video's words fade in as they arrive. */
+.para { position: relative; isolation: isolate; }
+.para-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+/* reading: the words ahead wait in grey, the one Claude reaches lights up, and its light fades over the next few */
+.transcript .para.reading .word:not(.cut):not(.pending):not(.sel):not(.now):not(.under-take) {
+  animation: karaoke calc(var(--step, 50ms) * 5) linear backwards; animation-delay: calc(var(--k, 0) * var(--step, 50ms)); }
+@keyframes karaoke { 0% { color: var(--faint); background-color: transparent; }
+  1% { color: var(--strong); background-color: color-mix(in srgb, var(--focus) 22%, transparent); } 100% { background-color: transparent; } }
+.transcript .para.waiting .words { color: var(--ghost); transition: color 0.3s; }
+/* the whole reel: a ripple of light through the words, each a little after the one before (in step however long) */
+.transcript .words.ripple .word:not(.cut):not(.sel):not(.now) { animation: ripple 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 28ms - 240s); }
+@keyframes ripple { 0%, 100% { background-color: transparent; } 12% { background-color: color-mix(in srgb, var(--focus) 16%, transparent); } 28% { background-color: transparent; } }
+/* a spot listened to again */
+.transcript .word.listen { background: color-mix(in srgb, var(--focus) 16%, transparent); color: var(--strong); }
+.listen-wave { display: inline-flex; align-items: center; gap: 2px; height: 14px; margin-left: 4px; vertical-align: middle; }
+.listen-wave i { width: 2px; height: 100%; border-radius: 1px; background: var(--focus); animation: listen-bar 0.8s ease-in-out infinite alternate; }
+.listen-wave i:nth-child(2) { animation-delay: -0.2s; } .listen-wave i:nth-child(3) { animation-delay: -0.5s; }
+.listen-wave i:nth-child(4) { animation-delay: -0.1s; } .listen-wave i:nth-child(5) { animation-delay: -0.6s; }
+@keyframes listen-bar { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+/* done: a green wash down the words */
+.transcript.claude-done .word:not(.cut) { animation: done-wash 1.4s ease-out; animation-delay: min(calc(var(--i, 0) * 8ms), 1.2s); }
+@keyframes done-wash { 0% { background-color: transparent; } 30% { background-color: color-mix(in srgb, var(--green) 18%, transparent); } 100% { background-color: transparent; } }
+/* the tag: what Claude does, tinted blue; green with a tick when it is done */
+.focus-tag { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; max-width: 100%; height: 28px; padding: 0 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--focus) 10%, var(--page)); color: var(--focus); font-size: 12px; font-weight: 500; white-space: nowrap; animation: pop 0.2s ease-out; }
+.focus-tag.done { background: color-mix(in srgb, var(--green) 12%, var(--page)); color: var(--green); }
+.focus-tag > span { overflow: hidden; text-overflow: ellipsis; }
+.focus-tag svg { flex-shrink: 0; }
+.focus-top { position: sticky; top: 8px; z-index: 6; height: 0; display: flex; justify-content: center; }
+.focus-top .focus-tag { animation: tag-down 0.25s ease-out; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+@keyframes tag-down { from { opacity: 0; transform: translateY(-8px); } }
+.para.arrived { animation: words-in 0.4s ease-out both; }
+@keyframes words-in { from { opacity: 0; transform: translateY(8px); } }
+/* the band on the timeline over the same span */
+.focus-band { position: absolute; z-index: 3; overflow: hidden; background: color-mix(in srgb, var(--focus) 8%, transparent); border: 1px solid color-mix(in srgb, var(--focus) 40%, transparent);
+  transition: left 0.25s ease-out, width 0.25s ease-out; }
+.focus-band[data-kind='read']::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: color-mix(in srgb, var(--focus) 16%, transparent);
+  border-right: 2px solid var(--focus); animation: band-fill var(--sweep, 1.8s) linear forwards; }
+@keyframes band-fill { to { width: 100%; } }
+.focus-band[data-kind='wide']::after { content: ''; position: absolute; top: 0; bottom: 0; width: max(120px, 30%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--focus) 24%, transparent), transparent); animation: band-sweep 2.4s ease-in-out infinite; }
+@keyframes band-sweep { from { left: calc(-1 * max(120px, 30%)); } to { left: 100%; } }
+.focus-band[data-kind='listen'] { overflow: visible; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--focus) 16%, transparent); }
+.focus-band[data-kind='listen'] .listen-wave { margin: 0; }
+.focus-band[data-kind='done'] { pointer-events: none; background: color-mix(in srgb, var(--green) 14%, transparent); border-color: color-mix(in srgb, var(--green) 40%, transparent);
+  animation: band-done 1.6s ease-out forwards; }
+@keyframes band-done { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.tl-pill.done { color: var(--green); background: color-mix(in srgb, var(--green) 10%, transparent); border: 1px solid color-mix(in srgb, var(--green) 30%, transparent); animation: pop 0.2s ease-out; }
+.tl-pill.done span { overflow: hidden; text-overflow: ellipsis; }
+.tl-pill.job, .tl-pill.lock, .tl-pill.done { animation: pop 0.2s ease-out; }
+/* the dev Simulate menu, in the browser copy only */
+.sim-menu { position: relative; }
+.sim-dd { left: auto; right: 0; width: 300px; }
+.sim-dd .dd-note { display: block; }
+:root[data-ui='framer'] .focus-tag { font-weight: 550; letter-spacing: -0.2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 20%, transparent); }
+:root[data-ui='framer'] .focus-tag.done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 25%, transparent); }
+:root[data-ui='framer'] .focus-top .focus-tag { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 20%, transparent), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08); }
+:root[data-ui='framer'] .focus-top .focus-tag.done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 25%, transparent), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08); }
+:root[data-ui='framer'] .focus-band { border-radius: 6px; }
+:root[data-ui='framer'] .transcript .word.listen { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 25%, transparent); }
+/* the chat's working line in the same blue, its mark the spot's wave while Claude listens again; a finished turn ticks green */
+.ctl-faint.ctl-working { color: var(--focus); font-weight: 500; }
+.ctl-working-mark { color: var(--focus); }
+.ctl-icon .listen-wave { margin: 0; height: 12px; gap: 1px; }
+.ctl-done-mark { color: var(--green); }
+/* the bar's pills give way first when the timeline is narrow: their words end in an ellipsis, the times stay whole */
+.tl-pill { flex-shrink: 1; overflow: hidden; }
+.tl-pill > svg, .tl-pill > button { flex-shrink: 0; }
+.tl-pill.lock span { overflow: hidden; text-overflow: ellipsis; }
+.tl-bar .meta, .tl-bar .stepper, .tl-bar .toggle { flex-shrink: 0; }
+.tl-bar > .btn, .tl-pill.lock { flex-shrink: 0; }
+.tl-pill.job { min-width: 120px; }
+.take-band .shimmer-text { word-spacing: normal; letter-spacing: normal; }
+
+/* The Voice lane (Sankalp, 6 Dec 2026): a layer's real sound drawn from its file; layers that play at the same time in
+   rows of their own, the lane growing to fit them, and the lanes scrolling up and down together when it is tall; a
+   layer dragged along it, with a thin guide line at the edge it snaps to. */
+.tl-body { overflow-y: auto; overflow-x: hidden; }
+.overlay-block .voice-wave.real { opacity: 0.4; }
+.overlay-block > span { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.overlay-block .voice-wave.real path { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+.overlay-block.movable { cursor: grab; }
+.overlay-block.dragging { cursor: grabbing; z-index: 5; box-shadow: 0 0 0 1px var(--page), 0 4px 12px rgba(0, 0, 0, 0.18); }
+.snap-guide { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--focus); z-index: 6; pointer-events: none; }
+
+/* A layer's settings (Phase 4, Sankalp, 6 Dec 2026), as the Mac app's floating cards: a card above the layer clicked on
+   the timeline, its title and a close button, then its controls in rows 8 apart and groups 16 apart, with the inset
+   cards, switches, sliders and steps of the rest of the app. The block whose card is open is outlined. */
+.layer-card { position: fixed; z-index: 60; display: flex; flex-direction: column; overflow: hidden; animation: pop 0.18s ease-out; transform-origin: bottom center; }
+.lc-head { display: flex; align-items: center; gap: 8px; height: 48px; flex-shrink: 0; padding: 0 8px 0 16px; border-bottom: 1px solid var(--hairline); color: var(--muted); }
+.lc-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--strong); }
+.lc-body { min-width: 0; margin: 0; border: 0; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.lc-body:disabled input, .lc-body:disabled .lc-switch, .lc-body:disabled .lc-preset { opacity: 0.5; cursor: default; }
+.lc-body .note { margin: 0; }
+.lc-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lc-label { font-size: 12px; font-weight: 500; color: var(--secondary); }
+.lc-row { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--size-sm); color: var(--text); }
+.lc-group, .lc-stack { display: flex; flex-direction: column; gap: 8px; }
+.lc-group { gap: 4px; }
+.lc-switch { width: 100%; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; justify-content: space-between; }
+.lc-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lc-inline .seg { flex: 1; }
+.lc-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.lc-wide { width: 100%; }
+.lc-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+.lc-steps .btn { gap: 4px; }
+.lc-input { flex: 1; min-width: 0; height: var(--field-h); padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--text); font: inherit; font-size: var(--size-sm); outline: none; }
+.lc-input:focus { border-color: var(--focus); }
+.lc-note { height: auto; padding: 8px 12px; line-height: 1.45; resize: vertical; }
+.lc-time { font-variant-numeric: tabular-nums; }
+.lc-slider { display: flex; flex-direction: column; gap: 4px; }
+.lc-value { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-slider input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; margin: 8px 0; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(90deg, var(--accent) var(--fill, 0%), var(--track) var(--fill, 0%)); }
+.lc-slider input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+.lc-colour { justify-content: space-between; cursor: pointer; }
+.lc-swatch { position: relative; width: 24px; height: 24px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); overflow: hidden; }
+.lc-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.lc-kinds { align-items: flex-start; }
+.lc-kinds .lc-steps { flex: 1; gap: 4px; }
+.lc-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+.lc-preset { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.lc-preset-pic { display: flex; align-items: center; justify-content: center; height: 56px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: linear-gradient(#56606e, #23272e); color: #fff; font-size: 14px; font-weight: 800; text-shadow: 0 1px 0 #000, 0 0 2px #000; overflow: hidden; transition: box-shadow 0.15s; }
+.lc-preset-pic.k-behind span { font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 20px; color: #e6ffb3; }
+.lc-preset-pic.k-editorial span { font-family: Georgia, serif; font-weight: 700; }
+.lc-preset-pic.k-minimal span { font-weight: 500; opacity: 0.85; }
+.lc-preset:hover .lc-preset-pic { box-shadow: 0 0 0 2px var(--focus); }
+.lc-preset-name { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-card .dd-menu { max-height: 240px; overflow-y: auto; }
+.lane-name.opens { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; transition: background 0.15s; }
+.lane-name.opens:hover, .lane-name.selected { background: var(--shell); color: var(--strong); }
+.clip-block.selected, .overlay-block.selected { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--focus); z-index: 4; }
+.wave.selected { box-shadow: inset 0 0 0 1px var(--focus); }
+.word-block.selected { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 50%, transparent); }
+.word-block, .wave { cursor: pointer; }
+:root[data-ui='framer'] .layer-card { border-color: var(--border); }
+:root[data-ui='framer'] .lc-head { border-bottom-color: var(--hairline); }
+:root[data-ui='framer'] .lc-title { font-weight: 650; letter-spacing: -0.2px; }
+:root[data-ui='framer'] .lc-label { font-weight: 550; }
+:root[data-ui='framer'] .lc-input { border: 0; border-radius: 12px; background: var(--shell); }
+:root[data-ui='framer'] .lc-input:focus { background: var(--track); }
+:root[data-ui='framer'] .lc-slider input[type='range'] { background: linear-gradient(90deg, #0099ff var(--fill, 0%), var(--track) var(--fill, 0%)); }
+:root[data-ui='framer'] .lc-slider input[type='range']::-webkit-slider-thumb { border: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.12); }
+:root[data-ui='framer'] .lc-preset-pic { border-radius: 12px; border: 0; }
+:root[data-ui='framer'] .lane-name.opens { border-radius: 8px; }
+:root[data-ui='framer'][data-scheme='dark'] .layer-card { background: var(--raised); }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Pointing at things for the chat, and files dropped on the timeline (Sankalp, 6 Dec 2026). Ask Claude, in the
+   transcript's selection menu, on a layer's card and beside a range, puts the selection in the message box as a chip. */
+.ask-btn { gap: 4px; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+.ask-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 24px; padding: 0 4px 0 8px; border-radius: 8px;
+  background: var(--select); color: var(--strong); font-size: 12px; font-weight: 550; border: 1px solid color-mix(in srgb, var(--focus) 30%, transparent); }
+.ask-chip svg { flex-shrink: 0; color: var(--focus); }
+.ask-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-chip button { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--secondary); cursor: pointer; }
+.ask-chip button:hover { background: color-mix(in srgb, var(--focus) 16%, transparent); color: var(--strong); }
+.ask-chip.sent { padding: 0 8px; height: 20px; background: rgba(255, 255, 255, 0.16); border-color: transparent; color: inherit; font-size: 11px; }
+:root[data-scheme='dark'] .ask-chip.sent { background: rgba(0, 0, 0, 0.08); }
+.ctl-you-refs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.drop-guide { background: var(--focus); width: 2px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 16%, transparent); }
+:root[data-ui='framer'] .ask-chip { border: 0; border-radius: 12px; }
+:root[data-ui='framer'] .ask-chip button { border-radius: 8px; }

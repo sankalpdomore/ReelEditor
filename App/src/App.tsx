@@ -5,8 +5,7 @@
 // and redo, Escape closes App settings or lets go of the selection.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './lib/store';
-import { tool, onProjectChange } from './lib/api';
-import type { ProjectSummary } from './lib/types';
+import { onProjectChange } from './lib/api';
 import { TopBar } from './panels/TopBar';
 import { TabStrip } from './panels/TabStrip';
 import { Welcome } from './panels/Welcome';
@@ -18,22 +17,20 @@ import { AppSettings } from './theme/AppSettings';
 import { toggle, step } from './lib/player';
 import { outputToEdit } from './lib/time';
 import { X } from '@phosphor-icons/react';
+import { native } from './native';
 
 export function App() {
   const s = useStore();
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const [home, setHome] = useState('');
   const [systemDark, setSystemDark] = useState(matchMedia('(prefers-color-scheme: dark)').matches);
 
   useEffect(() => {
     void s.load();
-    const listProjects = () => tool<{ projects: ProjectSummary[]; root: string }>('list_projects').then((r) => { setProjects(r.projects); setHome(r.root); }).catch(() => {});
-    void listProjects();
+    const listProjects = () => useStore.getState().listProjects();
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const onMq = () => setSystemDark(mq.matches);
     mq.addEventListener('change', onMq);
     // A project file changed on disk (here, in the Mac app or by Claude over MCP): read it again if it is in front.
-    const off = onProjectChange((p) => { if (p === useStore.getState().front) void useStore.getState().refresh(); void listProjects(); });
+    const off = onProjectChange((p) => { if (p && p === useStore.getState().front) void useStore.getState().refresh(); void listProjects(); });
     return () => { off(); mq.removeEventListener('change', onMq); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -45,24 +42,46 @@ export function App() {
   }, [s.ui, s.scheme, systemDark]);
 
   useKeys();
+  useNativeMenu();
 
-  const titles = Object.fromEntries(projects.map((p) => [p.name, p.title || p.name]));
+  // In the Electron app the menu shows the style, appearance, layout and Final view with checkmarks, so the main
+  // process hears whenever one changes.
+  useEffect(() => { native?.setState({ ui: s.ui, scheme: s.scheme, layout: s.layout, finalView: s.finalView }); }, [s.ui, s.scheme, s.layout, s.finalView]);
+
+  const titles = Object.fromEntries(s.projects.map((p) => [p.name, p.title || p.name]));
+  const live = new Set(s.projects.filter((p) => p.reelStatus === 'live').map((p) => p.name));
   return (
     <div className="app">
       <TopBar />
-      <TabStrip titles={titles} />
+      <TabStrip titles={titles} live={live} />
       {s.project ? <Editor /> : s.front ? <div className="editor"><div className="zone" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{s.error ?? 'Opening...'}</div></div>
-        : <div className="editor"><div className="zone" style={{ flex: 1 }}><Welcome projects={projects} home={home} /></div></div>}
+        : <div className="editor"><div className="zone" style={{ flex: 1 }}><Welcome /></div><ChatSide /></div>}
       {s.settingsOpen && <AppSettings />}
     </div>
   );
 }
 
+// The chat on the right, with the divider before it that sets its width (double click for the usual 360), in the
+// editor and on Open a reel alike, where the agent can be asked to find a reel and open it. The top bar's Chat button
+// shows and hides it.
+function ChatSide() {
+  const chat = useStore((s) => s.chat);
+  const chatW = useStore((s) => s.chatW);
+  if (!chat) return null;
+  const setW = (w: number | null) => { useStore.getState().set({ chatW: w ?? 360 }); if (w) localStorage.setItem('chatW', String(w)); else localStorage.removeItem('chatW'); };
+  const dragC = (e: React.PointerEvent) => {
+    const x0 = e.clientX, w0 = chatW;
+    const move = (m: PointerEvent) => setW(Math.max(300, Math.min(w0 - (m.clientX - x0), 560)));
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
+  return <><div className="split-v" onPointerDown={dragC} onDoubleClick={() => setW(null)} /><div className="chat-side" style={{ width: chatW }}><Chat /></div></>;
+}
+
 // The editor in its layout. Wide: the transcript and the video side by side, the timeline across the bottom. Tall: the
 // video full height on the right, the timeline under the transcript. Distraction free: only the video.
 function Editor() {
-  const { layout, error, set, chat } = useStore();
-  const [chatW, setChatW] = useState(() => Number(localStorage.getItem('chatW')) || 360);
+  const { layout, error, set } = useStore();
   const [videoW, setVideoW] = useState(() => Number(localStorage.getItem('videoW')) || 0);
   const [tlH, setTlH] = useState(() => Number(localStorage.getItem('tlH')) || 300);
   const box = useRef<HTMLDivElement>(null);
@@ -81,13 +100,6 @@ function Editor() {
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
-  // the divider before the chat, which sets the chat's width
-  const dragC = (e: React.PointerEvent) => {
-    const x0 = e.clientX, w0 = chatW;
-    const move = (m: PointerEvent) => { const w = Math.max(300, Math.min(w0 - (m.clientX - x0), 560)); setChatW(w); localStorage.setItem('chatW', String(w)); };
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
-  };
   const reset = (k: 'v' | 'h') => () => { if (k === 'v') { setVideoW(0); localStorage.removeItem('videoW'); } else { setTlH(300); localStorage.removeItem('tlH'); } };
 
   const errorPill = error && (
@@ -100,7 +112,7 @@ function Editor() {
   const withChat = (body: React.ReactNode) => (
     <div className="editor" ref={box} style={{ position: 'relative' }}>
       {body}
-      {chat && <><div className="split-v" onPointerDown={dragC} onDoubleClick={() => { setChatW(360); localStorage.removeItem('chatW'); }} /><div style={{ width: chatW, flexShrink: 0, display: 'flex', minHeight: 0 }}><Chat /></div></>}
+      <ChatSide />
       {errorPill}
     </div>
   );
@@ -114,7 +126,7 @@ function Editor() {
         <Timeline height={tlH} />
       </div>
       <div className="split-v" onPointerDown={dragV} onDoubleClick={reset('v')} />
-      <Preview style={{ width: vw, flexShrink: 0 }} />
+      <Preview style={{ flex: `0 0 ${vw}px`, width: vw }} /> {/* its own width, which the divider sets; .preview's flex 1 would split it half and half */}
     </>);
   }
   return withChat(
@@ -122,12 +134,36 @@ function Editor() {
       <div className="row" style={{ flex: 1 }}>
         <Transcript />
         <div className="split-v" onPointerDown={dragV} onDoubleClick={reset('v')} />
-        <Preview style={{ width: vw, flexShrink: 0 }} />
+        <Preview style={{ flex: `0 0 ${vw}px`, width: vw }} /> {/* its own width, which the divider sets; .preview's flex 1 would split it half and half */}
       </div>
       <div className="split-h" onPointerDown={dragH} onDoubleClick={reset('h')} />
       <Timeline height={tlH} />
     </div>
   );
+}
+
+// The Electron app's menus (electron/main.ts): each item sends its action here. Undo and Redo undo in a text field when
+// one has the keyboard, else through the engine, so Cmd Z does the same from the menu as from the page's own keys.
+function useNativeMenu() {
+  useEffect(() => {
+    if (!native) return;
+    return native.onMenu((action) => {
+      const st = useStore.getState();
+      const t = document.activeElement as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (action === 'edit.undo' || action === 'edit.redo') {
+        const redo = action === 'edit.redo';
+        if (typing) document.execCommand(redo ? 'redo' : 'undo');
+        else if (st.project) void st.run(redo ? 'redo' : 'undo');
+      } else if (action === 'app.settings') st.set({ settingsOpen: true });
+      else if (action === 'file.open') st.set({ front: null, project: null });
+      else if (action === 'toggle.finalView') st.setSetting({ finalView: !st.finalView });
+      else if (action.startsWith('set.')) {
+        const [, key, value] = action.split('.');
+        if (key === 'ui' || key === 'scheme' || key === 'layout') st.setSetting({ [key]: value } as Parameters<typeof st.setSetting>[0]);
+      }
+    });
+  }, []);
 }
 
 // The editor's keys, when no text field has the keyboard.

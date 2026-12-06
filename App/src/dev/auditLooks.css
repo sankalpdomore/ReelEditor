@@ -1,0 +1,133 @@
+/* Audit looks, the dev page (auditLooks.tsx). The page's own layout first, then each look under .opt-a to .opt-e, keyed
+   on the card's step (data-kind), each paragraph's state (data-state) and each word's place (past, cur, ahead, spot). */
+body { overflow: auto; }
+.al-page { min-height: 100%; padding: 24px 32px 48px; color: var(--text); }
+.al-head { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.al-head h1 { margin: 0 0 4px; font-size: 24px; font-weight: 650; letter-spacing: -0.6px; color: var(--strong); }
+.al-head p { margin: 0; font-size: 13px; color: var(--secondary); }
+.al-head .grow { flex: 1; }
+
+.al-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 24px; }
+.al-step { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--faint); }
+.al-step-bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.al-step-bar i { display: block; height: 100%; background: var(--focus); }
+.al-step.past .al-step-bar i { background: color-mix(in srgb, var(--focus) 40%, transparent); }
+.al-step-name { font-weight: 650; color: var(--secondary); }
+.al-step.on .al-step-name { color: var(--strong); }
+.al-step-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.al-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 16px; }
+.al-card { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 24px; background: var(--shell); }
+.al-card-head { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; }
+.al-letter { font-size: 13px; font-weight: 650; color: var(--strong); }
+.al-name { font-size: 13px; font-weight: 550; color: var(--secondary); }
+.al-desc { margin: 0 4px 8px; font-size: 12px; line-height: 1.5; color: var(--muted); min-height: 36px; }
+.al-zone { position: relative; isolation: isolate; overflow: hidden; padding: 8px 24px 16px 16px; border-radius: 16px; background: var(--page); }
+.al-zone .para-time { position: relative; }
+.al-zone .para:last-child .para-time::after { margin-bottom: 0; }
+.al-top-now { height: 0; display: flex; justify-content: center; position: relative; z-index: 6; }
+.al-zone.now { padding-top: 40px; }
+.al-top { display: flex; width: fit-content; align-items: center; gap: 8px; height: 28px; margin: 0 0 8px; font-size: 12px; font-weight: 550; color: var(--secondary); white-space: nowrap; }
+.al-top .al-ok { color: var(--green); }
+.al-zone .word { transition: color 0.3s, background-color 0.6s, opacity 0.3s; border-radius: 4px; }
+
+/* ---------------------------------------------------------------- A: caret and scan line */
+.opt-a .para[data-state='reading'] .word.ahead { color: var(--ghost); }
+.opt-a .word.cur, .opt-a .word.spot-last { position: relative; }
+.opt-a .word.cur::before { content: ''; position: absolute; left: -3px; top: 12%; bottom: 12%; width: 2px; border-radius: 1px; background: var(--focus); animation: al-caret 0.9s ease-in-out infinite alternate; }
+.opt-a .word.spot { color: var(--focus); text-decoration: underline dotted 2px; text-underline-offset: 5px; animation: al-breathe 0.9s ease-in-out infinite alternate; }
+.opt-a .word.spot-last::after { content: ''; position: absolute; right: -4px; top: 12%; bottom: 12%; width: 2px; border-radius: 1px; background: var(--focus); animation: al-caret 0.9s ease-in-out infinite alternate; }
+.opt-a .para[data-state='waiting'] .words { opacity: 0.45; }
+.opt-a .al-zone[data-kind='wide']::after { content: ''; position: absolute; left: 0; right: 0; height: 48px; z-index: 2; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--focus) 10%, transparent)); border-bottom: 1px solid color-mix(in srgb, var(--focus) 60%, transparent);
+  animation: al-scan 1.7s ease-in-out infinite alternate; }
+.opt-a .al-top svg { color: var(--focus); }
+
+/* ---------------------------------------------------------------- B: karaoke */
+.opt-b .para[data-state='reading'] .word.cur { background: color-mix(in srgb, var(--focus) 22%, transparent); color: var(--strong); transition: none; }
+.opt-b .para[data-state='reading'] .word.ahead { color: var(--faint); }
+.opt-b .para[data-state='waiting'] .words { color: var(--ghost); }
+.opt-b .word.spot { background: color-mix(in srgb, var(--focus) 16%, transparent); color: var(--strong); }
+.opt-b .al-zone[data-kind='wide'] .word { animation: al-ripple 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * 28ms); }
+.opt-b .al-zone[data-kind='done'] .word { animation: al-done 1.4s ease-out 1 both; animation-delay: calc(var(--i) * 10ms); }
+.al-wave { display: inline-flex; align-items: center; gap: 2px; height: 14px; margin-left: 4px; vertical-align: middle; }
+.al-wave i { width: 2px; height: 100%; border-radius: 1px; background: var(--focus); animation: al-bar 0.8s ease-in-out infinite alternate; }
+.al-wave i:nth-child(2) { animation-delay: -0.2s; } .al-wave i:nth-child(3) { animation-delay: -0.5s; }
+.al-wave i:nth-child(4) { animation-delay: -0.1s; } .al-wave i:nth-child(5) { animation-delay: -0.6s; }
+.opt-b .al-top { align-self: flex-start; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--focus) 10%, transparent); color: var(--focus); }
+.opt-b .al-zone[data-kind='done'] .al-top { background: color-mix(in srgb, var(--green) 10%, transparent); color: var(--green); }
+
+/* ---------------------------------------------------------------- C: travelling glow */
+.opt-c .word.cur, .opt-c .word.spot-first { position: relative; }
+.opt-c .word.cur::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 160px; height: 56px; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--focus) 26%, transparent), transparent); pointer-events: none; }
+.opt-c .word.spot-first::before { content: ''; position: absolute; z-index: -1; left: -16px; top: 50%; width: 200px; height: 64px; transform: translateY(-50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--focus) 30%, transparent), transparent); animation: al-breathe 0.9s ease-in-out infinite alternate; pointer-events: none; }
+.opt-c .word.spot { color: var(--strong); }
+.opt-c .para[data-state='waiting'] .words { color: var(--faint); }
+.opt-c .al-zone[data-kind='wide']::before { content: ''; position: absolute; z-index: -1; left: -10%; right: -10%; height: 140px; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--focus) 18%, transparent), transparent); animation: al-drift 2.2s ease-in-out infinite alternate; }
+.opt-c .al-zone[data-kind='done']::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--green) 14%, transparent), transparent); animation: al-fade-out 1.6s ease-out both; }
+.opt-c .al-top { align-self: flex-start; padding: 0 12px; border-radius: 999px; background: var(--page); color: var(--text);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--focus) 30%, transparent), 0 0 16px color-mix(in srgb, var(--focus) 30%, transparent); }
+.opt-c .al-top svg { color: var(--focus); }
+.opt-c .al-zone[data-kind='done'] .al-top { box-shadow: 0 0 0 1px color-mix(in srgb, var(--green) 30%, transparent); }
+
+/* ---------------------------------------------------------------- D: margin rail */
+.opt-d .para[data-state='reading'] .para-time::after { background: linear-gradient(to bottom, var(--focus) var(--p), var(--border) var(--p)); }
+.opt-d .para[data-state='read'] .para-time::after { background: color-mix(in srgb, var(--focus) 35%, transparent); }
+.opt-d .para[data-state='waiting'] .para-time::after { background: repeating-linear-gradient(to bottom, var(--border) 0 4px, transparent 4px 8px); }
+.opt-d .para[data-state='waiting'] .para-time-label { color: var(--ghost); }
+.opt-d .para[data-state='reading'] .para-time-label, .opt-d .para[data-state='spot'] .para-time-label { color: var(--focus); }
+.opt-d .para[data-state='spot'] .para-time::after { background: var(--focus); animation: al-breathe 0.9s ease-in-out infinite alternate; }
+.opt-d .word.spot { color: var(--focus); }
+.al-rider { position: absolute; left: -3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--page);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--focus) 40%, transparent), 0 2px 6px rgba(0, 0, 0, 0.1); transition: top 0.15s linear; z-index: 1; }
+.opt-d .al-zone[data-kind='wide'] .para-time::after { background: linear-gradient(to bottom, var(--border) 0%, var(--focus) 50%, var(--border) 100%); background-size: 100% 300%; animation: al-rail 1.4s linear infinite; }
+.opt-d .al-zone[data-kind='done'] .para-time::after { background: color-mix(in srgb, var(--focus) 35%, transparent); }
+.opt-d .al-top svg { color: var(--focus); }
+.opt-d .al-zone[data-kind='done'] .al-top svg { color: var(--green); }
+
+/* ---------------------------------------------------------------- E: Claude cursor (Claude's own orange) */
+.opt-e { --claude: #d97757; }
+.opt-e .word.cur, .opt-e .word.spot-first { position: relative; }
+.opt-e .word.cur { background: color-mix(in srgb, var(--claude) 14%, transparent); transition: none; }
+.opt-e .word.spot { background: color-mix(in srgb, var(--claude) 22%, transparent); color: var(--strong); border-radius: 0; }
+.opt-e .word.spot-first { border-radius: 4px 0 0 4px; } .opt-e .word.spot-last { border-radius: 0 4px 4px 0; }
+.opt-e .para[data-state='waiting'] .words { color: var(--faint); }
+.al-cursor { position: absolute; left: -2px; top: 2px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--claude); pointer-events: none; }
+.al-flag { position: absolute; left: 0; bottom: 100%; margin-bottom: 2px; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px 4px 4px 0;
+  background: var(--claude); color: #fff; font-size: 10px; font-weight: 600; letter-spacing: 0; line-height: 14px; white-space: nowrap; z-index: 3; }
+.al-flag svg path { fill: #fff; }
+.opt-e .al-top { align-self: flex-start; padding: 0 10px; border-radius: 6px 6px 6px 0; background: var(--claude); color: #fff; }
+.opt-e .al-top b { font-weight: 650; }
+.al-flag-dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: al-breathe 0.9s ease-in-out infinite alternate; }
+.opt-e .al-zone[data-kind='done'] .al-top { background: var(--green); }
+.opt-e .al-zone[data-kind='done'] .al-top .al-ok { color: #fff; }
+
+@keyframes al-caret { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes al-breathe { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes al-scan { from { top: -48px; } to { top: calc(100% - 8px); } }
+@keyframes al-ripple { 0%, 100% { background-color: transparent; } 12% { background-color: color-mix(in srgb, var(--focus) 16%, transparent); } 28% { background-color: transparent; } }
+@keyframes al-done { 0% { background-color: transparent; } 30% { background-color: color-mix(in srgb, var(--green) 18%, transparent); } 100% { background-color: transparent; } }
+@keyframes al-bar { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@keyframes al-drift { from { top: -70px; } to { top: calc(100% - 70px); } }
+@keyframes al-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes al-rail { from { background-position: 0 100%; } to { background-position: 0 0; } }
+.al-flag { word-spacing: normal; }
+.al-zone .al-top .al-ok { color: var(--green); }
+.opt-e .al-zone[data-kind='done'] .al-top .al-ok { color: #fff; }
+
+/* "Now", the look the editor had when this page was made (6 Dec 2026), kept here so the card still shows it after the
+   editor took Option B: one blue box that breathes, the words shimmering, a white tag; pale yellow where not reached. */
+.al-zone.now .para.focus::before, .al-zone.now .para.waiting::before { content: ''; position: absolute; z-index: -1; left: 68px; right: 32px; top: 2px; bottom: 2px; border-radius: 12px; pointer-events: none; }
+.al-zone.now .para.focus::before { background: color-mix(in srgb, var(--focus) 10%, transparent); border: 1px solid color-mix(in srgb, var(--focus) 45%, transparent); animation: al-now-breathe 0.9s ease-in-out infinite alternate; }
+.al-zone.now .para.waiting::before { background: color-mix(in srgb, var(--yellow) 12%, transparent); border: 1px solid color-mix(in srgb, var(--yellow) 40%, transparent); }
+.al-zone.now .words.working { -webkit-mask-image: linear-gradient(100deg, #000 40%, rgba(0, 0, 0, 0.25) 50%, #000 60%); mask-image: linear-gradient(100deg, #000 40%, rgba(0, 0, 0, 0.25) 50%, #000 60%);
+  -webkit-mask-size: 300% 100%; mask-size: 300% 100%; animation: al-now-shimmer 1.6s linear infinite; }
+.al-zone.now .focus-tag { background: var(--page); color: var(--text); border: 1px solid color-mix(in srgb, var(--focus) 35%, transparent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08); }
+:root[data-scheme='dark'] .al-zone.now .focus-tag { background: var(--raised); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+@keyframes al-now-breathe { from { opacity: 0.4; } to { opacity: 1; } }
+@keyframes al-now-shimmer { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
