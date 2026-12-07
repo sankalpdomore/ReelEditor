@@ -20,6 +20,7 @@
 - [x] Top bar with brand, undo and redo, the reel name with its Draft or Live pill, the Wide, Tall and Distraction free layouts, App settings and Export through the engine's export tool - src/panels/TopBar.tsx
 - [x] Project tabs that are remembered, and the Open a reel page listing the folder's projects - src/panels/TabStrip.tsx and src/panels/Welcome.tsx
 - [x] Transcript by paragraph with drag or Shift click selection, Cut and Uncut through delete_words and restore_words, the word under the playhead lit, click to seek - src/panels/Transcript.tsx
+  - [x] Every clip's words can be selected (7 Dec 2026; before, only the reel's own video's could, so in a reel of several videos nothing after clip 1 could be picked): one list of words as the Mac app keeps it, the reel's own video's by index and then the other videos' numbered on in play order (src/lib/words.ts); a click selects one word and its menu comes up, a drag or Shift click runs across clips; a selection with any other video's words is cut and brought back by its times (cut_range, restore_range) as the Mac app's cutSelection does, the reel's own by index; Record new audio, Ask Claude (the chip names the clips and times) and get_app_state's selectedWords (with start and end) take them too; the other videos' cut words are struck through, and Final view hides them; the menu stays inside the column, on two rows when it is narrow
 - [x] Player that plays the kept segments back to back so cuts are skipped, with the transport and a plain caption line - src/lib/player.ts and src/panels/Preview.tsx
 - [x] Timeline in edit time with the ruler, clips, words, cuts in red or amber, range selection, split, delete clip, speed and zoom steppers and Follow - src/panels/Timeline.tsx
 - [x] Keys as in the Mac app - Space, Delete, Shift Delete, S, the arrows, Cmd Z and Shift Cmd Z, Escape
@@ -52,6 +53,8 @@
 - [ ] Waiting cuts in amber with Approve, Claude focus shimmer and the editing lock while Claude edits
 - [ ] The selection menu in full - Edit caption, Highlight, Record new audio, Remove new audio and Comment for Claude
 - [ ] Every timeline layer - Animation, Filter, Video with thumbnails, Audio with its waveform, Voice and face overlays, Captions and Music, with drag to trim, move and slip
+  - [x] Video with thumbnails (6 Dec 2026): each clip block shows a filmstrip of its own part of the video, as in the Mac app; frames as tall as the lane and as wide as the video, more of them differ as you zoom in (times rounded to a power of two step, 1/8 s at the finest, so frames are reused across zooms), they follow trims, reorder and Final view, and only the frames in view and a screen either side load; the clip name sits on a tag over them, the colour code border stays; a still image clip shows its picture; frames come from /api/thumb (ffmpeg, three at a time, skipped when scrolled away) and are kept in <projects folder>/_cache/<reel>/thumbs/ (panels/Filmstrip.tsx)
+  - [ ] Still to do from this line: the Animation, Filter and Music lanes and slip. The packaged app needs ffmpeg in /opt/homebrew/bin or /usr/local/bin (or REEL_FFMPEG) for frames, else the blocks stay plain
 - [ ] Right click menus on clips and overlays, rename, mute, split overlay and delete
 
 ### Phase 3: Preview parity ⏳ PENDING
@@ -198,7 +201,9 @@ Then open http://127.0.0.1:5180. For the Mac version, npm run app builds and ope
 - src/panels/LayerCard.tsx - a timeline layer's settings card: Clip, Overlay, Voice and Captions
 - dev/audit-looks.html, src/dev/auditLooks.tsx and auditLooks.css - the audit looks reference page, Option B picked
 - src/lib/context.ts - what is selected, sent for get_app_state, and the Ask Claude chips
+- src/lib/words.ts - every word of the script in one list, the selection's words, and Cut and Uncut for them
 - src/lib/drops.ts - files dropped on the timeline or Open a reel, uploaded from a browser tab, added in drop order
+- src/panels/Filmstrip.tsx - the Video lane's frames, loaded for what is in view from /api/thumb
 - MacApp/Sources/ReelCore/AgentTools.swift - clips and overlays by name or place, move_clip, trim_overlay, add_image
 - src/lib/simulate.ts - the Simulate menu's transcribing and audit sequences
 - src/theme/AppSettings.tsx - App settings with Appearance and Interface style

@@ -25,6 +25,7 @@ import { Seg } from '../ui/Seg';
 import { Inset } from '../ui/Inset';
 import { Dropdown } from '../ui/Dropdown';
 import { overlayLength, type Clip, type AudioOverlay } from '../lib/types';
+import { selectedWords } from '../lib/words';
 
 export type LayerCardAt = { kind: 'clip' | 'overlay' | 'voice' | 'captions'; id?: string; x: number; y: number };
 
@@ -333,7 +334,7 @@ const WEIGHTS = [['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600'
 let presetsCache: Preset[] | null = null, fontsCache: string[] | null = null;
 
 function CaptionsCard() {
-  const { project, front, selected, range, playhead, run } = useStore();
+  const { project, front, selected, range, playhead, run, paragraphs } = useStore();
   const [cs, setCs] = useState<{ burnIn: boolean; hides: { id: string; start: number; end: number }[]; style: Style; landscape: boolean } | null>(null);
   const [presets, setPresets] = useState<Preset[]>(presetsCache ?? []);
   const [fonts, setFonts] = useState<string[]>(fontsCache ?? []);
@@ -352,8 +353,7 @@ function CaptionsCard() {
   const set = (args: Style) => run('set_caption_style', args);
   const px = (v: number) => `${Math.round(v)} px`;
   // hides over the selected words or range, or else the clip under the playhead (the Mac app's hideSelection)
-  const words = project.words ?? [];
-  const selWords = selected.map((i) => words[i]).filter(Boolean);
+  const selWords = selectedWords(project, paragraphs, selected); // the other videos' words too (lib/words.ts)
   const hide = () => {
     if (range) return run('hide_captions', { start: r3(range[0]), end: r3(range[1]) });
     if (selWords.length) return run('hide_captions', { start: r3(Math.min(...selWords.map((w) => w.s))), end: r3(Math.max(...selWords.map((w) => w.e))) });

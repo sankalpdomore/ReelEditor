@@ -196,7 +196,7 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .word.sel { background: var(--select); }
 .word.now { background: var(--strong); color: var(--on-primary); }
 .sel-menu { position: absolute; z-index: 20; transform: translateY(-100%); display: flex; pointer-events: none; } /* above the first selected word */
-.sel-menu .inner { pointer-events: auto; display: flex; gap: 4px; padding: 4px; background: var(--page); border: 1px solid var(--hairline); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.sel-menu .inner { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--page); border: 1px solid var(--hairline); border-radius: 999px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
 :root[data-ui='framer'] .sel-menu .inner { border-radius: 16px; border-color: var(--border); }
 :root[data-ui='framer'] .words { font-size: 15px; font-weight: 550; letter-spacing: -0.6px; word-spacing: -2px; line-height: 1.5; }
 :root[data-ui='framer'] .word { padding: 2px; } /* with the tighter space, about 6px between words instead of 10px */
@@ -956,3 +956,14 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .drop-guide { background: var(--focus); width: 2px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 16%, transparent); }
 :root[data-ui='framer'] .ask-chip { border: 0; border-radius: 12px; }
 :root[data-ui='framer'] .ask-chip button { border-radius: 8px; }
+
+/* ---------------------------------------------------------------- The Video lane's filmstrip (Filmstrip.tsx): the
+   clip's frames fill its block under its name, which sits on a tag so it reads over any picture, as in the Mac app. */
+.filmstrip { position: absolute; inset: 0; pointer-events: none; }
+.film-frame { position: absolute; top: 0; object-fit: cover; opacity: 0; transition: opacity 0.2s ease; user-select: none; }
+.film-frame.in { opacity: 1; }
+.clip-tag { position: relative; z-index: 1; display: inline-block; max-width: calc(100% + 4px); margin-left: -4px; padding: 2px 6px; border-radius: 4px; background: rgba(51, 51, 51, 0.85); color: #fff; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+:root[data-ui='framer'] .film-frame { clip-path: inset(0 1px 0 0 round 4px); }
+:root[data-ui='framer'] .clip-tag { border-radius: 6px; background: rgba(255, 255, 255, 0.88); color: #333; font-weight: 550; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); backdrop-filter: blur(8px); }
+:root[data-ui='framer'][data-scheme='dark'] .clip-tag { background: rgba(32, 33, 36, 0.84); color: #e6e6e6; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+@media (prefers-reduced-motion: reduce) { .film-frame { transition: none; } }

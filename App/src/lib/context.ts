@@ -7,7 +7,8 @@
 import { create } from 'zustand';
 import { useStore } from './store';
 import { outputToEdit, timecode } from './time';
-import { overlayLength, type Project } from './types';
+import { overlayLength, type Paragraph, type Project } from './types';
+import { selectedWords, wordsSpan } from './words';
 import { clipName } from './clipName';
 
 export type ChatRef = { key: string; kind: 'words' | 'range' | 'clip' | 'overlay' | 'voice' | 'captions'; label: string; text: string };
@@ -17,14 +18,17 @@ export const useAsk = create<{ refs: ChatRef[] }>(() => ({ refs: [] }));
 const tc = (t: number) => timecode(t).replace(/\.\d+$/, '');
 const short = (s: string, n = 40) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '...' : s);
 
-/** The selected words (word indexes of the reel's own video) as a chip. */
-export function wordsRef(p: Project, idx: number[]): ChatRef | null {
-  const ws = (p.words ?? []), sorted = [...idx].sort((a, b) => a - b);
-  if (!sorted.length || !ws[sorted[0]]) return null;
-  const from = sorted[0], to = sorted[sorted.length - 1];
-  const text = sorted.map((i) => ws[i]?.w).filter(Boolean).join(' ');
-  return { key: `w${from}-${to}`, kind: 'words', label: `"${short(text, 32)}"`,
-    text: `the words ${from} to ${to} ("${text}"), ${tc(ws[from].s)} to ${tc(ws[to].e)} in edit time` };
+/** The selected words as a chip: the reel's own video's by their indexes (delete_words takes them), and any of the
+ *  other videos' (lib/words.ts) by their times and the clips they are in, as those are cut by time. */
+export function wordsRef(p: Project, idx: number[], paragraphs: Paragraph[] = useStore.getState().paragraphs): ChatRef | null {
+  const ws = selectedWords(p, paragraphs, idx), span = wordsSpan(ws);
+  if (!ws.length || !span) return null;
+  const text = ws.map((w) => w.w).join(' ');
+  const key = `w${ws[0].id}-${ws[ws.length - 1].id}`, label = `"${short(text, 32)}"`;
+  if (!ws.some((w) => w.extra)) return { key, kind: 'words', label, text: `the words ${ws[0].id} to ${ws[ws.length - 1].id} ("${text}"), ${tc(span[0])} to ${tc(span[1])} in edit time` };
+  const clips = [...new Set(ws.map((w) => p.clips.find((c) => (w.s + w.e) / 2 >= c.editStart && (w.s + w.e) / 2 < c.editEnd)?.id).filter(Boolean))];
+  return { key, kind: 'words', label,
+    text: `the words "${text}"${clips.length ? ` in ${clips.map((c) => `${c} ("Clip ${c!.replace(/^c/, '')}")`).join(' and ')}` : ''}, ${span[0].toFixed(2)} to ${span[1].toFixed(2)} s in edit time (cut them by these times, with cut_range)` };
 }
 
 /** A block on the timeline, or a range, as a chip. */
@@ -79,11 +83,10 @@ function appState() {
   const c = p.clips.find((x) => t >= x.editStart && t < x.editEnd);
   if (c) o.clip = c.id;
   if (s.range) o.selection = { start: s.range[0], end: s.range[1] };
-  const w = wordsRef(p, s.selected);
-  if (w && s.selected.length) {
-    const sorted = [...s.selected].sort((a, b) => a - b);
-    o.selectedWords = { from: sorted[0], to: sorted[sorted.length - 1], text: s.selected.map((i) => p.words?.[i]?.w).join(' ') };
-  }
+  // as the Mac app writes them: from and to in its one list of words (the reel's own video's, then the others'), with
+  // their text, and here their times in edit seconds too, since the other videos' words are cut by time
+  const ws = selectedWords(p, s.paragraphs, s.selected), span = wordsSpan(ws);
+  if (ws.length && span) o.selectedWords = { from: ws[0].id, to: ws[ws.length - 1].id, text: ws.map((w) => w.w).join(' '), start: span[0], end: span[1], ...(ws.some((w) => w.extra) ? { otherVideos: true } : {}) };
   if (s.layer) {
     const r = layerRef(p, s.layer.kind, s.layer.id);
     o.selectedLayer = { kind: s.layer.kind, ...(s.layer.id ? { id: s.layer.id } : {}), ...(r ? { what: r.text } : {}) };
@@ -105,5 +108,5 @@ function publish() {
 useStore.subscribe((s, prev) => {
   if (s.sim) return; // a simulation shows a copy: nothing of it is the reel
   if (s.front !== prev.front || s.tabs !== prev.tabs || s.project !== prev.project || s.playhead !== prev.playhead || s.playing !== prev.playing
-    || s.selected !== prev.selected || s.range !== prev.range || s.layer !== prev.layer) publish();
+    || s.selected !== prev.selected || s.paragraphs !== prev.paragraphs || s.range !== prev.range || s.layer !== prev.layer) publish();
 });

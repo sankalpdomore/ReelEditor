@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { Engine } from './engine';
 
@@ -296,6 +297,52 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
     const file = String(req.query.path ?? '');
     if (!path.isAbsolute(file) || !MEDIA.test(file) || !fs.existsSync(file)) { res.status(404).end(); return; }
     res.sendFile(file, { acceptRanges: true, dotfiles: 'allow' });
+  });
+
+  // One frame of a video for the Video lane's filmstrip (Sankalp, 6 Dec 2026: the timeline showed plain blocks where the
+  // Mac app shows the video's frames): ?project=&path=&t=, a JPEG 144 px tall. Made once by ffmpeg, seeking to t, and
+  // kept in the reel's cache, <projects folder>/_cache/<reel>/thumbs/<file key>/<ms>.jpg, the key changing when the
+  // file does. Three are made at a time; a frame the page no longer wants (scrolled away) before its turn is skipped.
+  const FFMPEG = [process.env.REEL_FFMPEG, '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find((f) => f && fs.existsSync(f));
+  const making = new Map<string, Promise<boolean>>();
+  let running = 0;
+  const queue: (() => void)[] = [];
+  const turn = () => new Promise<void>((go) => { if (running < 3) { running++; go(); } else queue.push(() => { running++; go(); }); });
+  const done = () => { running--; queue.shift()?.(); };
+  const makeFrame = (file: string, t: number, out: string, wanted: () => boolean) => {
+    let job = making.get(out);
+    if (job) return job;
+    job = (async () => {
+      await turn();
+      try {
+        if (!wanted()) return false;
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        const part = out.replace(/\.jpg$/, '.part.jpg');
+        const ok = await new Promise<boolean>((resolve) => execFile(FFMPEG!, ['-v', 'error', '-y', '-ss', t.toFixed(3), '-i', file, '-frames:v', '1',
+          '-vf', 'scale=-2:144', '-q:v', '5', part], { timeout: 20000 }, (err) => resolve(!err && fs.existsSync(part))));
+        if (ok) fs.renameSync(part, out); else fs.rmSync(part, { force: true });
+        return ok;
+      } finally { done(); making.delete(out); }
+    })();
+    making.set(out, job);
+    return job;
+  };
+  app.get('/api/thumb', async (req, res) => {
+    try {
+      const file = String(req.query.path ?? ''), project = path.basename(String(req.query.project ?? '')), t = Math.max(0, Number(req.query.t) || 0);
+      if (!FFMPEG || !project || !path.isAbsolute(file) || !/\.(mp4|mov|m4v)$/i.test(file) || !fs.existsSync(file)) { res.status(404).end(); return; }
+      const st = fs.statSync(file);
+      const key = createHash('sha1').update(`${file}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
+      const root = testEngine && (await engineFor(project)) === testEngine ? testHome! : home;
+      const out = path.join(root, '_cache', project, 'thumbs', key, `${Math.round(t * 1000)}.jpg`);
+      let gone = false;
+      res.on('close', () => { if (!res.writableFinished) gone = true; }); // the page let go of it
+      if (!fs.existsSync(out) && !(await makeFrame(file, t, out, () => !gone))) { if (!res.headersSent) res.status(gone ? 499 : 404).end(); return; }
+      res.setHeader('Cache-Control', 'max-age=600');
+      res.sendFile(out, { dotfiles: 'allow' });
+    } catch (e) {
+      if (!res.headersSent) res.status(500).json({ ok: false, data: String((e as Error).message) });
+    }
   });
 
   // The app's own settings (interface style, appearance, layouts), kept beside the projects folder so they last.

@@ -20,6 +20,8 @@ import { overlayLength, type AudioOverlay } from '../lib/types';
 import { AgentLogo } from '../ui/AgentLogos';
 import { askClaude, layerRef } from '../lib/context';
 import { addFiles, kindOf, pathsOf } from '../lib/drops';
+import { Filmstrip, useFilmstripView } from './Filmstrip';
+import { cutWords, restoreWords } from '../lib/words';
 
 const RULER = 32;
 // The Voice lane has a row for each layer that plays at the same time as another (Sankalp, 6 Dec 2026: two takes
@@ -98,6 +100,7 @@ export function Timeline({ height }: { height: number }) {
   const edit = project ? outputToEdit(project, playhead) : 0;
   const fin = finalView, sp = project?.speed || 1;
   const now = fin ? playhead / sp : edit; // the playhead in the timeline's own time
+  useFilmstripView(scroller, LEAD, project?.project);
   // The trims on the timeline, as the Mac app's cut lane (Sankalp, 5 Dec 2026): a click selects a cut, which gets a red
   // box with a handle at each end to drag it longer or shorter (resize_cut) and a menu above it to Uncut it.
   const [picked, setPicked] = useState<{ s: number; e: number } | null>(null);
@@ -192,17 +195,17 @@ export function Timeline({ height }: { height: number }) {
   // The clips, or in Final view each kept piece of them end to end: drawn on the Video lane, and on the Voice lane as the
   // video's own voice.
   const blocks = fin
-    ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip }))
-    : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true }));
+    ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip, from: g.in, to: g.out }))
+    : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true, from: c.in, to: c.out }));
   const underTake = (s: number, e: number) => takes.some((o) => s >= o.start - 0.05 && e <= o.start + overlayLength(o) + 0.05);
   const hasSel = selected.length > 0 || range !== null;
   const cutSel = async () => {
-    if (selected.length) await run('delete_words', { indexes: selected, approved: true });
+    if (selected.length) await cutWords(run, project, paragraphs, selected); // the other videos' words by their times
     else if (range) await run('cut_range', { start: range[0], end: range[1], approved: true });
     set({ selected: [], range: null });
   };
   const restoreSel = async () => {
-    if (selected.length) await run('restore_words', { indexes: selected });
+    if (selected.length) await restoreWords(run, project, paragraphs, selected);
     else if (range) await run('restore_range', { start: range[0], end: range[1] });
     else if (picked) { await run('restore_range', { start: picked.s, end: picked.e }); setPicked(null); }
     set({ selected: [], range: null });
@@ -353,7 +356,12 @@ export function Timeline({ height }: { height: number }) {
                 <div key={b.key}>
                   <div data-layer="clip" data-id={b.clip} className={'clip-block' + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '') + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
                     title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}. Click for its settings` : ''}
-                    style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>{b.first && c ? `Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}` : ''}</div>
+                    style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>
+                    {/* its frames, then its name over them on a tag, as in the Mac app */}
+                    {c && <Filmstrip project={project.project} file={c.file} from={b.from} to={b.to} left={b.left} w={Math.max(1, b.w - 2)} h={LANES[0].h}
+                      aspect={(() => { const s = project.sources.find((x) => x.id === c.source); return s && s.height ? s.width / s.height : 16 / 9; })()} />}
+                    {b.first && c && b.w > 24 ? <span className="clip-tag">{`Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}`}</span> : null}
+                  </div>
                   <div data-layer="clip" data-id={b.clip} className={'wave' + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')} style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }}><VoiceWave w={Math.max(1, b.w - 2)} h={LANES[1].h} /></div>
                 </div>
               );

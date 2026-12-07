@@ -18,6 +18,7 @@ import { toggle, step } from './lib/player';
 import { outputToEdit } from './lib/time';
 import { X } from '@phosphor-icons/react';
 import { native } from './native';
+import { cutWords, restoreWords } from './lib/words';
 
 export function App() {
   const s = useStore();
@@ -183,8 +184,8 @@ function useKeys() {
       else if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
         if (e.shiftKey) {
-          if (st.selected.length) void st.run('restore_words', { indexes: st.selected }); else if (st.range) void st.run('restore_range', { start: st.range[0], end: st.range[1] });
-        } else if (st.selected.length) void st.run('delete_words', { indexes: st.selected, approved: true });
+          if (st.selected.length) void restoreWords(st.run, st.project, st.paragraphs, st.selected); else if (st.range) void st.run('restore_range', { start: st.range[0], end: st.range[1] });
+        } else if (st.selected.length) void cutWords(st.run, st.project, st.paragraphs, st.selected); // the other videos' words by their times
         else if (st.range) void st.run('cut_range', { start: st.range[0], end: st.range[1], approved: true });
         st.set({ selected: [], range: null });
       }

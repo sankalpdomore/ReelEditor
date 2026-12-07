@@ -1,6 +1,7 @@
 // The transcript column: the head with what the edit has saved, the reel's title big and bold, then the words by
 // paragraph with each paragraph's time. Click a word to put the playhead on it; drag across words, or Shift click, to
-// select them, then Cut (or Delete) and Uncut (Shift Delete) them through the engine's delete_words and restore_words.
+// select them, then Cut (or Delete) and Uncut (Shift Delete) them through the engine's delete_words and restore_words;
+// the words of clips from other videos too, cut and brought back by their times (lib/words.ts), as in the Mac app.
 // Final view (the head's toggle, as in the Mac app) shows only what plays: no cut words, no words a new take says over,
 // and no paragraph left with nothing in it that plays. Off, the trimmed words show struck through, to bring back.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ import { AgentLogo } from '../ui/AgentLogos';
 import { editToOutput, timecode } from '../lib/time';
 import { seek, pause } from '../lib/player';
 import { overlayLength } from '../lib/types';
+import { allWords, cutWords, restoreWords, selectedWords, wordRange, type AnyWord } from '../lib/words';
 
 export function Transcript() {
   const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode, job, watchJob, agentFocus, reviewed, reviewStarted, claudeWorking, claudeDone, justIn } = useStore();
@@ -31,13 +33,16 @@ export function Transcript() {
   const groupEls = useRef<Record<string, HTMLDivElement | null>>({});
   // The selection menu floats just above the first selected word, as in the Mac app (Sankalp, 5 Dec 2026).
   const scroller = useRef<HTMLDivElement>(null);
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number; max: number } | null>(null);
   useLayoutEffect(() => {
     const box = scroller.current;
     const first = box?.querySelector('.word.sel') as HTMLElement | null;
     if (!box || !first || !selected.length) { setMenuAt(null); return; }
     const b = box.getBoundingClientRect(), r = first.getBoundingClientRect();
-    setMenuAt({ x: Math.max(8, Math.min(r.left - b.left, b.width - 320)), y: r.top - b.top + box.scrollTop - 8 });
+    // kept inside the column by its own width, which changes with the buttons it has; in a column narrower than all of
+    // them the buttons go on two rows
+    const max = Math.max(160, b.width - 16), w = Math.min(max, box.querySelector<HTMLElement>('.sel-menu .inner')?.scrollWidth ?? 320);
+    setMenuAt({ x: Math.max(8, Math.min(r.left - b.left, b.width - w - 8)), y: r.top - b.top + box.scrollTop - 8, max });
   }, [selected, finalView]);
   // Follows Claude through the reel, as the Mac app's transcript does: the paragraph it works on comes into view, unless
   // the video is playing.
@@ -89,15 +94,43 @@ export function Transcript() {
 
   if (!project) return null;
   const sel = new Set(selected);
-  const range = (a: number, b: number) => Array.from({ length: Math.abs(b - a) + 1 }, (_, k) => Math.min(a, b) + k);
   const saved = Math.max(0, project.editDuration - project.duration);
-  const anyCut = selected.some((i) => words[i]?.cut);
-  const anyKept = selected.some((i) => !words[i]?.cut);
   // New takes: the words a take says again are switched off (grey, never selected), and the take's own words follow
   // them on one green band with a microphone, as in the Mac app.
   const takes = (project.audioOverlays ?? []).filter((o) => o.replaces);
   const takeOf = (i: number) => { const w = words[i]; return w ? takes.find((o) => w.s >= o.start - 0.05 && w.e <= o.start + overlayLength(o) + 0.05) : undefined; };
-  const underTake = selected.some((i) => takeOf(i));
+  const underTake = selected.some((i) => i < words.length && takeOf(i));
+  // Every word of the script can be selected, the other videos' too (lib/words.ts): a drag or a shift click runs from
+  // one word to another as they show, across clips, leaving out the words a new take says over and, in Final view, the
+  // cut words, which are not shown there.
+  const wordList = allWords(project, paragraphs);
+  const range = (a: number, b: number) => wordRange(project, paragraphs, a, b, (w: AnyWord) => (!w.extra && !!takeOf(w.id)) || (finalView && w.cut));
+  const selWords = selectedWords(project, paragraphs, selected);
+  const anyCut = selWords.some((w) => w.cut);
+  const anyKept = selWords.some((w) => !w.cut);
+  // A word's pointer handlers, the reel's own video's and the other videos' alike: a press starts a selection (shift
+  // extends it), a drag selects from the word it started on to the one under the pointer, and a click plays from the
+  // word and selects it, so its menu comes up (Sankalp, 7 Dec 2026).
+  const pick = (id: number, startAt: number | null) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (claudeWorking) return; // nothing is selected while Claude edits, as in the Mac app
+      if (e.shiftKey && anchor.current !== null) { set({ selected: range(anchor.current, id) }); return; }
+      anchor.current = id; downAt.current = { x: e.clientX, y: e.clientY }; setDragging(true); set({ selected: [] });
+    },
+    // that word alone when the drag comes back to it; a drag of 4px inside one word selects that word, as in the Mac app
+    onPointerEnter: () => { if (dragging && anchor.current !== null) set({ selected: range(anchor.current, id) }); },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = downAt.current;
+      if (!dragging || anchor.current !== id || !d || useStore.getState().selected.length) return;
+      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) >= 4) set({ selected: [id] });
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (e.shiftKey || useStore.getState().selected.length) return;
+      if (startAt !== null) { pause(); seek(startAt); }
+      if (!claudeWorking) { anchor.current = id; set({ selected: [id] }); }
+    },
+  });
+  const selClass = (id: number) => (sel.has(id) ? ' sel' : '') + (sel.has(id) && sel.has(id - 1) ? ' join-l' : '') + (sel.has(id) && sel.has(id + 1) ? ' join-r' : '');
   const groups = paragraphs.length ? paragraphs : [{ n: 0, firstWord: 0, lastWord: words.length - 1, start: words[0]?.s ?? 0, end: 0, clip: '' }];
   // What Claude works on, in the look Sankalp chose (Option B, karaoke, on dev/audit-looks.html, 6 Dec 2026), from the
   // same focus as the Mac app's TranscriptView: the paragraph it reads lights word by word as it reaches them, with what
@@ -207,12 +240,16 @@ export function Transcript() {
             {/* the key starts the reading over when Claude moves on to a new action over the same paragraph */}
             <div key={lit.has(g.n) && !listening ? agentFocus?.action : 'still'} className={'words' + (wide && working.has(g.n) ? ' ripple' : '')}
               style={lit.has(g.n) && !listening ? { ['--step' as string]: `${readStep(g.extra ? g.extra.length : g.lastWord - g.firstWord + 1)}ms` } : undefined}>
-              {/* another video's words: shown, lit at the playhead and clicked to play from, not selected for cuts here */}
+              {/* another video's words: lit at the playhead, and selected, cut and played from as the reel's own are; a
+                  cut one is struck through, and Final view leaves it out */}
               {g.extra && g.extra.map((w, k) => {
+                const id = (wordList.extraStart.get(g.n) ?? 0) + k;
                 const o = editToOutput(project, (w.s + w.e) / 2);
                 const now = o !== null && playhead >= (editToOutput(project, w.s) ?? o) - 0.01 && playhead < (editToOutput(project, Math.max(w.s, w.e - 0.001)) ?? o) + 0.01;
                 if (finalView && o === null) return null;
-                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : '') + (now ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }} onClick={() => { if (o !== null) { pause(); seek(editToOutput(project, w.s) ?? o); } }}>{w.w}</span>{' '}</span>;
+                const joinR = sel.has(id) && sel.has(id + 1);
+                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : '') + selClass(id) + (now && !sel.has(id) ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }}
+                  {...pick(id, o === null ? null : editToOutput(project, w.s) ?? o)}>{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}</span>;
               })}
               {!g.extra && words.slice(g.firstWord, g.lastWord + 1).map((w) => {
                 const take = takeOf(w.i);
@@ -243,26 +280,7 @@ export function Transcript() {
                 const place = lit.has(g.n) || flow ? { ['--k' as string]: w.i - g.firstWord, ['--i' as string]: w.i } : undefined;
                 return (
                   <span key={w.i}>
-                    <span className={cls} style={place}
-                      onPointerDown={(e) => {
-                        if (claudeWorking) return; // nothing is selected while Claude edits, as in the Mac app
-                        if (e.shiftKey && anchor.current !== null) { set({ selected: range(anchor.current, w.i) }); return; }
-                        anchor.current = w.i; downAt.current = { x: e.clientX, y: e.clientY }; setDragging(true); set({ selected: [] });
-                      }}
-                      // a drag selects from the word it started on to the one under the pointer, that word alone when it
-                      // comes back to it; a drag of 4px inside one word selects that word, as in the Mac app
-                      onPointerEnter={() => { if (dragging && anchor.current !== null) set({ selected: range(anchor.current, w.i) }); }}
-                      onPointerMove={(e) => {
-                        const d = downAt.current;
-                        if (!dragging || anchor.current !== w.i || !d || useStore.getState().selected.length) return;
-                        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) >= 4) set({ selected: [w.i] });
-                      }}
-                      onClick={(e) => {
-                        if (e.shiftKey || useStore.getState().selected.length) return;
-                        const o = outTimes[w.i];
-                        if (o !== null) { pause(); seek(editToOutput(project, w.s) ?? o); }
-                      }}
-                    >{w.w}</span>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}
+                    <span className={cls} style={place} {...pick(w.i, outTimes[w.i] === null ? null : editToOutput(project, w.s) ?? outTimes[w.i])}>{w.w}</span>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}
                   </span>
                 );
               })}
@@ -309,12 +327,12 @@ export function Transcript() {
           ? <div className="note transcribing-row" style={{ padding: 8 }}><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">{job?.message ?? 'Transcribing'}</span></div>
           : <div className="note" style={{ padding: 8 }}>No transcript yet. <button className="btn xs" disabled={busy} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
         {selected.length > 0 && (
-          <div className="sel-menu" style={menuAt ? { left: menuAt.x, top: menuAt.y } : { visibility: 'hidden' }}>
+          <div className="sel-menu" style={menuAt ? { left: menuAt.x, top: menuAt.y, maxWidth: menuAt.max } : { visibility: 'hidden' }}>
             <div className="inner">
-              {anyKept && <button className="btn" disabled={busy} onClick={async () => { await run('delete_words', { indexes: selected, approved: true }); set({ selected: [] }); }}><Scissors size={14} weight="bold" />Cut</button>}
-              {anyCut && <button className="btn" disabled={busy} onClick={async () => { await run('restore_words', { indexes: selected }); set({ selected: [] }); }}><ArrowCounterClockwise size={14} weight="bold" />Uncut</button>}
-              {anyKept && !underTake && <button className="btn" disabled={busy} onClick={() => setRetake(selected.filter((i) => !words[i]?.cut).map((i) => words[i].w).join(' '))}><Microphone size={14} weight="bold" />Record new audio</button>}
-              {project && <button className="btn" onClick={() => { askClaude(wordsRef(project, selected)); set({ selected: [] }); }} title="Put these words in the message box, for Claude to work on"><AgentLogo id="claude" size={14} />Ask Claude</button>}
+              {anyKept && <button className="btn" disabled={busy} onClick={async () => { await cutWords(run, project, paragraphs, selected); set({ selected: [] }); }}><Scissors size={14} weight="bold" />Cut</button>}
+              {anyCut && <button className="btn" disabled={busy} onClick={async () => { await restoreWords(run, project, paragraphs, selected); set({ selected: [] }); }}><ArrowCounterClockwise size={14} weight="bold" />Uncut</button>}
+              {anyKept && !underTake && <button className="btn" disabled={busy} onClick={() => setRetake(selWords.filter((w) => !w.cut).map((w) => w.w).join(' '))}><Microphone size={14} weight="bold" />Record new audio</button>}
+              {project && <button className="btn" onClick={() => { askClaude(wordsRef(project, selected, paragraphs)); set({ selected: [] }); }} title="Put these words in the message box, for Claude to work on"><AgentLogo id="claude" size={14} />Ask Claude</button>}
             </div>
           </div>
         )}
