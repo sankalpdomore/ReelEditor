@@ -37,6 +37,8 @@ public struct Source: Codable, Equatable, Sendable {
 // muteAudio: the clip's own sound is silent in the preview and the export, an audio overlay laid on it is heard instead.
 // hideTitle: the reel's title is not shown over this clip. hideLook: no look at all on this clip's own picture; look: its own
 // look in place of the reel's (a face window over it keeps the reel's). place: where its own picture sits in the frame.
+// mutes: stretches of the clip whose own sound is silent (mute_range, Sankalp, 7 Dec 2026), seconds of its source: the
+// picture plays on and the reel keeps its length, the voice layers are heard over them, and their words leave the captions.
 public struct Clip: Codable, Equatable, Sendable {
   public var id: String
   public var source: String
@@ -48,7 +50,10 @@ public struct Clip: Codable, Equatable, Sendable {
   public var hideLook: Bool? = nil
   public var look: ReelLook? = nil
   public var place: ReelPlace? = nil
-  enum CodingKeys: String, CodingKey { case id, source, inn = "in", out, label, muteAudio, hideTitle, hideLook, look, place }
+  public var mutes: [Range]? = nil
+  enum CodingKeys: String, CodingKey { case id, source, inn = "in", out, label, muteAudio, hideTitle, hideLook, look, place, mutes }
+  // Whether its own sound is silent at a second of its source.
+  public func muted(at t: Double) -> Bool { muteAudio == true || (mutes ?? []).contains { t >= $0.s && t < $0.e } }
 }
 
 // An audio file laid over the reel on a layer of its own, Voice over (the web editor's EdlAudioOverlay): file is its path, only
@@ -77,7 +82,11 @@ public struct AudioOverlay: Codable, Equatable, Sendable {
   public var layer: String? = nil // "video" puts a window on the Video layer instead of Face
   public var replaces: Bool? = nil // a new take: the clips' own sound is silent under it
   public var take: String? = nil // the recording a new take was matched from
-  enum CodingKeys: String, CodingKey { case id, file, label, start, inn = "in", out, gain, duration, window, sound, origin, eq, layer, replaces, take }
+  public var echo: String? = nil // reduce_echo's level, gentle or strong: file is then the cleaned copy, origin the recording
+  public var echoBoost: Double? = nil // what reduce_echo raised the gain by, taken off again when it is turned off
+  // the file as recorded: its words are kept under this path, so a layer playing reduce_echo's cleaned copy keeps them
+  public var recording: String { echo != nil ? (origin ?? file) : file }
+  enum CodingKeys: String, CodingKey { case id, file, label, start, inn = "in", out, gain, duration, window, sound, origin, eq, layer, replaces, take, echo, echoBoost }
   public init(id: String, file: String, label: String, start: Double, inn: Double, out: Double, gain: Double, duration: Double) {
     self.id = id; self.file = file; self.label = label; self.start = start; self.inn = inn; self.out = out; self.gain = gain; self.duration = duration
   }
@@ -125,12 +134,48 @@ public struct Edl: Codable, Equatable, Sendable {
   public var captionHides: [CaptionHide]? = nil // stretches with no captions, edit seconds; part of undo
   public var captionRewrites: [CaptionRewrite]? = nil // stretches whose captions say other words, the sound untouched; part of undo
   public var captionEmphasis: [CaptionEmphasis]? = nil // words given the highlight look by hand or by Claude, or kept from it; part of undo
+  public var captionSource: CaptionSource? = nil // where the captions' words come from (set_caption_source); nil is auto; part of undo
   public var caption: String? = nil // the caption to post with the reel
   public var status: String? = nil // draft (nil) or live
   public var posts: [ReelPost]? = nil // where the reel was published: a link per post (add_post_link)
   public var references: [ReelReference]? = nil // the documents the reel is made from
   public var cost: ReelCost? = nil // what its AI generations cost
   public init() {}
+}
+
+// Where the captions' words come from (Sankalp, 7 Dec 2026): mode auto (nil), clips (the clips' own speech and the new
+// takes that say it again) or voice (the voice over: layer, or every voice layer when nil). Auto follows the voice over
+// when the voice layers cover at least half of the reel, and otherwise shows every word heard, as before.
+public struct CaptionSource: Codable, Equatable, Sendable {
+  public var mode: String
+  public var layer: String? = nil
+  public init(mode: String, layer: String? = nil) { self.mode = mode; self.layer = layer }
+}
+// The caption source as it plays out: mode all (every word heard), clips or voice, and the voice layers it follows.
+public struct CaptionFrom: Sendable { public var mode: String; public var layers: [String]; public var cover: Double }
+
+// The voice layers: the voice overs, not face windows, sound effects or new takes.
+public func voiceLayers(_ edl: Edl) -> [AudioOverlay] { (edl.audioOverlays ?? []).filter { !$0.isFace && $0.sound != true && !$0.isTake } }
+
+// How much of the reel (its output, 0 to 1) the given voice layers play over, their overlaps counted once.
+public func voiceCover(_ plan: Plan, _ edl: Edl, _ ids: [String]) -> Double {
+  guard plan.duration > EPS else { return 0 }
+  let spans = (edl.audioOverlays ?? []).filter { ids.contains($0.id) }.flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.fileOut - $0.fileIn) } }
+  return min(1, mergeRanges(spans).reduce(0) { $0 + $1.e - $1.s } / plan.duration)
+}
+
+public func captionFrom(_ plan: Plan, _ edl: Edl) -> CaptionFrom {
+  let all = voiceLayers(edl).map(\.id)
+  let src = edl.captionSource ?? CaptionSource(mode: "auto")
+  switch src.mode {
+  case "clips": return CaptionFrom(mode: "clips", layers: [], cover: voiceCover(plan, edl, all))
+  case "voice":
+    let ids = src.layer.map { l in all.contains(l) ? [l] : [] } ?? all
+    return CaptionFrom(mode: "voice", layers: ids, cover: voiceCover(plan, edl, ids))
+  default:
+    let cover = voiceCover(plan, edl, all)
+    return cover >= 0.5 ? CaptionFrom(mode: "voice", layers: all, cover: cover) : CaptionFrom(mode: "all", layers: all, cover: cover)
+  }
 }
 
 public struct EdlMain: Sendable { public var duration: Double; public var words: [Word]
@@ -151,7 +196,7 @@ public func clipsOf(_ edl: Edl, _ main: EdlMain) -> [Clip] { edl.clips ?? [defau
 // A single clip that is the whole main video is stored as no clips at all.
 public func canonical(_ edl: Edl, _ main: EdlMain) -> Edl {
   var out = edl
-  if let c = edl.clips, c.count == 1, c[0].id == "c1", c[0].source == MAIN, abs(c[0].inn) < EPS, abs(c[0].out - main.duration) < EPS, c[0].muteAudio != true,
+  if let c = edl.clips, c.count == 1, c[0].id == "c1", c[0].source == MAIN, abs(c[0].inn) < EPS, abs(c[0].out - main.duration) < EPS, c[0].muteAudio != true, c[0].mutes == nil,
      c[0].hideTitle != true, c[0].hideLook != true, c[0].look == nil, c[0].place == nil, c[0].label == nil { out.clips = nil } // a named lone clip is kept, or its name is lost
   let ids = Set(clipsOf(out, main).map(\.id))
   out.cuts = edl.cuts.filter { ids.contains($0.clip) && $0.end - $0.start >= EPS }
@@ -255,15 +300,22 @@ public func buildPlan(_ edl: Edl, _ main: EdlMain) -> Plan {
   var outAt = 0.0
   for k in keep {
     for c in clips {
-      let a = max(k.s, c.editStart), b = min(k.e, c.editEnd)
-      if b - a <= EPS { continue }
-      let seg = PlanSegment(clip: c.id, source: c.source, inn: c.inn + (a - c.editStart), out: c.inn + (b - c.editStart), outStart: outAt, outEnd: outAt + (b - a), mute: c.clip.muteAudio == true ? true : nil,
-                            look: c.clip.hideLook == true ? nil : c.clip.look, lookOff: c.clip.hideLook == true ? true : nil, place: c.clip.place)
-      if let last = segments.last, last.source == seg.source, (last.mute == true) == (seg.mute == true), last.look == seg.look, last.lookOff == seg.lookOff, last.place == seg.place,
-         abs(last.out - seg.inn) < EPS, abs(last.outEnd - seg.outStart) < EPS {
-        segments[segments.count - 1].out = seg.out; segments[segments.count - 1].outEnd = seg.outEnd; segments[segments.count - 1].clip = seg.clip
-      } else { segments.append(seg) }
-      outAt += b - a
+      let a0 = max(k.s, c.editStart), b0 = min(k.e, c.editEnd)
+      if b0 - a0 <= EPS { continue }
+      // the piece in parts, split where a muted stretch of the clip starts or ends
+      var marks = [a0, b0]
+      for m in c.clip.mutes ?? [] { for t in [c.editStart + m.s - c.inn, c.editStart + m.e - c.inn] where t > a0 + EPS && t < b0 - EPS { marks.append(t) } }
+      marks.sort()
+      for (a, b) in zip(marks, marks.dropFirst()) where b - a > EPS {
+        let muted = c.clip.muted(at: c.inn + ((a + b) / 2 - c.editStart))
+        let seg = PlanSegment(clip: c.id, source: c.source, inn: c.inn + (a - c.editStart), out: c.inn + (b - c.editStart), outStart: outAt, outEnd: outAt + (b - a), mute: muted ? true : nil,
+                              look: c.clip.hideLook == true ? nil : c.clip.look, lookOff: c.clip.hideLook == true ? true : nil, place: c.clip.place)
+        if let last = segments.last, last.source == seg.source, (last.mute == true) == (seg.mute == true), last.look == seg.look, last.lookOff == seg.lookOff, last.place == seg.place,
+           abs(last.out - seg.inn) < EPS, abs(last.outEnd - seg.outStart) < EPS {
+          segments[segments.count - 1].out = seg.out; segments[segments.count - 1].outEnd = seg.outEnd; segments[segments.count - 1].clip = seg.clip
+        } else { segments.append(seg) }
+        outAt += b - a
+      }
     }
   }
   return Plan(clips: clips, editDuration: editDuration, cuts: cuts, rangeCuts: rangeCuts, wordCuts: wordCuts, keep: keep, segments: segments, duration: outAt)
@@ -329,7 +381,15 @@ public struct ExtraEditWord: Sendable { public var w: String; public var s: Doub
 // Whether a word of the main video is spoken in a clip whose own sound is muted: then it is not in the captions.
 public func inMutedClip(_ plan: Plan, _ w: Word) -> Bool {
   let mid = (w.s + w.e) / 2
-  return plan.clips.first { $0.source == MAIN && mid >= $0.inn && mid < $0.out }?.clip.muteAudio == true
+  return plan.clips.first { $0.source == MAIN && mid >= $0.inn && mid < $0.out }?.clip.muted(at: mid) == true
+}
+
+// The muted stretches of the clips' own sound in edit time (mute_range), joined where they meet.
+public func mutedRanges(_ plan: Plan) -> [Range] {
+  mergeRanges(plan.clips.flatMap { c in (c.clip.mutes ?? []).compactMap { m -> Range? in
+    let a = max(m.s, c.inn), b = min(m.e, c.out)
+    return b - a > EPS ? Range(s: c.editStart + a - c.inn, e: c.editStart + b - c.inn) : nil
+  } })
 }
 
 // The extra words in edit time, in play order. A word of an added video belongs to the first clip of it that it falls in
@@ -339,12 +399,12 @@ public func extraEditWords(_ plan: Plan, _ edl: Edl, _ extra: ExtraWords) -> [Ex
   for (id, words) in extra.sources where id != MAIN {
     for w in words {
       let mid = (w.s + w.e) / 2
-      guard let c = plan.clips.first(where: { $0.source == id && mid >= $0.inn && mid < $0.out }), c.clip.muteAudio != true else { continue }
+      guard let c = plan.clips.first(where: { $0.source == id && mid >= $0.inn && mid < $0.out }), !c.clip.muted(at: mid) else { continue }
       out.append(ExtraEditWord(w: w.w, s: c.editStart + max(w.s, c.inn) - c.inn, e: c.editStart + min(w.e, c.out) - c.inn, from: id))
     }
   }
   for o in edl.audioOverlays ?? [] {
-    for w in extra.overlays[o.file] ?? [] {
+    for w in extra.overlays[o.recording] ?? [] {
       let mid = (w.s + w.e) / 2
       if mid < o.inn || mid >= o.out { continue }
       out.append(ExtraEditWord(w: w.w, s: o.start + max(w.s, o.inn) - o.inn, e: o.start + min(w.e, o.out) - o.inn, from: o.id))
@@ -362,20 +422,31 @@ public func takeRanges(_ plan: Plan, _ edl: Edl) -> [(id: String, range: Range)]
 // The words that stay, corrected and in output time (before speed), what the captions are drawn from: the main video's
 // words and the extra ones, the words of a muted clip and everything inside a cut left out, and the words a new take
 // says again left out for the take's own.
-public func outputWords(_ plan: Plan, _ edl: Edl, _ words: [Word], _ extra: ExtraWords = ExtraWords()) -> [Word] {
+// captions true keeps only the words of the caption source (captionFrom): the voice over's alone, or the clips' speech
+// without the voice over's; false (the default) keeps every word heard, for what is not a caption.
+public func outputWords(_ plan: Plan, _ edl: Edl, _ words: [Word], _ extra: ExtraWords = ExtraWords(), captions: Bool = false) -> [Word] {
+  let from = captions ? captionFrom(plan, edl) : CaptionFrom(mode: "all", layers: [], cover: 0)
+  let voiceIds = Set(voiceLayers(edl).map(\.id))
+  func keeps(_ id: String) -> Bool {
+    switch from.mode {
+    case "voice": return from.layers.contains(id)
+    case "clips": return !voiceIds.contains(id)
+    default: return true
+    }
+  }
   let mapped = mapWords(plan, words)
   let cut = wordsCut(plan, edl, words)
   let takes = takeRanges(plan, edl)
   func retaken(_ s: Double, _ e: Double, by from: String? = nil) -> Bool { let m = (s + e) / 2; return takes.contains { $0.id != from && m >= $0.range.s && m < $0.range.e } }
   var out: [Word] = []
-  for (i, w) in words.enumerated() {
+  for (i, w) in words.enumerated() where from.mode != "voice" {
     guard !cut[i], let m = mapped[i], !inMutedClip(plan, w) else { continue }
     let s = outputOf(plan, m.s), e = outputOf(plan, m.e)
     if retaken(s, e) { continue }
     out.append(Word(w: edl.corrections[String(i)] ?? w.w, s: s, e: e))
   }
   if !extra.isEmpty {
-    for ew in extraEditWords(plan, edl, extra) {
+    for ew in extraEditWords(plan, edl, extra) where keeps(ew.from) {
       let mid = (ew.s + ew.e) / 2
       if plan.cuts.contains(where: { mid >= $0.s && mid < $0.e }) { continue }
       if retaken(outputOf(plan, ew.s), outputOf(plan, ew.e), by: ew.from) { continue }
@@ -645,7 +716,7 @@ public func splitClip(_ edl: Edl, _ main: EdlMain, _ at: Double) throws -> OpRes
     if c.id != clip.id { clips.append(c); continue }
     var a = c; a.out = t
     clips.append(a)
-    clips.append(Clip(id: id, source: c.source, inn: t, out: c.out, label: c.label, muteAudio: c.muteAudio, hideTitle: c.hideTitle, hideLook: c.hideLook, look: c.look, place: c.place))
+    clips.append(Clip(id: id, source: c.source, inn: t, out: c.out, label: c.label, muteAudio: c.muteAudio, hideTitle: c.hideTitle, hideLook: c.hideLook, look: c.look, place: c.place, mutes: c.mutes))
   }
   var cuts: [Cut] = []
   for x in base.cuts {
@@ -710,6 +781,35 @@ public func addClip(_ edl: Edl, _ main: EdlMain, _ source: Source?, _ inn: Doubl
 // ---------------------------------------------------------------------------------------------------------------------
 // Audio overlays, muted clips and clip names
 
+// Silences the clips' own sound from s to e (edit seconds), or brings it back (muted false), over every clip there: each
+// keeps the stretch in its source's seconds, so it stays with its picture when clips move, split or are trimmed.
+public func muteRange(_ edl: Edl, _ main: EdlMain, _ s: Double, _ e: Double, _ muted: Bool) throws -> OpResult {
+  guard e - s >= 0.01 else { throw EdlError("invalid_range", "end must be after start") }
+  var base = materialize(edl, main)
+  let plan = buildPlan(base, main)
+  guard s < plan.editDuration - EPS, e > EPS else { throw EdlError("invalid_time", "\(round3(s)) to \(round3(e)) is outside the reel, which is \(round3(plan.editDuration)) s long before cuts") }
+  var touched: [String] = []
+  var spans: [Range] = []
+  base.clips = base.clips!.map { c in
+    guard let pc = plan.clips.first(where: { $0.id == c.id }) else { return c }
+    let a = max(s, pc.editStart), b = min(e, pc.editEnd)
+    guard b - a > EPS else { return c }
+    let r = Range(s: round3(c.inn + a - pc.editStart), e: round3(c.inn + b - pc.editStart))
+    var x = c
+    var list = x.mutes ?? []
+    if muted { list = mergeRanges(list + [r]) }
+    else { list = list.flatMap { m -> [Range] in [Range(s: m.s, e: min(m.e, r.s)), Range(s: max(m.s, r.e), e: m.e)].filter { $0.e - $0.s > EPS } } }
+    x.mutes = list.isEmpty ? nil : list
+    if x != c { touched.append(c.id) }
+    spans.append(Range(s: a, e: b))
+    return x
+  }
+  let after = mutedRanges(buildPlan(base, main))
+  return OpResult(edl: canonical(base, main), info: ["muted": .bool(muted), "clips": .array(touched.map { .string($0) }),
+    "start": .number(round3(spans.map(\.s).min() ?? s)), "end": .number(round3(spans.map(\.e).max() ?? e)),
+    "mutes": .array(after.map { ["s": .number(round3($0.s)), "e": .number(round3($0.e))] })])
+}
+
 public func muteClipAudio(_ edl: Edl, _ main: EdlMain, _ clipId: String, _ muted: Bool) throws -> OpResult {
   var base = materialize(edl, main)
   _ = try findClip(base, clipId)
@@ -717,7 +817,7 @@ public func muteClipAudio(_ edl: Edl, _ main: EdlMain, _ clipId: String, _ muted
   return OpResult(edl: canonical(base, main), info: ["clip": .string(clipId), "muted": .bool(muted)])
 }
 
-private func findOverlay(_ edl: Edl, _ id: String) throws -> AudioOverlay {
+func findOverlay(_ edl: Edl, _ id: String) throws -> AudioOverlay {
   guard let o = edl.audioOverlays?.first(where: { $0.id == id }) else { throw EdlError("no_such_overlay", "No audio overlay with id \(id). Overlays: \((edl.audioOverlays ?? []).map(\.id).joined(separator: ", ").isEmpty ? "none" : (edl.audioOverlays ?? []).map(\.id).joined(separator: ", "))") }
   return o
 }

@@ -8,6 +8,19 @@ import type { JobStatus, Paragraph, Project, ProjectSummary } from './types';
 export type UiStyle = 'classic' | 'framer';
 export type Scheme = 'light' | 'dark' | 'system';
 export type Layout = 'wide' | 'tall' | 'focus';
+// The panels' sizes, which their dividers set: the video's width (0: its share of the window), the timeline's height and
+// the chat's width. Each layout keeps its own (Sankalp, 7 Dec 2026), so sizes dragged in Wide come back in Wide after a
+// time in Tall; they are saved with the other settings.
+export type PaneSizes = { videoW: number; tlH: number; chatW: number };
+export const PANE_DEFAULTS: PaneSizes = { videoW: 0, tlH: 300, chatW: 360 };
+/** Whether a reel's video is vertical (portrait); a landscape or square one is not, as in the Mac app (EditorView.landscape). */
+export function isPortrait(p: Pick<Project, 'size'>): boolean { const [w, h] = p.size ?? [0, 0]; return h > w; }
+/** The layout a reel opens in: the one last picked for reels of its shape (Sankalp, 7 Dec 2026: "keep my pick"), kept
+ *  for portrait and for landscape reels apart as the Mac app keeps layoutPortrait and layoutLandscape; until one is
+ *  picked, a vertical reel opens in Tall and a landscape or square one in Wide. */
+export function layoutFor(p: Pick<Project, 'size'>, picks: Pick<State, 'layoutPortrait' | 'layoutLandscape'>): Layout {
+  return isPortrait(p) ? (picks.layoutPortrait ?? 'tall') : (picks.layoutLandscape ?? 'wide');
+}
 
 type State = {
   ui: UiStyle; scheme: Scheme; layout: Layout; follow: boolean; zoom: number; chat: boolean;
@@ -17,7 +30,8 @@ type State = {
   projects: ProjectSummary[]; home: string; userHome: string; // the projects on the list (Open a reel) and the projects folder
   opened: Record<string, number>; // when each project was last opened here, in seconds, beside the Mac app's own times
   transcribeNew: boolean; // Choose videos transcribes them (Open a reel's switch)
-  chatW: number; // the chat's width, which its divider sets; the tab strip leaves room for the chat's tabs above it
+  layoutPortrait: Layout | null; layoutLandscape: Layout | null; // the layout last picked for each shape of reel (layoutFor)
+  panes: Partial<Record<Layout, Partial<PaneSizes>>>; // the sizes dragged in each layout; panes() reads them with the defaults
   project: Project | null; paragraphs: Paragraph[]; error: string | null; busy: boolean;
   job: JobStatus | null; // what runs on the project in front: a transcription with its message, or an export
   takeWaiting: string | null; // a new take whose words are being transcribed: the edits wait until they are in
@@ -44,6 +58,7 @@ type State = {
   listProjects: () => Promise<void>;
   set: (patch: Partial<State>) => void;
   setSetting: (patch: Partial<Pick<State, 'ui' | 'scheme' | 'layout' | 'follow' | 'zoom' | 'chat' | 'finalView' | 'colourCode' | 'transcribeNew'>>) => void;
+  setPane: (patch: Partial<PaneSizes>, reset?: boolean) => void; // in the layout shown; reset puts those keys back to the default
   open: (name: string) => Promise<void>;
   close: (name: string) => void;
   refresh: () => Promise<void>;
@@ -56,6 +71,17 @@ type State = {
 
 export type AgentFocus = { action: string; start: number; end: number };
 
+let paneSave: ReturnType<typeof setTimeout> | undefined;
+// Before each layout kept its own sizes they were kept in the page, one set for all: those become each layout's start.
+function oldPanes(): State['panes'] {
+  const one: Partial<PaneSizes> = {};
+  for (const k of ['videoW', 'tlH', 'chatW'] as const) { const v = Number(localStorage.getItem(k)); if (v) one[k] = v; }
+  return { wide: one, tall: one, focus: { ...(one.chatW ? { chatW: one.chatW } : {}) } };
+}
+
+/** The panel sizes of a layout, the defaults filled in. */
+export function paneSizes(panes: State['panes'], layout: Layout): PaneSizes { return { ...PANE_DEFAULTS, ...panes[layout] }; }
+
 // The tools that only read, or that are allowed while a new take's words are transcribed (the edits wait then, as in
 // the Mac app: Sankalp, 23 Nov 2026).
 const READS = /^(get_|list_|check_|find_)|^(add_comment|edit_comment|resolve_comment|reopen_comment|transcribe|transcribe_source)$/;
@@ -64,12 +90,12 @@ export const useStore = create<State>((set, get) => ({
   ui: 'framer', scheme: 'light', layout: 'wide', follow: true, zoom: 80, chat: true, finalView: false, colourCode: true,
   job: null, takeWaiting: new URLSearchParams(location.search).get('takeWaiting'), // ?takeWaiting=o1 shows the lock, for a look at it
   agentFocus: null, reviewed: [], reviewStarted: false, claudeWorking: false, claudeDone: false, workingChat: null, notice: null, sim: null, justIn: [],
-  tabs: [], front: null, projects: [], home: '', userHome: '', opened: {}, transcribeNew: true, chatW: Number(localStorage.getItem('chatW')) || 360, project: null, paragraphs: [], error: null, busy: false,
+  tabs: [], front: null, projects: [], home: '', userHome: '', opened: {}, transcribeNew: true, panes: {}, layoutPortrait: null, layoutLandscape: null, project: null, paragraphs: [], error: null, busy: false,
   playhead: 0, playing: false, selected: [], range: null, layer: null, settingsOpen: false,
 
   async load() {
     const s = await getSettings();
-    set({ ui: s.ui ?? 'framer', scheme: s.scheme ?? 'light', layout: s.layout ?? 'wide', follow: s.follow ?? true, zoom: s.zoom ?? 80, chat: s.chat ?? true, finalView: s.finalView ?? false, colourCode: s.colourCode ?? true, opened: s.opened ?? {}, transcribeNew: s.transcribeNew ?? true });
+    set({ ui: s.ui ?? 'framer', scheme: s.scheme ?? 'light', layout: s.layout ?? 'wide', follow: s.follow ?? true, zoom: s.zoom ?? 80, chat: s.chat ?? true, finalView: s.finalView ?? false, colourCode: s.colourCode ?? true, opened: s.opened ?? {}, transcribeNew: s.transcribeNew ?? true, panes: s.panes ?? oldPanes(), layoutPortrait: s.layoutPortrait ?? null, layoutLandscape: s.layoutLandscape ?? null });
     // the tabs that were open, less any project no longer on the list (taken off it, or from another projects folder)
     await get().listProjects();
     const known = new Set(get().projects.map((p) => p.name));
@@ -86,8 +112,21 @@ export const useStore = create<State>((set, get) => ({
   set: (patch) => set(patch),
 
   setSetting(patch) {
-    set(patch);
-    void saveSettings(patch);
+    // Wide or Tall picked with a reel in front is kept for reels of its shape; Distraction free is not, as in the Mac app
+    const p = get().project, l = patch.layout;
+    const pick = p && p.project === get().front && (l === 'wide' || l === 'tall') ? { [isPortrait(p) ? 'layoutPortrait' : 'layoutLandscape']: l } : {};
+    set({ ...patch, ...pick });
+    void saveSettings({ ...patch, ...pick });
+  },
+
+  setPane(patch, reset) {
+    const { layout, panes } = get();
+    const mine = { ...panes[layout] };
+    for (const [k, v] of Object.entries(patch) as [keyof PaneSizes, number][]) { if (reset) delete mine[k]; else mine[k] = Math.round(v); }
+    set({ panes: { ...panes, [layout]: mine } });
+    // saved once a drag rests, not on every move
+    clearTimeout(paneSave);
+    paneSave = setTimeout(() => void saveSettings({ panes: get().panes }), 300);
   },
 
   async open(name) {
@@ -97,6 +136,9 @@ export const useStore = create<State>((set, get) => ({
       sim: null, agentFocus: null, reviewed: [], reviewStarted: false, claudeWorking: false, claudeDone: false, workingChat: null, notice: null, justIn: [] });
     void saveSettings({ tabs, front: name, opened });
     await get().refresh();
+    // the layout last picked for reels of its shape (or the shape's own), each time a reel comes to the front
+    const p = get().project;
+    if (p && p.project === name && get().front === name) { const layout = layoutFor(p, get()); if (layout !== get().layout) { set({ layout }); void saveSettings({ layout }); } }
   },
 
   close(name) {
@@ -116,11 +158,15 @@ export const useStore = create<State>((set, get) => ({
         tool<Project>('get_project', { project: name, words: true }),
         tool<{ paragraphs: Paragraph[] }>('get_paragraphs', { project: name }).catch(() => ({ paragraphs: [] })),
       ]);
-      // The words of the other videos, paragraph by paragraph: get_words gives them as lines of start, end and word.
+      // The words of the other videos, paragraph by paragraph: get_words gives them as lines of start, end, word and
+      // where it was heard ([IMG_5323.MOV], or [o1] for a voice layer). It gives every word heard in the paragraph's time,
+      // a voice layer's too, so only the video's own are its line (Sankalp, 7 Dec 2026: the voice over's words were mixed
+      // into the clips' lines); a voice layer's words show under it, in its Voice over part.
       const paragraphs = await Promise.all(para.paragraphs.map(async (g) => {
         if (g.source === 'main' || g.firstWord !== undefined) return g;
         const r = await tool<{ text: string }>('get_words', { project: name, paragraph: g.n }).catch(() => ({ text: '' }));
-        const extra = r.text.split('\n').map((l) => /^-\s+([\d.]+)\s+([\d.]+)\s+(.+?)(\s+\[.*\])?$/.exec(l)).filter(Boolean)
+        const extra = r.text.split('\n').map((l) => /^-\s+([\d.]+)\s+([\d.]+)\s+(.+?)(?:\s+\[(.*)\])?$/.exec(l)).filter(Boolean)
+          .filter((m) => !m![4] || (g.video ? m![4] === g.video : !/^o\d+$/.test(m![4])))
           .map((m) => ({ s: +m![1], e: +m![2], w: m![3] }));
         return { ...g, extra };
       }));
@@ -218,7 +264,7 @@ export const useStore = create<State>((set, get) => ({
     if (!f) { set({ agentFocus: null }); return; }
     const ps = get().paragraphs, ids = paragraphIds(ps, f);
     let { reviewStarted, reviewed } = get();
-    if (!isWide(ids, ps.length)) {
+    if (!isWide(ids, ps.length, f, get().project?.editDuration)) {
       if (f.action.startsWith('Reading') || f.action === 'Applying trims') reviewStarted = true;
       if (reviewStarted) reviewed = [...new Set([...reviewed, ...ids])];
     }
@@ -246,7 +292,11 @@ export function paragraphIds(ps: Paragraph[], f: AgentFocus): number[] {
   return ps.filter((g) => g.start < f.end && g.end > f.start).map((g) => g.n);
 }
 /** Work over nearly the whole reel at once, such as the audit of all of it: one line at the top, not every paragraph lit. */
-export function isWide(ids: number[], total: number): boolean { return ids.length > 3 && ids.length >= total * 0.8; }
+export function isWide(ids: number[], total: number, f?: AgentFocus | null, reel?: number): boolean {
+  // a focus over most of the reel's time is wide too, so a short reel of a few clips shows the whole-reel look (7 Dec 2026)
+  if (f && reel && f.end - f.start >= reel * 0.8) return true;
+  return ids.length > 3 && ids.length >= total * 0.8;
+}
 /** "Claude is reading paragraph 3 of 10", from the action; with the span when it names no paragraph. */
 export function focusLabel(f: AgentFocus, withSpan = !f.action.includes('paragraph')): string {
   const t = (x: number) => timecode(x).split('.')[0];

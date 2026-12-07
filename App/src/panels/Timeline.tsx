@@ -5,13 +5,15 @@
 // runs in the final reel's time instead, as in the Mac app: the cuts closed up and not drawn, the cut words left out.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scissors, ArrowUUpLeft, ArrowsSplit, Trash, Play, Pause, Minus, Plus, Gauge, MagnifyingGlass, NavigationArrow,
-  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise, LockSimple, CircleNotch, CheckCircle } from '@phosphor-icons/react';
+  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise, LockSimple, CircleNotch, CheckCircle, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
 import { useStore, transcribingOverlay, focusLabel, paragraphIds, isWide, readStep } from '../lib/store';
 import { ListenWave } from './Transcript';
 import { LayerCard, type LayerCardAt } from './LayerCard';
 import { stopSimulation } from '../lib/simulate';
+import { stopTurn, turnRunning } from '../lib/agent';
 import { clipName } from '../lib/clipName';
 import { editToOutput, outputOf, outputToEdit, timecode } from '../lib/time';
+import { captionKeeps, captionSourceLabel } from '../lib/captions';
 import { clipColour } from '../lib/clipColour';
 import { seek, toggle, pause } from '../lib/player';
 import { VoiceCard } from './VoiceCard';
@@ -21,9 +23,11 @@ import { AgentLogo } from '../ui/AgentLogos';
 import { askClaude, layerRef } from '../lib/context';
 import { addFiles, kindOf, pathsOf } from '../lib/drops';
 import { Filmstrip, useFilmstripView } from './Filmstrip';
-import { cutWords, restoreWords } from '../lib/words';
+import { cutWords, restoreWords, isMuted } from '../lib/words';
 
 const RULER = 32;
+// the room the band of what Claude works on leaves around the lanes it covers, on every side (Sankalp, 7 Dec 2026)
+const BAND_PAD = 8;
 // The Voice lane has a row for each layer that plays at the same time as another (Sankalp, 6 Dec 2026: two takes
 // recorded at one place were drawn over each other): it grows to fit them, and the lanes under it move down.
 const ROW = 28, ROW_GAP = 4;
@@ -66,6 +70,25 @@ function OverlayWave({ o, w, h }: { o: AudioOverlay; w: number; h: number }) {
   const cols = Math.max(1, Math.floor(w / 2)), mid = h / 2, d: string[] = [];
   for (let c = 0; c < cols; c++) {
     const a = from + (c / cols) * (to - from), b = from + ((c + 1) / cols) * (to - from);
+    let m = 0;
+    for (let k = Math.floor(a); k < Math.max(Math.floor(a) + 1, Math.ceil(b)) && k < peaks.length; k++) m = Math.max(m, peaks[k]);
+    const amp = Math.max(0.5, (m / max) * (mid - 3));
+    d.push(`M${c * 2 + 1} ${(mid - amp).toFixed(1)}V${(mid + amp).toFixed(1)}`);
+  }
+  return <svg className="voice-wave real" width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none"><path d={d.join('')} /></svg>;
+}
+
+/** A clip's own sound on the Audio lane, drawn like a voice layer's: the video's real loudness from in to out as thin bars
+ *  (Sankalp, 7 Dec 2026); the drawn stand in while it is read. */
+function ClipWave({ project, file, from, to, w, h }: { project: string; file: string; from: number; to: number; w: number; h: number }) {
+  const peaks = usePeaks(file, project);
+  if (!peaks) return <VoiceWave w={w} h={h} />;
+  const a0 = from * PEAKS_PER_SECOND, b0 = to * PEAKS_PER_SECOND;
+  let max = 1e-4;
+  for (let k = Math.floor(a0); k < Math.min(peaks.length, b0); k++) max = Math.max(max, peaks[k]);
+  const cols = Math.max(1, Math.floor(w / 2)), mid = h / 2, d: string[] = [];
+  for (let c = 0; c < cols; c++) {
+    const a = a0 + (c / cols) * (b0 - a0), b = a0 + ((c + 1) / cols) * (b0 - a0);
     let m = 0;
     for (let k = Math.floor(a); k < Math.max(Math.floor(a) + 1, Math.ceil(b)) && k < peaks.length; k++) m = Math.max(m, peaks[k]);
     const amp = Math.max(0.5, (m / max) * (mid - 3));
@@ -117,6 +140,13 @@ export function Timeline({ height }: { height: number }) {
   // as in the Mac app, and the block is outlined while it is open. The click still moves the playhead, and a drag still
   // selects a range or moves a voice layer, so neither opens a card.
   const [card, setCard] = useState<LayerCardAt | null>(null);
+  // a card asked for from outside the timeline: the caption on the video opens the Captions card (Preview.tsx), a click
+  // on it again puts it away
+  useEffect(() => {
+    const open = (e: Event) => { const at = (e as CustomEvent<LayerCardAt>).detail; setCard((c) => (c?.kind === at.kind && c.id === at.id ? null : at)); };
+    window.addEventListener('open-layer-card', open);
+    return () => window.removeEventListener('open-layer-card', open);
+  }, []);
   const pressAt = useRef<{ x: number; y: number } | null>(null);
   // the block whose card is open is what is selected on the timeline, for get_app_state and Ask Claude
   useEffect(() => { set({ layer: card ? { kind: card.kind, ...(card.id ? { id: card.id } : {}) } : null }); }, [card, set]);
@@ -180,6 +210,7 @@ export function Timeline({ height }: { height: number }) {
   const width = Math.max(total * zoom + 200, 400);
   // An edit time as x on the canvas: as it is, or in Final view where it plays in the final reel.
   const X = (t: number) => (fin ? outputOf(project, t) / sp : t) * zoom;
+  const capKeep = captionKeeps(project);
   const shownAt = (clientX: number) => {
     const el = scroller.current!;
     return Math.max(0, Math.min(total, (clientX - el.getBoundingClientRect().left + el.scrollLeft - LEAD) / zoom));
@@ -248,11 +279,11 @@ export function Timeline({ height }: { height: number }) {
         <button className="btn ghost icon" disabled={project.clips.length < 2 || !clipAt || busy} onClick={() => clipAt && run('delete_clip', { clip: clipAt.id })} title="Take out the clip under the playhead"><Trash size={16} weight="bold" /></button>
         <button className="btn ghost icon" onClick={toggle} title="Play or pause (Space)">{playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}</button>
         {/* the edits wait while a new take's words are transcribed; Stop lets them go, the take kept */}
-        {/* Claude edits this reel: the edits wait, and Stop ends its turn (in the browser copy, the simulation) */}
+        {/* Claude edits this reel: the edits wait, and Stop ends its turn (or the simulation, when one runs) */}
         {claudeWorking && (
           <span className="tl-pill lock" title="While Claude edits this reel your own edits are held, so neither undoes the other. Play, read, select and comment as you like.">
             <LockSimple size={12} weight="bold" /><span>{job?.state === 'auditing' || job?.state === 'transcribing' ? 'Claude is editing' : 'Claude is editing, your edits wait'}</span>
-            <button onClick={stopSimulation} title="Stop Claude">Stop</button>
+            <button onClick={() => { if (turnRunning()) void stopTurn(); else stopSimulation(); }} title="Stop Claude">Stop</button>
           </span>
         )}
         {takeWaiting && (
@@ -313,7 +344,8 @@ export function Timeline({ height }: { height: number }) {
             return opens ? (
               <button key={l.key} data-layer={opens} className={'lane-name opens' + (card?.kind === opens ? ' selected' : '')} style={style}
                 title={opens === 'voice' ? 'Voice volume, up to 1000%, and its bass and treble' : 'Caption style, and where the captions are hidden'}
-                onClick={(e) => setCard(card?.kind === opens ? null : { kind: opens, x: e.clientX, y: e.currentTarget.getBoundingClientRect().top })}>{l.icon}{l.label}</button>
+                onClick={(e) => setCard(card?.kind === opens ? null : { kind: opens, x: e.clientX, y: e.currentTarget.getBoundingClientRect().top })}>{l.icon}{l.label}
+                {opens === 'captions' && project && <span className="lane-src" title="Where the captions' words come from: change it on the Captions card">{captionSourceLabel(project)}</span>}</button>
             ) : <div key={l.key} className="lane-name" style={style}>{l.icon}{l.label}</div>;
           })}
         </div>
@@ -362,20 +394,42 @@ export function Timeline({ height }: { height: number }) {
                       aspect={(() => { const s = project.sources.find((x) => x.id === c.source); return s && s.height ? s.width / s.height : 16 / 9; })()} />}
                     {b.first && c && b.w > 24 ? <span className="clip-tag">{`Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}`}</span> : null}
                   </div>
-                  <div data-layer="clip" data-id={b.clip} className={'wave' + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')} style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[1].top, height: LANES[1].h }}><VoiceWave w={Math.max(1, b.w - 2)} h={LANES[1].h} /></div>
+                  {(() => {
+                    // drawn like a voice layer (Sankalp, 7 Dec 2026): a solid block in the clip's colour, its real sound as
+                    // light bars, the clip's name at the start
+                    const c = project.clips.find((x) => x.id === b.clip), w = Math.max(1, b.w - 2), ci = project.clips.findIndex((x) => x.id === b.clip);
+                    return (
+                      <div data-layer="clip" data-id={b.clip} className={'wave clip-audio' + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
+                        style={{ left: b.left, width: w, top: LANES[1].top + (LANES[1].h - ROW) / 2, height: ROW, ...(colourCode && ci >= 0 ? { ['--wave-c' as string]: clipColour(ci) } : {}) }}
+                        title={c ? `${c.label}'s own sound` : undefined}>
+                        {c ? <ClipWave project={project.project} file={c.file} from={b.from} to={b.to} w={w} h={ROW} /> : <VoiceWave w={w} h={ROW} />}
+                        {c && b.first && w > 60 && <span className="clip-audio-name"><SpeakerHigh size={11} weight="fill" />{c.label}</span>}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
-            {(project.words ?? []).filter((w) => !fin || (!w.cut && !underTake(w.s, w.e))).map((w) => (
-              <div key={w.i} data-layer="captions" className={'word-block' + (w.cut ? ' cut' : '') + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
+            {/* the muted stretches (mute_range): the clips' own sound greyed and flat there, the picture above untouched */}
+            {(project.mutes ?? []).map((m) => {
+              const l = X(m.s), w = X(m.e) - l;
+              return w < 1 ? null : (
+                <div key={`m${m.s}`} className="mute-span" title={`Muted ${timecode(m.s).split('.')[0]} to ${timecode(m.e).split('.')[0]}: the clip's sound is silent, the picture plays`}
+                  style={{ left: l, width: w, top: LANES[1].top + (LANES[1].h - ROW) / 2, height: ROW }}>{w > 24 && <SpeakerSlash size={11} weight="fill" />}</div>
+              );
+            })}
+            {/* only the caption source's words (lib/captions.ts): with the voice over as the source, the clips' own speech
+                under it is not on the lane; a muted word shows as a cut one, as it leaves the captions */}
+            {(capKeep.clips ? project.words ?? [] : []).filter((w) => !fin || (!w.cut && !underTake(w.s, w.e) && !isMuted(project, w.s, w.e))).map((w) => (
+              <div key={w.i} data-layer="captions" className={'word-block' + (w.cut || isMuted(project, w.s, w.e) ? ' cut' : '') + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
             ))}
             {/* the cuts over the clip, sound, voice and caption lanes; Final view closes them up, so there are none */}
             {/* the other videos' words on the Captions lane too */}
-            {paragraphs.flatMap((g) => g.extra ?? []).filter((w) => !fin || editToOutput(project, (w.s + w.e) / 2) !== null).map((w, k) => (
+            {(capKeep.clips ? paragraphs.flatMap((g) => g.extra ?? []) : []).filter((w) => !fin || editToOutput(project, (w.s + w.e) / 2) !== null).map((w, k) => (
               <div key={'x' + k} data-layer="captions" className={'word-block' + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
             ))}
             {/* and the words of the voice layers and new takes, once they are transcribed */}
-            {(project.extraWords ?? []).filter((w) => w.from.startsWith('o') && (!fin || editToOutput(project, (w.s + w.e) / 2) !== null)).map((w, k) => (
+            {(project.extraWords ?? []).filter((w) => w.from.startsWith('o') && capKeep.layer(w.from) && (!fin || editToOutput(project, (w.s + w.e) / 2) !== null)).map((w, k) => (
               <div key={'o' + k} data-layer="captions" className={'word-block voice' + (card?.kind === 'captions' ? ' selected' : '')} style={{ left: X(w.s), width: Math.max(2, X(w.e) - X(w.s) - 1), top: LANES[3].top }}>{w.w}</div>
             ))}
             {!fin && project.cuts.map((c, i) => {
@@ -488,14 +542,14 @@ export function Timeline({ height }: { height: number }) {
                 at a spot Claude listens to again; and flashes green over the reel when Claude is done */}
             {agentFocus && (() => {
               const ids = paragraphIds(paragraphs, agentFocus);
-              const kind = isWide(ids, paragraphs.length) ? 'wide' : agentFocus.action.startsWith('Listening') ? 'listen' : 'read';
+              const kind = isWide(ids, paragraphs.length, agentFocus, project.editDuration) ? 'wide' : agentFocus.action.startsWith('Listening') ? 'listen' : 'read';
               const sweep = Math.max(0, ...paragraphs.filter((g) => ids.includes(g.n)).map((g) => {
                 const n = g.extra ? g.extra.length : g.lastWord - g.firstWord + 1;
                 return readStep(n) * (n + 4); // the last word lights, then fades over four more steps
               }));
               return (
                 <div key={agentFocus.action + agentFocus.start} className="focus-band" data-kind={kind} title={focusLabel(agentFocus, true).replace('Claude is ', 'Claude is editing this part: ')}
-                  style={{ left: X(agentFocus.start), width: Math.max(2, X(agentFocus.end) - X(agentFocus.start)), top: LANES[0].top - 4, height: LANES[3].top + LANES[3].h + 4 - (LANES[0].top - 4),
+                  style={{ left: X(agentFocus.start) - BAND_PAD, width: Math.max(2, X(agentFocus.end) - X(agentFocus.start)) + BAND_PAD * 2, top: LANES[0].top - BAND_PAD, height: LANES[3].top + LANES[3].h - LANES[0].top + BAND_PAD * 2,
                     ['--sweep' as string]: `${sweep || 1800}ms` }}>
                   {kind === 'listen' && <ListenWave />}
                 </div>

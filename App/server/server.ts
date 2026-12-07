@@ -15,6 +15,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { Engine } from './engine';
+import { chatRoutes } from './chat';
 
 export const HOME = path.join(os.homedir(), 'Movies/Reel Editor');
 const APP_SUPPORT = path.join(os.homedir(), 'Library/Application Support/Reel Editor Web');
@@ -99,6 +100,9 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
   };
   const app = express();
   app.use(express.json({ limit: '20mb' }));
+
+  // The chat's Claude (chat.ts), on the projects folder of the reel in front: a test reel's is the test folder.
+  const chat = chatRoutes(app, { engineBin, homeFor: async (project) => (project && testEngine && (await engineFor(project)) === testEngine ? testHome! : home) });
 
   // Every engine tool, by its MCP name, with its arguments as the JSON body.
   app.post('/api/tool/:name', async (req, res) => {
@@ -345,6 +349,43 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
     }
   });
 
+  // A video's sound as peaks, the loudest sample in each 10 ms, for drawing its real waveform on the Audio lane like a
+  // voice layer's (Sankalp, 7 Dec 2026). Read once with ffmpeg at 8 kHz and kept in the reel's cache as float32.
+  const peakJobs = new Map<string, Promise<boolean>>();
+  app.get('/api/peaks', async (req, res) => {
+    try {
+      const file = String(req.query.path ?? ''), project = path.basename(String(req.query.project ?? ''));
+      if (!FFMPEG || !project || !path.isAbsolute(file) || !/\.(mp4|mov|m4v)$/i.test(file) || !fs.existsSync(file)) { res.status(404).end(); return; }
+      const st = fs.statSync(file);
+      const key = createHash('sha1').update(`${file}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
+      const root = testEngine && (await engineFor(project)) === testEngine ? testHome! : home;
+      const out = path.join(root, '_cache', project, 'peaks', `${key}.f32`);
+      if (!fs.existsSync(out)) {
+        let job = peakJobs.get(out);
+        if (!job) {
+          job = new Promise<boolean>((resolve) => execFile(FFMPEG!, ['-v', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'],
+            { encoding: 'buffer', maxBuffer: 1 << 30, timeout: 120000 }, (err, stdout) => {
+              if (err || !stdout?.length) { resolve(false); return; }
+              const samples = new Float32Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.length / 4));
+              const per = 80, n = Math.ceil(samples.length / per), peaks = new Float32Array(n);
+              for (let k = 0; k < n; k++) { let m = 0; for (let i = k * per, e = Math.min(samples.length, i + per); i < e; i++) { const v = Math.abs(samples[i]); if (v > m) m = v; } peaks[k] = m; }
+              fs.mkdirSync(path.dirname(out), { recursive: true });
+              fs.writeFileSync(out, Buffer.from(peaks.buffer));
+              resolve(true);
+            }));
+          peakJobs.set(out, job);
+          void job.finally(() => peakJobs.delete(out));
+        }
+        if (!(await job)) { res.status(404).end(); return; }
+      }
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Cache-Control', 'max-age=600');
+      res.sendFile(out, { dotfiles: 'allow' });
+    } catch (e) {
+      if (!res.headersSent) res.status(500).json({ ok: false, data: String((e as Error).message) });
+    }
+  });
+
   // The app's own settings (interface style, appearance, layouts), kept beside the projects folder so they last.
   const readSettings = (): Record<string, unknown> => {
     try { return JSON.parse(fs.readFileSync(settingsFile, 'utf8')); } catch { return {}; }
@@ -410,6 +451,7 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
       for (const w of watchers.values()) w.close();
       for (const c of clients) c.end();
       server.close();
+      chat.close();
       engine.stop();
       testEngine?.stop();
     },

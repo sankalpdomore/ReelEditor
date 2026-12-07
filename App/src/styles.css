@@ -193,6 +193,10 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .word:hover { background: var(--sunken); }
 .word.cut { color: var(--ghost); text-decoration: line-through; opacity: 0.7; }
 .word.pending { color: var(--amber); opacity: 0.6; text-decoration: line-through; }
+/* muted, not cut (mute_range): struck through like a cut, one speaker-off mark inline at the start of each muted run tells
+   them apart (Sankalp, 7 Dec 2026) */
+.word.muted { color: var(--ghost); text-decoration: line-through; opacity: 0.8; }
+.word.muted .mute-mark { display: inline-block; vertical-align: -1px; margin-right: 4px; color: var(--muted); pointer-events: none; }
 .word.sel { background: var(--select); }
 .word.now { background: var(--strong); color: var(--on-primary); }
 .sel-menu { position: absolute; z-index: 20; transform: translateY(-100%); display: flex; pointer-events: none; } /* above the first selected word */
@@ -207,7 +211,9 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .preview { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--sunken); }
 .stage { flex: 1; min-height: 0; padding: 24px 24px 8px; display: flex; align-items: center; justify-content: center; position: relative; }
 .stage video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000; cursor: pointer; }
-.caption-line { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); max-width: 80%; text-align: center; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); pointer-events: none; }
+.caption-line { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); max-width: 80%; text-align: center; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); cursor: pointer; padding: 0 8px; border-radius: 8px; }
+/* the caption on the video opens the Captions card: outlined under the pointer */
+.caption-line:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.12); }
 .transport { height: 72px; display: flex; align-items: center; justify-content: center; gap: 24px; flex-shrink: 0; }
 .transport .time { font-size: 16px; font-variant-numeric: tabular-nums; color: var(--strong); }
 .transport .time .total, .transport .orig { color: var(--faint); font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -484,11 +490,11 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .ctl-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ctl-you { display: flex; flex-direction: column; align-items: flex-end; width: 100%; gap: 4px; padding-bottom: 12px; }
 .ctl-you-line { display: flex; align-items: flex-start; gap: 8px; justify-content: flex-end; width: 100%; }
-.ctl-you-bubble { max-width: 80%; background: #111111; color: #ffffff; padding: 9px 14px; border-radius: 16px; font-size: 13px; font-weight: 550; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ctl-you-bubble { max-width: 72cqw; background: #111111; color: #ffffff; padding: 9px 14px; border-radius: 16px; font-size: 13px; font-weight: 550; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ctl-you-icon { margin-top: 8px; }
 .ctl-under { padding-right: 24px; }
-.ctl-claude { display: flex; flex-direction: column; gap: 4px; max-width: 92%; }
-.ctl-bubble { background: var(--ctl-2); border: 1px solid var(--ctl-line); border-radius: 16px; padding: 8px 14px; font-size: 13px; font-weight: 550; line-height: 1.5; color: var(--ctl-text); }
+.ctl-claude { display: flex; flex-direction: column; gap: 4px; max-width: 72cqw; }
+.ctl-bubble { background: var(--ctl-2); border: 1px solid var(--ctl-line); border-radius: 16px; padding: 8px 14px; font-size: 13px; font-weight: 550; line-height: 1.4; color: var(--ctl-text); }
 .ctl-under-left { padding-left: 8px; }
 .ctl-claude-mark { color: #d97757; }
 
@@ -554,6 +560,18 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .composer-attach { margin-left: -6px; }
 .send-btn { margin-left: auto; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; border: 0; background: #d97757; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .send-btn:disabled { opacity: 0.45; cursor: default; }
+/* scheduled chat messages (Sankalp, 7 Dec 2026, as Canvas Studio's chat-queue): dashed cards above the message box, the
+   clock in Claude's colour; the send button is the clock while Claude works and there are words to send */
+.chat-queue { display: flex; flex-direction: column; gap: 4px; margin: 8px 12px 0; }
+.cq-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 4px 8px 12px; border-radius: 12px; border: 1px dashed var(--border-hover); background: var(--sunken); }
+.cq-icon { color: #d97757; flex-shrink: 0; margin-top: 2px; }
+.cq-item > .btn { margin-top: -4px; }
+.cq-text { flex: 1; min-width: 0; }
+.cq-label { font-size: 11px; color: var(--faint); }
+.cq-msg { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cq-refs { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.cq-refs .ask-chip.sent { background: var(--shell); color: var(--secondary); }
+.send-btn.queue { background: #d97757; }
 
 :root[data-scheme='dark'] .ctl-you-bubble { background: #ffffff; color: #111111; } /* the opposite on dark, so it still stands out */
 /* The speed and zoom steppers and Follow sit 6px apart: the bar's 4px gap and 2px more (Sankalp, 5 Dec 2026) */
@@ -849,7 +867,7 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-ui='framer'] .focus-tag.done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 25%, transparent); }
 :root[data-ui='framer'] .focus-top .focus-tag { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 20%, transparent), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08); }
 :root[data-ui='framer'] .focus-top .focus-tag.done { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 25%, transparent), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08); }
-:root[data-ui='framer'] .focus-band { border-radius: 6px; }
+:root[data-ui='framer'] .focus-band { border-radius: 12px; } /* (Sankalp, 7 Dec 2026) */
 :root[data-ui='framer'] .transcript .word.listen { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 25%, transparent); }
 /* the chat's working line in the same blue, its mark the spot's wave while Claude listens again; a finished turn ticks green */
 .ctl-faint.ctl-working { color: var(--focus); font-weight: 500; }
@@ -921,6 +939,8 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .lc-preset:hover .lc-preset-pic { box-shadow: 0 0 0 2px var(--focus); }
 .lc-preset-name { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .layer-card .dd-menu { max-height: 240px; overflow-y: auto; }
+/* the Captions lane's source under its name (set_caption_source): Voice 1, Clips or All voices */
+.lane-name .lane-src { margin-left: auto; padding-right: 8px; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80px; }
 .lane-name.opens { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; transition: background 0.15s; }
 .lane-name.opens:hover, .lane-name.selected { background: var(--shell); color: var(--strong); }
 .clip-block.selected, .overlay-block.selected { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--focus); z-index: 4; }
@@ -967,3 +987,33 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-ui='framer'] .clip-tag { border-radius: 6px; background: rgba(255, 255, 255, 0.88); color: #333; font-weight: 550; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); backdrop-filter: blur(8px); }
 :root[data-ui='framer'][data-scheme='dark'] .clip-tag { background: rgba(32, 33, 36, 0.84); color: #e6e6e6; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 @media (prefers-reduced-motion: reduce) { .film-frame { transition: none; } }
+
+/* The loading look of the editor's panels while a reel opens (panels/Skeleton.tsx) (Sankalp, 7 Dec 2026) */
+.sk { background: color-mix(in srgb, var(--strong) 7%, transparent); flex-shrink: 0; position: relative; overflow: hidden; }
+.sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--page) 70%, transparent), transparent); animation: sk-shimmer 1.4s ease-in-out infinite; }
+@keyframes sk-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .sk::after { animation: none; } }
+.sk-transcript { overflow: hidden; }
+.sk-transcript .clip-head { cursor: default; }
+.sk-rule { flex: 1; height: 1px; background: var(--hairline); margin-left: 8px; }
+.sk-para { display: flex; gap: 20px; padding: 8px 0 12px; }
+.sk-lines { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.sk-frame { height: 100%; max-height: 100%; aspect-ratio: 9 / 16; max-width: 100%; border-radius: 8px; }
+.sk-names { display: flex; flex-direction: column; }
+.sk-add { height: 32px; padding-left: 16px; color: var(--muted); }
+.sk-tracks { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 48px; }
+.sk-ruler { height: 32px; display: flex; align-items: center; justify-content: space-between; padding-right: 30%; }
+.sk-track { display: flex; align-items: center; }
+.para.silent .note { padding-top: 4px; line-height: 14.5px; } /* in line with its timestamp (Sankalp, 7 Dec 2026) */
+.ctl { container-type: inline-size; } /* both chat bubbles at most 72% of the chat's width, measured on the chat itself (Sankalp, 7 Dec 2026) */
+.ctl-faint.ctl-working { display: inline-block; line-height: 20px; } /* on the spinner's line (Sankalp, 7 Dec 2026) */
+/* A clip's own sound on the Audio lane, drawn like a voice layer: a solid block, its real waveform as light bars, the
+   clip's name at the start (Sankalp, 7 Dec 2026) */
+.wave.clip-audio { background: var(--wave-c, #5b6b8c); color: #fff; border-radius: 6px; display: flex; align-items: center; padding: 0 6px; }
+.wave.clip-audio .voice-wave { opacity: 0.4; }
+.wave.clip-audio .voice-wave.real path { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
+/* a muted stretch of a clip's sound (mute_range): grey and flat over the clip's sound, a line where its wave was */
+.mute-span { position: absolute; display: flex; align-items: center; padding: 0 4px; border-radius: 4px; pointer-events: none; color: var(--faint);
+  background: linear-gradient(var(--faint), var(--faint)) center / 100% 1px no-repeat, var(--shell); }
+.clip-audio-name { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-ui='framer'] .panel-head > .switch-btn + .switch-btn { margin-left: -4px; } /* 8px between the transcript's two switches, the head's gap being 12px (Sankalp, 7 Dec 2026) */

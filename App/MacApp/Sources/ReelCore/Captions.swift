@@ -282,7 +282,7 @@ public enum Captions {
     func flush() { if let f = cur.first, let z = cur.last { out.append(Line(s: f.s, e: z.e, words: cur)) }; cur = []; width = 0 }
     // Each word fitted to where its voice is, so a caption shows only while it is heard (Voice.swift).
     let heard = Voice.captionWords(l)
-    var spoken = outputWords(plan, l.project.edits, heard.words, heard.extra)
+    var spoken = outputWords(plan, l.project.edits, heard.words, heard.extra, captions: true)
     // Spoken numbers as figures, one token each, so an amount is never split across two lines (Subtle).
     if s.numbers == true { spoken = SpokenNumbers.merge(spoken.map { (w: $0.w, s: $0.s, e: $0.e) }).map { Word(w: $0.w, s: $0.s, e: $0.e) } }
     for w in spoken {

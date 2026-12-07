@@ -29,7 +29,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
   public var audioOverlays: [AudioOverlay]? = nil // nil in a step written before overlays existed: they are left as they are
   public var captions: CaptionsSnap? = nil // the caption style and hidden stretches; nil in a step written before 2 Nov 2026
 }
-public struct CaptionsSnap: Codable, Equatable, Sendable { public var style: TextStyle?; public var hides: [CaptionHide]?; public var rewrites: [CaptionRewrite]? = nil; public var emphasis: [CaptionEmphasis]? = nil }
+public struct CaptionsSnap: Codable, Equatable, Sendable { public var style: TextStyle?; public var hides: [CaptionHide]?; public var rewrites: [CaptionRewrite]? = nil; public var emphasis: [CaptionEmphasis]? = nil; public var source: CaptionSource? = nil }
 public struct HistoryStep: Codable, Sendable { public var label: String; public var snap: Snapshot }
 public struct History: Codable, Sendable { public var past: [HistoryStep] = []; public var future: [HistoryStep] = [] }
 
@@ -325,7 +325,7 @@ public enum Store {
     let history = (try? read(History.self, file(name, "history.json"))) ?? History()
     var extra = ExtraWords()
     for s in project.edits.sources { if let w = try? read(Transcript.self, wordsFile(name, s.file)).words { extra.sources[s.id] = w } }
-    for o in project.edits.audioOverlays ?? [] { if let w = try? read(Transcript.self, wordsFile(name, o.file)).words { extra.overlays[o.file] = w } }
+    for o in project.edits.audioOverlays ?? [] { if let w = try? read(Transcript.self, wordsFile(name, o.recording)).words { extra.overlays[o.recording] = w } }
     return Loaded(project: project, animations: anims, words: words, history: history, extra: extra)
   }
 
@@ -387,7 +387,7 @@ public enum Store {
 
   static func snapshot(_ p: Project, _ a: AnimationFile) -> Snapshot {
     Snapshot(clips: p.edits.clips, sources: p.edits.sources, cuts: p.edits.cuts, deleted: p.edits.deleted, corrections: p.edits.corrections, animations: a.animations, audioOverlays: p.edits.audioOverlays ?? [],
-             captions: CaptionsSnap(style: p.edits.captionStyle, hides: p.edits.captionHides, rewrites: p.edits.captionRewrites, emphasis: p.edits.captionEmphasis))
+             captions: CaptionsSnap(style: p.edits.captionStyle, hides: p.edits.captionHides, rewrites: p.edits.captionRewrites, emphasis: p.edits.captionEmphasis, source: p.edits.captionSource))
   }
 
   // Reads the project, lets the edit change its EDL and its animations, and saves what changed. An edit that changes the
@@ -432,7 +432,7 @@ public enum Store {
       p.edits.clips = step.snap.clips; p.edits.sources = step.snap.sources; p.edits.cuts = step.snap.cuts
       p.edits.deleted = step.snap.deleted; p.edits.corrections = step.snap.corrections
       if let o = step.snap.audioOverlays { p.edits.audioOverlays = o.isEmpty ? nil : o }
-      if let c = step.snap.captions { p.edits.captionStyle = c.style; p.edits.captionHides = c.hides; p.edits.captionRewrites = c.rewrites; p.edits.captionEmphasis = c.emphasis }
+      if let c = step.snap.captions { p.edits.captionStyle = c.style; p.edits.captionHides = c.hides; p.edits.captionRewrites = c.rewrites; p.edits.captionEmphasis = c.emphasis; p.edits.captionSource = c.source }
       p.edits = canonical(p.edits, l.main)
       a.animations = step.snap.animations
       if p != l.project { p.rev += 1; try write(p, file(name, "project.json")) }
@@ -494,7 +494,10 @@ public enum Store {
     let m = try update(name) { p in
       if id == MAIN { p.main.file = new; p.main.origin = new }
       p.edits.sources = p.edits.sources.map { var x = $0; if x.file == old.file { x.file = new; x.origin = new }; return x }
-      p.edits.audioOverlays = p.edits.audioOverlays?.map { var x = $0; if x.file == old.file { x.file = new; x.origin = new }; return x }
+      // a layer playing reduce_echo's cleaned copy is linked to the new file as it was recorded: the echo is off again
+      p.edits.audioOverlays = p.edits.audioOverlays?.map { var x = $0
+        if x.file == old.file { x.file = new; x.origin = new; if x.echo != nil { x.gain = round3(x.gain / (x.echoBoost ?? 1)); x.echo = nil; x.echoBoost = nil } }
+        return x }
       return ["source": .string(id), "previous": .string(old.file), "file": .string(new), "seconds": .number(round3(seconds))]
     }
     try withLock(name) { movedFile(name, from: old.file, to: new) }

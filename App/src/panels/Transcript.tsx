@@ -2,10 +2,12 @@
 // paragraph with each paragraph's time. Click a word to put the playhead on it; drag across words, or Shift click, to
 // select them, then Cut (or Delete) and Uncut (Shift Delete) them through the engine's delete_words and restore_words;
 // the words of clips from other videos too, cut and brought back by their times (lib/words.ts), as in the Mac app.
+// Mute silences the selected words' sound without cutting them (mute_range): they are struck through like a cut, with a
+// speaker-off mark at the start of each muted run (Sankalp, 7 Dec 2026), and Unmute or Shift Delete brings their sound back.
 // Final view (the head's toggle, as in the Mac app) shows only what plays: no cut words, no words a new take says over,
 // and no paragraph left with nothing in it that plays. Off, the trimmed words show struck through, to bring back.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, CheckCircle, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette, CircleNotch, Waveform } from '@phosphor-icons/react';
+import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, CheckCircle, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette, CircleNotch, Waveform, SpeakerSlash, SpeakerHigh } from '@phosphor-icons/react';
 import { RetakeCard } from './RetakeCard';
 import { EditableTitle } from '../ui/EditableTitle';
 import { clipColour } from '../lib/clipColour';
@@ -17,7 +19,7 @@ import { AgentLogo } from '../ui/AgentLogos';
 import { editToOutput, timecode } from '../lib/time';
 import { seek, pause } from '../lib/player';
 import { overlayLength } from '../lib/types';
-import { allWords, cutWords, restoreWords, selectedWords, wordRange, type AnyWord } from '../lib/words';
+import { allWords, cutWords, restoreWords, muteWords, selectedWords, wordRange, type AnyWord } from '../lib/words';
 
 export function Transcript() {
   const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode, job, watchJob, agentFocus, reviewed, reviewStarted, claudeWorking, claudeDone, justIn } = useStore();
@@ -108,6 +110,9 @@ export function Transcript() {
   const selWords = selectedWords(project, paragraphs, selected);
   const anyCut = selWords.some((w) => w.cut);
   const anyKept = selWords.some((w) => !w.cut);
+  const anyMuted = selWords.some((w) => w.muted), anyLoud = selWords.some((w) => !w.cut && !w.muted);
+  // a muted word that starts a run of them (the word before it as they show is not muted) carries the run's one mark
+  const runStart = (id: number) => { const w = wordList.byId.get(id); return !!w?.muted && !wordList.list[w.pos - 1]?.muted; };
   // A word's pointer handlers, the reel's own video's and the other videos' alike: a press starts a selection (shift
   // extends it), a drag selects from the word it started on to the one under the pointer, and a click plays from the
   // word and selects it, so its menu comes up (Sankalp, 7 Dec 2026).
@@ -132,13 +137,15 @@ export function Transcript() {
   });
   const selClass = (id: number) => (sel.has(id) ? ' sel' : '') + (sel.has(id) && sel.has(id - 1) ? ' join-l' : '') + (sel.has(id) && sel.has(id + 1) ? ' join-r' : '');
   const groups = paragraphs.length ? paragraphs : [{ n: 0, firstWord: 0, lastWord: words.length - 1, start: words[0]?.s ?? 0, end: 0, clip: '' }];
+  // a clip of another video whose paragraphs have no words of its own: transcribed, and no speech heard in it
+  const silent = (clip: string) => { const mine = paragraphs.filter((g) => g.clip === clip); return mine.length > 0 && mine.every((g) => !!g.extra && g.extra.length === 0); };
   // What Claude works on, in the look Sankalp chose (Option B, karaoke, on dev/audit-looks.html, 6 Dec 2026), from the
   // same focus as the Mac app's TranscriptView: the paragraph it reads lights word by word as it reaches them, with what
   // it is doing in a tag above; work over nearly the whole reel (the audit of its sound) is a ripple through the script
   // with one tag at the top; a spot it listens to again is tinted, with a small moving wave after it; in a pass through
   // the reel the paragraphs it has not reached are greyed; and when it is done a green wash runs down the words.
   const working = new Set(agentFocus ? paragraphIds(paragraphs, agentFocus) : []);
-  const wide = isWide([...working], paragraphs.length);
+  const wide = isWide([...working], paragraphs.length, agentFocus, project.editDuration);
   const lit = new Set(wide ? [] : [...working].filter((n) => {
     const g = paragraphs.find((x) => x.n === n);
     return !!g && (!!g.extra || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut || pending.has(w.i)));
@@ -226,7 +233,14 @@ export function Transcript() {
             <span className="clip-head-meta">Clip {clip.id.replace(/^c/, '')}, {timecode(clip.in)} to {timecode(clip.out)} of the video, {(clip.out - clip.in).toFixed(1)} s long</span>
           </div>
         )}
-        {clip && !groups.some((g) => g.clip === clip.id) && (transcribing
+        {/* a video with no speech in it says so on a line of its own, at the time its clip starts (Sankalp, 7 Dec 2026) */}
+        {clip && silent(clip.id) && !transcribing && (
+          <div className="para silent">
+            <div className="para-time"><span className="para-time-label"><Clock size={12} weight="bold" />{timecode(editToOutput(project, clip.editStart) ?? clip.editStart)}</span></div>
+            <div className="para-body"><div className="note">No speech in this video</div></div>
+          </div>
+        )}
+        {clip && (!groups.some((g) => g.clip === clip.id) || (silent(clip.id) && transcribing)) && (transcribing
           ? <div className="note clip-empty transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">No words yet, its video is being transcribed</span></div>
           : <div className="note clip-empty">No words in this clip: its video has no speech, or no transcript yet.
               <button className="btn xs" disabled={busy} onClick={() => transcribe(clip.source === 'main' ? {} : { source: clip.source }, clip.source === 'main' ? 'transcribe' : 'transcribe_source')}><Waveform size={12} weight="bold" />Transcribe</button></div>)}
@@ -248,8 +262,8 @@ export function Transcript() {
                 const now = o !== null && playhead >= (editToOutput(project, w.s) ?? o) - 0.01 && playhead < (editToOutput(project, Math.max(w.s, w.e - 0.001)) ?? o) + 0.01;
                 if (finalView && o === null) return null;
                 const joinR = sel.has(id) && sel.has(id + 1);
-                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : '') + selClass(id) + (now && !sel.has(id) ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }}
-                  {...pick(id, o === null ? null : editToOutput(project, w.s) ?? o)}>{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}</span>;
+                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : wordList.byId.get(id)?.muted ? ' muted' : '') + selClass(id) + (now && !sel.has(id) ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }}
+                  {...pick(id, o === null ? null : editToOutput(project, w.s) ?? o)}>{o !== null && runStart(id) && <MuteMark />}{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}</span>;
               })}
               {!g.extra && words.slice(g.firstWord, g.lastWord + 1).map((w) => {
                 const take = takeOf(w.i);
@@ -274,13 +288,13 @@ export function Transcript() {
                 if (finalView && w.cut) return null; // Final view: what is cut takes no place
                 // a run of selected words is one blue band: the spaces between them blue too, no rounding where they join
                 const joinL = sel.has(w.i) && sel.has(w.i - 1), joinR = sel.has(w.i) && sel.has(w.i + 1);
-                const cls = ['word', w.cut ? (pending.has(w.i) ? 'pending' : 'cut') : '', sel.has(w.i) ? 'sel' : '', joinL ? 'join-l' : '', joinR ? 'join-r' : '', w.i === nowWord && !sel.has(w.i) ? 'now' : '',
+                const cls = ['word', w.cut ? (pending.has(w.i) ? 'pending' : 'cut') : wordList.byId.get(w.i)?.muted ? 'muted' : '', sel.has(w.i) ? 'sel' : '', joinL ? 'join-l' : '', joinR ? 'join-r' : '', w.i === nowWord && !sel.has(w.i) ? 'now' : '',
                   spot.has(w.i) ? 'listen' : ''].join(' ');
                 // its place in the paragraph, for the reading, and in the script, for the ripple and the wash
                 const place = lit.has(g.n) || flow ? { ['--k' as string]: w.i - g.firstWord, ['--i' as string]: w.i } : undefined;
                 return (
                   <span key={w.i}>
-                    <span className={cls} style={place} {...pick(w.i, outTimes[w.i] === null ? null : editToOutput(project, w.s) ?? outTimes[w.i])}>{w.w}</span>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}
+                    <span className={cls} style={place} {...pick(w.i, outTimes[w.i] === null ? null : editToOutput(project, w.s) ?? outTimes[w.i])}>{!w.cut && runStart(w.i) && <MuteMark />}{w.w}</span>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}
                   </span>
                 );
               })}
@@ -331,6 +345,8 @@ export function Transcript() {
             <div className="inner">
               {anyKept && <button className="btn" disabled={busy} onClick={async () => { await cutWords(run, project, paragraphs, selected); set({ selected: [] }); }}><Scissors size={14} weight="bold" />Cut</button>}
               {anyCut && <button className="btn" disabled={busy} onClick={async () => { await restoreWords(run, project, paragraphs, selected); set({ selected: [] }); }}><ArrowCounterClockwise size={14} weight="bold" />Uncut</button>}
+              {anyLoud && <button className="btn" disabled={busy} onClick={async () => { await muteWords(run, project, paragraphs, selected, true); set({ selected: [] }); }} title="Silence their sound without cutting them: the picture stays and the reel keeps its length, the voice layers still play"><SpeakerSlash size={14} weight="bold" />Mute</button>}
+              {anyMuted && <button className="btn" disabled={busy} onClick={async () => { await muteWords(run, project, paragraphs, selected, false); set({ selected: [] }); }} title="Bring their sound back (Shift Delete too)"><SpeakerHigh size={14} weight="bold" />Unmute</button>}
               {anyKept && !underTake && <button className="btn" disabled={busy} onClick={() => setRetake(selWords.filter((w) => !w.cut).map((w) => w.w).join(' '))}><Microphone size={14} weight="bold" />Record new audio</button>}
               {project && <button className="btn" onClick={() => { askClaude(wordsRef(project, selected, paragraphs)); set({ selected: [] }); }} title="Put these words in the message box, for Claude to work on"><AgentLogo id="claude" size={14} />Ask Claude</button>}
             </div>
@@ -340,6 +356,11 @@ export function Transcript() {
       {retake !== null && <RetakeCard words={retake} onClose={() => { setRetake(null); set({ selected: [] }); }} />}
     </div>
   );
+}
+
+/** The speaker-off mark before a run of muted words, inline, which tells them apart from cut ones (both are struck through). */
+function MuteMark() {
+  return <SpeakerSlash className="mute-mark" size={12} weight="fill" aria-label="Muted" />;
 }
 
 /** What Claude is doing, in a tinted pill above the paragraph it works on, as the Mac app's FocusTag: a spinner,

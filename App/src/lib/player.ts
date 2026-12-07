@@ -2,7 +2,7 @@
 // as the Mac app's AVFoundation composition skips them. Output time (the reel as it plays) drives everything; the
 // transcript and the timeline seek through here. The audio layers (voice layers and new takes) play with it, each part
 // where the engine places it (its pieces, the cuts taken out), and a new take mutes the video's own sound under it
-// (Sankalp, 6 Dec 2026: a recorded take was silent here). Music, captions burned in and looks are the export's job.
+// (Sankalp, 6 Dec 2026: a recorded take was silent here), as does a muted clip or stretch (the segment's mute). Music, captions burned in and looks are the export's job.
 import { mediaUrl } from './api';
 import { segmentAt } from './time';
 import { useStore } from './store';
@@ -33,7 +33,7 @@ function voiceFor(id: string, file: string): HTMLAudioElement {
 function syncOverlays(out: number, playing: boolean) {
   const p = project();
   if (!p) return;
-  let mute = false;
+  let mute = !!segmentAt(p, out)?.mute;
   const live = new Set<string>();
   for (const o of p.audioOverlays ?? []) {
     for (const pc of o.pieces ?? []) {

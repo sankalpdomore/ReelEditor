@@ -4,7 +4,7 @@
 // restores it, S splits at the playhead, the arrows step a frame (a second with Shift), Cmd Z and Shift Cmd Z undo
 // and redo, Escape closes App settings or lets go of the selection.
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from './lib/store';
+import { paneSizes, useStore } from './lib/store';
 import { onProjectChange } from './lib/api';
 import { TopBar } from './panels/TopBar';
 import { TabStrip } from './panels/TabStrip';
@@ -17,6 +17,7 @@ import { AppSettings } from './theme/AppSettings';
 import { toggle, step } from './lib/player';
 import { outputToEdit } from './lib/time';
 import { X } from '@phosphor-icons/react';
+import { SkTranscript, SkPreview, SkTimeline } from './panels/Skeleton';
 import { native } from './native';
 import { cutWords, restoreWords } from './lib/words';
 
@@ -55,7 +56,7 @@ export function App() {
     <div className="app">
       <TopBar />
       <TabStrip titles={titles} live={live} />
-      {s.project ? <Editor /> : s.front ? <div className="editor"><div className="zone" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{s.error ?? 'Opening...'}</div></div>
+      {s.project ? <Editor /> : s.front ? (s.error ? <div className="editor"><div className="zone" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{s.error}</div></div> : <Editor loading />)
         : <div className="editor"><div className="zone" style={{ flex: 1 }}><Welcome /></div><ChatSide /></div>}
       {s.settingsOpen && <AppSettings />}
     </div>
@@ -64,12 +65,12 @@ export function App() {
 
 // The chat on the right, with the divider before it that sets its width (double click for the usual 360), in the
 // editor and on Open a reel alike, where the agent can be asked to find a reel and open it. The top bar's Chat button
-// shows and hides it.
+// shows and hides it. Its width is the layout's own, as the other panels' sizes are.
 function ChatSide() {
   const chat = useStore((s) => s.chat);
-  const chatW = useStore((s) => s.chatW);
+  const chatW = useStore((s) => paneSizes(s.panes, s.layout).chatW);
   if (!chat) return null;
-  const setW = (w: number | null) => { useStore.getState().set({ chatW: w ?? 360 }); if (w) localStorage.setItem('chatW', String(w)); else localStorage.removeItem('chatW'); };
+  const setW = (w: number | null) => useStore.getState().setPane({ chatW: w ?? 0 }, w === null);
   const dragC = (e: React.PointerEvent) => {
     const x0 = e.clientX, w0 = chatW;
     const move = (m: PointerEvent) => setW(Math.max(300, Math.min(w0 - (m.clientX - x0), 560)));
@@ -80,29 +81,32 @@ function ChatSide() {
 }
 
 // The editor in its layout. Wide: the transcript and the video side by side, the timeline across the bottom. Tall: the
-// video full height on the right, the timeline under the transcript. Distraction free: only the video.
-function Editor() {
-  const { layout, error, set } = useStore();
-  const [videoW, setVideoW] = useState(() => Number(localStorage.getItem('videoW')) || 0);
-  const [tlH, setTlH] = useState(() => Number(localStorage.getItem('tlH')) || 300);
+// video full height on the right, the timeline under the transcript. Distraction free: only the video. A reel opens in
+// the layout for its video's shape (store.open), and each layout keeps the sizes its dividers were dragged to.
+function Editor({ loading = false }: { loading?: boolean }) {
+  const { layout, panes, setPane, error, set } = useStore();
+  const { videoW, tlH } = paneSizes(panes, layout);
+  const setVideoW = (w: number) => setPane({ videoW: w }), setTlH = (h: number) => setPane({ tlH: h });
   const box = useRef<HTMLDivElement>(null);
   const vw = videoW || Math.round((box.current?.clientWidth ?? 1200) * (layout === 'tall' ? 0.4 : 0.5));
 
   // A divider that drags: the one between the transcript and the video, and the one above the timeline.
   const dragV = (e: React.PointerEvent) => {
     const x0 = e.clientX, w0 = vw;
-    const move = (m: PointerEvent) => { const w = Math.max(320, Math.min(w0 - (m.clientX - x0), (box.current?.clientWidth ?? 1200) - 320)); setVideoW(w); localStorage.setItem('videoW', String(w)); };
+    const move = (m: PointerEvent) => { const w = Math.max(320, Math.min(w0 - (m.clientX - x0), (box.current?.clientWidth ?? 1200) - 320)); setVideoW(w); };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
   const dragH = (e: React.PointerEvent) => {
     const y0 = e.clientY, h0 = tlH;
-    const move = (m: PointerEvent) => { const h = Math.max(140, Math.min(h0 - (m.clientY - y0), (box.current?.clientHeight ?? 800) - 260)); setTlH(h); localStorage.setItem('tlH', String(h)); };
+    const move = (m: PointerEvent) => { const h = Math.max(140, Math.min(h0 - (m.clientY - y0), (box.current?.clientHeight ?? 800) - 260)); setTlH(h); };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };
-  const reset = (k: 'v' | 'h') => () => { if (k === 'v') { setVideoW(0); localStorage.removeItem('videoW'); } else { setTlH(300); localStorage.removeItem('tlH'); } };
+  const reset = (k: 'v' | 'h') => () => setPane(k === 'v' ? { videoW: 0 } : { tlH: 0 }, true);
 
+  // while a reel opens the same frame shows, each panel in its loading look, so nothing moves when it arrives
+  const Tr = loading ? SkTranscript : Transcript, Pv = loading ? SkPreview : Preview, Tl = loading ? SkTimeline : Timeline;
   const errorPill = error && (
     <div style={{ position: 'absolute', left: 16, bottom: 16, zIndex: 20 }}>
       <span className="error-pill">{error}<X size={12} weight="bold" style={{ cursor: 'pointer' }} onClick={() => set({ error: null })} /></span>
@@ -118,27 +122,27 @@ function Editor() {
     </div>
   );
 
-  if (layout === 'focus') return withChat(<Preview style={{ flex: 1 }} />);
+  if (layout === 'focus') return withChat(<Pv style={{ flex: 1 }} />);
   if (layout === 'tall') {
     return withChat(<>
       <div className="col" style={{ flex: 1 }}>
-        <Transcript />
+        <Tr />
         <div className="split-h" onPointerDown={dragH} onDoubleClick={reset('h')} />
-        <Timeline height={tlH} />
+        <Tl height={tlH} />
       </div>
       <div className="split-v" onPointerDown={dragV} onDoubleClick={reset('v')} />
-      <Preview style={{ flex: `0 0 ${vw}px`, width: vw }} /> {/* its own width, which the divider sets; .preview's flex 1 would split it half and half */}
+      <Pv style={{ flex: `0 0 ${vw}px`, width: vw }} /> {/* its own width, which the divider sets; .preview's flex 1 would split it half and half */}
     </>);
   }
   return withChat(
     <div className="col" style={{ flex: 1 }}>
       <div className="row" style={{ flex: 1 }}>
-        <Transcript />
+        <Tr />
         <div className="split-v" onPointerDown={dragV} onDoubleClick={reset('v')} />
-        <Preview style={{ flex: `0 0 ${vw}px`, width: vw }} /> {/* its own width, which the divider sets; .preview's flex 1 would split it half and half */}
+        <Pv style={{ flex: `0 0 ${vw}px`, width: vw }} /> {/* its own width, which the divider sets; .preview's flex 1 would split it half and half */}
       </div>
       <div className="split-h" onPointerDown={dragH} onDoubleClick={reset('h')} />
-      <Timeline height={tlH} />
+      <Tl height={tlH} />
     </div>
   );
 }

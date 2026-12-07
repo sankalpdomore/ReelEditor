@@ -11,12 +11,16 @@ import { existsSync } from 'node:fs';
 // reel-mcp built in MacApp/.build looks for them beside itself and does not find them, so every transcription failed
 // with no_transcriber (Sankalp, 6 Dec 2026): they are named here. The Electron app carries them in its Resources,
 // beside its reel-mcp, where it finds them itself.
-function helperScripts(): Record<string, string> {
+export function helperScripts(): Record<string, string> {
   const dir = path.resolve(import.meta.dirname, '../MacApp/Resources');
   const out: Record<string, string> = {};
   for (const [k, f] of [['REEL_WHISPERX_SCRIPT', 'transcribe_whisperx.py'], ['REEL_AUDIT_SCRIPT', 'audit_audio.py'], ['REEL_VAD_SCRIPT', 'speech_vad.py']]) {
     if (existsSync(path.join(dir, f))) out[k] = path.join(dir, f);
   }
+  // deep-filter for reduce_echo: npm run fetch:deep-filter puts it in build/engine. The packaged app has it beside reel-mcp,
+  // where the engine finds it on its own.
+  const df = path.resolve(import.meta.dirname, '../build/engine/deep-filter');
+  if (existsSync(df)) out.REEL_DEEP_FILTER = df;
   return out;
 }
 

@@ -4,15 +4,16 @@
 //   Clip (a clip on the Video or Audio lane): its name, its own sound, the title over it, its look and placement, a
 //     voice over on it, split and delete; and the reel's filter and speed, which cover every clip.
 //   Overlay (a block on the Voice lane, a voice over or a new take): its name, volume to 1000% with steps, matched to the
-//     voice around it, voice or sound effect, its bass and treble, its words, split, remove and a comment for Claude.
+//     voice around it, voice or sound effect, its echo reduced (Off, Gentle, Strong), its bass and treble, its words,
+//     split, remove and a comment for Claude.
 //   Voice (the Audio lane's name): all the voices' volume to 1000% and their bass and treble.
-//   Captions (the Captions lane's name or its words): burned in or not, where they are hidden, the style gallery and the
-//     style's controls.
+//   Captions (the Captions lane's name or its words): burned in or not, where its words come from (Auto, Clips or Voice
+//     over), where they are hidden, the style gallery and the style's controls.
 // Escape, the close button, or a click anywhere but the card or another layer puts it away.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { X, FilmStrip, Waveform, Microphone, SpeakerHigh, ClosedCaptioning, ArrowsSplit, Trash, ChatText, ChatCircleDots, Crosshair,
   Eye, EyeSlash, ArrowCounterClockwise, BookmarkSimple, TextAa, Palette, Rectangle, ArrowsOutCardinal, SlidersHorizontal, Swatches,
-  Sparkle, Aperture, Equalizer, TextT, CaretUp, CaretDown, UserFocus, SealCheck } from '@phosphor-icons/react';
+  Sparkle, Aperture, Equalizer, TextT, CaretUp, CaretDown, UserFocus, SealCheck, Waves, CircleNotch } from '@phosphor-icons/react';
 import { useStore } from '../lib/store';
 import { AgentLogo } from '../ui/AgentLogos';
 import { askClaude, layerRef } from '../lib/context';
@@ -26,6 +27,7 @@ import { Inset } from '../ui/Inset';
 import { Dropdown } from '../ui/Dropdown';
 import { overlayLength, type Clip, type AudioOverlay } from '../lib/types';
 import { selectedWords } from '../lib/words';
+import { voiceLayers, captionSourceLabel } from '../lib/captions';
 
 export type LayerCardAt = { kind: 'clip' | 'overlay' | 'voice' | 'captions'; id?: string; x: number; y: number };
 
@@ -273,6 +275,7 @@ function OverlayCard({ o, onClose }: { o: OverlayMore; onClose: () => void }) {
       {o.replaces
         ? <p className="note">A new take: the video's own sound is off under it, so only the new audio plays there.</p>
         : <div className="lc-group"><SwitchRow label="A voice (raised with the voice volume)" on={!o.sound} onChange={(on) => run('update_audio_overlay', { id: o.id, sound: !on })} /></div>}
+      <EchoSwitch o={o} />
       <Inset title="Tone" icon={<SlidersHorizontal size={14} weight="bold" />}>
         <ValueSlider label="Bass" min={-12} max={12} value={o.eq?.bass ?? 0} format={(v) => `${Math.round(v)} dB`} onCommit={(v) => run('update_audio_overlay', { id: o.id, bass: Math.round(v) })} />
         <ValueSlider label="Treble" min={-12} max={12} value={o.eq?.treble ?? 0} format={(v) => `${Math.round(v)} dB`} onCommit={(v) => run('update_audio_overlay', { id: o.id, treble: Math.round(v) })} />
@@ -300,6 +303,40 @@ function OverlayCard({ o, onClose }: { o: OverlayMore; onClose: () => void }) {
         </div>
       )}
     </>
+  );
+}
+
+type EchoLevel = 'off' | 'gentle' | 'strong';
+const ECHO: Record<EchoLevel, string> = {
+  off: 'The recording as it was.',
+  gentle: 'Up to 18 dB less room: the voice stays natural, with a little of the hall left.',
+  strong: 'All of the room taken out. It can sound a little dry between sentences.',
+};
+
+/** The echo of a voice recorded in a hall (reduce_echo, DeepFilterNet): Off, Gentle or Strong. The engine makes a cleaned
+ *  copy beside the recording, once, and raises the volume by what the cleaning took off, so it sounds as loud as before. */
+function EchoSwitch({ o }: { o: OverlayMore }) {
+  const run = useStore((s) => s.run);
+  const [working, setWorking] = useState<EchoLevel | null>(null);
+  const [matched, setMatched] = useState<{ id: string; level: EchoLevel; from: number; to: number } | null>(null);
+  const level: EchoLevel = o.echo ?? 'off';
+  const pick = async (l: EchoLevel) => {
+    if (working || l === level) return;
+    setWorking(l); setMatched(null);
+    try {
+      const r = await run('reduce_echo', { id: o.id, level: l });
+      if (r && typeof r.gain === 'number') setMatched({ id: o.id, level: l, from: r.gainBefore, to: r.gain });
+    } finally { setWorking(null); }
+  };
+  const shown = matched && matched.id === o.id && matched.level === level ? matched : null;
+  return (
+    <Inset title="Echo" icon={<Waves size={14} weight="bold" />}>
+      <Seg<EchoLevel> full value={working ?? level} onChange={(l) => void pick(l)}
+        items={[{ value: 'off', label: 'Off' }, { value: 'gentle', label: 'Gentle' }, { value: 'strong', label: 'Strong' }]} />
+      {working
+        ? <div className="transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">{working === 'off' ? 'Putting the recording back' : 'Reducing the echo, about a tenth of its length'}</span></div>
+        : <p className="note">{ECHO[level]}{shown && shown.to !== shown.from ? ` Volume matched: ${pct(shown.from)} to ${pct(shown.to)}.` : level !== 'off' && o.echoBoost && o.echoBoost !== 1 ? ` Its volume is raised by ${Math.round((o.echoBoost - 1) * 100)}% to keep it as loud.` : ''}</p>}
+    </Inset>
   );
 }
 
@@ -332,6 +369,38 @@ type Style = Record<string, any>;
 type Preset = { id: string; kind: string; name: string; looks: string };
 const WEIGHTS = [['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black']] as const;
 let presetsCache: Preset[] | null = null, fontsCache: string[] | null = null;
+
+/** Where the captions' words come from (set_caption_source): Auto, Clips or Voice over, and which voice layer when there
+ *  are more than one. Auto follows the voice over when the voice layers cover at least half of the reel. */
+function CaptionSourcePicker() {
+  const { project, run } = useStore();
+  if (!project) return null;
+  const src = project.captionSource;
+  const mode = src?.mode ?? 'auto';
+  const layers = voiceLayers(project);
+  const pct0 = (v: number) => `${Math.round(v * 100)}%`;
+  const note = mode === 'auto'
+    ? (src?.follows === 'voice' ? `Following the voice over (${captionSourceLabel(project)}): it covers ${pct0(src.cover)} of the reel, so the clips' own speech under it is left out.`
+      : layers.length ? `Every word heard: the voice layers cover ${pct0(src?.cover ?? 0)} of the reel, under half.` : 'Every word heard. With a voice over across most of the reel, the captions follow it.')
+    : mode === 'clips' ? "The clips' own speech and new takes only, no voice over words."
+    : !layers.length ? 'There is no voice layer yet, so there are no captions. Record or add a voice over, or pick Auto.'
+    : `The voice over's words only (${captionSourceLabel(project)}), as it is moved, cut or muted. The clips' speech under it is left out.`;
+  return (
+    <Inset title="Words from" icon={<Microphone size={14} weight="bold" />}>
+      <Seg<'auto' | 'clips' | 'voice'> full value={mode} onChange={(m) => { if (m !== mode) void run('set_caption_source', m === 'voice' && layers.length === 1 ? { mode: m, layer: layers[0].id } : { mode: m }); }}
+        items={[{ value: 'auto', label: 'Auto' }, { value: 'clips', label: 'Clips' }, { value: 'voice', label: 'Voice over' }]} />
+      {mode === 'voice' && layers.length > 1 && (
+        <div className="lc-steps">
+          {[{ id: null as string | null, label: 'All' }, ...layers.map((o) => ({ id: o.id as string | null, label: o.label }))].map((o) => {
+            const on = (src?.layer ?? null) === o.id;
+            return <button type="button" key={o.id ?? 'all'} className={'btn xs' + (on ? ' primary' : '')} onClick={() => run('set_caption_source', o.id ? { mode: 'voice', layer: o.id } : { mode: 'voice' })}>{on && <SealCheck size={12} weight="fill" />}{o.label}</button>;
+          })}
+        </div>
+      )}
+      <p className="note">{note}</p>
+    </Inset>
+  );
+}
 
 function CaptionsCard() {
   const { project, front, selected, range, playhead, run, paragraphs } = useStore();
@@ -369,6 +438,7 @@ function CaptionsCard() {
       <div className="lc-group">
         <SwitchRow label="Burned into the export" on={cs.burnIn} onChange={(on) => run('set_captions', { enabled: on })} />
       </div>
+      <CaptionSourcePicker />
       <Inset title="Hidden" icon={<EyeSlash size={14} weight="bold" />}>
         {cs.hides.length === 0 && <p className="note">Shown over the whole reel. Select words or a range, or put the playhead in a clip, to hide them there.</p>}
         {cs.hides.map((h) => (

@@ -39,14 +39,14 @@ export function TopBar() {
       </div>
       <div className="right">
         {import.meta.env.DEV && project && <SimulateMenu />}
-        {project && (
+        {front && ( // while a reel opens too, so its loading look can be switched like the editor (Sankalp, 7 Dec 2026)
           <Seg<Layout> value={layout} onChange={(v) => setSetting({ layout: v })} items={[
             { value: 'wide', label: 'Wide', icon: <Rows size={14} weight="bold" /> },
             { value: 'tall', label: 'Tall', icon: <Columns size={14} weight="bold" /> },
             { value: 'focus', label: 'Distraction free', icon: <CornersOut size={14} weight="bold" /> },
           ]} />
         )}
-        {(project || !front) && ( // in a reel, and on Open a reel, where the agent can find a reel and open it
+        {true && ( // in a reel, while one opens, and on Open a reel, where the agent can find a reel and open it
           <button className={'btn md' + (chat ? ' on' : '')} onClick={() => setSetting({ chat: !chat })} title={chat ? 'Close the chat with the agent' : 'Open the chat with the agent'}>
             <ChatCircleText size={16} weight="bold" /> Chat
           </button>
@@ -54,8 +54,8 @@ export function TopBar() {
         <button className={'btn md' + (settingsOpen ? ' on' : '')} onClick={() => set({ settingsOpen: !settingsOpen })} title="App settings: the appearance and the interface style">
           <Gear size={16} weight="bold" /> App settings
         </button>
-        {project && (
-          <button className="btn md primary" disabled={exporting} onClick={doExport} title="Export an MP4 with the Mac app's own renderer">
+        {front && (
+          <button className="btn md primary" disabled={exporting || !project} onClick={doExport} title="Export an MP4 with the Mac app's own renderer">
             <DownloadSimple size={16} weight="bold" /> {exporting ? 'Exporting...' : 'Export'}
           </button>
         )}

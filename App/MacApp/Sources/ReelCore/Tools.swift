@@ -88,15 +88,15 @@ public enum ReelState {
       "audioOverlays": .array((edl.audioOverlays ?? []).map { o in
         var j = JSON.from(o).object ?? [:]
         j["pieces"] = .array(overlayPieces(plan, o).map { ["fileIn": .number(round3($0.fileIn)), "fileOut": .number(round3($0.fileOut)), "outStart": .number(round3($0.outStart / speed))] })
-        j["words"] = .number(Double(l.extra.overlays[o.file]?.count ?? 0))
+        j["words"] = .number(Double(l.extra.overlays[o.recording]?.count ?? 0))
         return .object(j)
       }),
       "extraWords": .array(extraEditWords(plan, edl, l.extra).map { ["w": .string($0.w), "s": .number(round3($0.s)), "e": .number(round3($0.e)), "from": .string($0.from)] }),
       "sources": .array(([l.project.main] + edl.sources).map { JSON.from($0) }),
-      "cuts": .array(plan.cuts.map(r)), "keep": .array(plan.keep.map(r)),
+      "cuts": .array(plan.cuts.map(r)), "keep": .array(plan.keep.map(r)), "mutes": .array(mutedRanges(plan).map(r)),
       "rangeCuts": JSON.from(plan.rangeCuts), "deletedWords": JSON.from(edl.deleted), "corrections": JSON.from(edl.corrections),
       "segments": JSON.from(plan.segments),
-      "captions": .bool(flags.captions), "title": .bool(flags.title), "titleText": .string(edl.titleText ?? ""),
+      "captions": .bool(flags.captions), "captionSource": captionSourceJSON(plan, edl), "title": .bool(flags.title), "titleText": .string(edl.titleText ?? ""),
       "sections": JSON.from(edl.sections ?? []),
       "pendingWords": JSON.from(edl.pendingWords ?? []), "waitingCuts": .number(Double(edl.cuts.filter { $0.pending == true }.count + (edl.pendingWords?.count ?? 0))),
       "look": edl.look.map { JSON.from($0) } ?? .null, "filter": edl.filter.map { JSON.from($0) } ?? .null, "music": edl.music.map { JSON.from($0) } ?? .null, "musicFile": Compose.musicFile(edl).map { .string($0.path) } ?? .null,
@@ -445,12 +445,18 @@ let coreTools: [ReelTool] = [
   ReelTool(name: "mute_clip_audio", description: "Silences a clip's own sound in the preview and the export (muted true, the default), or brings it back (false). The picture is untouched, and its words leave the captions. Use it when an audio overlay carries the sound instead. Undoable.", inputSchema: obj(["project": projectArg, "clip": clipArg, "muted": ["type": "boolean", "default": true]], ["project", "clip"])) { i in
     try edit(i, "mute_clip_audio") { e, _, m in let r = try muteClipAudio(e, m, i["clip"]!.string!, i["muted"]?.bool ?? true); e = r.edl; return r.info }
   },
+  ReelTool(name: "mute_range", description: "Mutes a stretch of the reel without cutting it: from start to end (edit seconds, as get_words gives them) the clips' own sound is silent in the preview and the export, while the picture plays on, the reel keeps its length and the voice layers and music are still heard. Its words leave the captions. Works over any clips there, of the main video or the other videos, and stays with the picture when clips move or split. muted false brings the sound back over that stretch (the unmute). One undo step. Returns the clips it touched and every muted stretch now (mutes, edit seconds); get_project lists them as mutes.", inputSchema: obj([
+    "project": projectArg, "start": ["type": "number", "minimum": 0], "end": ["type": "number", "minimum": 0], "muted": ["type": "boolean", "default": true],
+  ], ["project", "start", "end"])) { i in
+    let muted = i["muted"]?.bool ?? true
+    return try edit(i, muted ? "mute_range" : "unmute_range") { e, _, m in let r = try muteRange(e, m, i["start"]!.double!, i["end"]!.double!, muted); e = r.edl; return r.info }
+  },
   ReelTool(name: "transcribe_source", description: "Gets the words of an added video (source, an id like s1 from get_project) or of an audio overlay (overlay, like o1), for the captions and the timeline. WhisperX runs in the background; get_status shows how far it is. With script (the exact words spoken) they are placed on the audio instead, which spells names right and is much faster. The project's own video is transcribed with transcribe.", inputSchema: obj(["project": projectArg, "source": ["type": "string", "pattern": "^s[0-9]{1,3}$"], "overlay": ["type": "string", "pattern": "^o[0-9]{1,3}$"], "script": ["type": "string", "maxLength": 6000], "wait": ["type": "boolean", "default": false]], ["project"])) { i in
     let n = try name(i)
     let l = try Store.load(n)
     let target: (file: String, what: String)
     if let s = i["source"]?.string { guard let src = l.project.edits.sources.first(where: { $0.id == s }) else { throw ToolError("not_found", "No source \(s)") }; target = (src.file, src.label) }
-    else if let o = i["overlay"]?.string { guard let ov = l.project.edits.audioOverlays?.first(where: { $0.id == o }) else { throw ToolError("not_found", "No audio overlay \(o)") }; target = (ov.file, ov.label) }
+    else if let o = i["overlay"]?.string { guard let ov = l.project.edits.audioOverlays?.first(where: { $0.id == o }) else { throw ToolError("not_found", "No audio overlay \(o)") }; target = (ov.recording, ov.label) }
     else { throw ToolError("invalid_input", "Give source (s1) or overlay (o1)") }
     let script = i["script"]?.string
     if i["wait"]?.bool == true { return ["project": .string(n), "words": .number(Double(try await Jobs.transcribeFile(n, file: target.file, script: script, what: target.what)))] }
@@ -464,6 +470,19 @@ let coreTools: [ReelTool] = [
   ReelTool(name: "redo", description: "Steps forward again after an undo.", inputSchema: obj(["project": projectArg], ["project"])) { i in
     let (m, label) = try Store.step(try name(i), undo: false)
     return result(m, ["step": label.map { .string($0) } ?? .null])
+  },
+  ReelTool(name: "set_caption_source", description: "Picks where the captions' words come from: auto (the default: the voice over when the voice layers cover at least half of the reel, else every word heard), clips (the clips' own speech and the new takes that say it again, no voice over words) or voice (the voice over's words only, following its timing as it is moved, cut or muted; layer picks one voice layer, like o1, else every voice layer). With voice, the clips' own speech under it (a stray Thank you.) leaves the captions. The caption style is unchanged. One undo step. Returns the source as get_project shows it (captionSource: mode, layer, follows, layers, cover).", inputSchema: obj([
+    "project": projectArg, "mode": ["type": "string", "enum": ["auto", "clips", "voice"]], "layer": ["type": "string", "pattern": "^o[0-9]{1,3}$"],
+  ], ["project", "mode"])) { i in
+    let mode = i["mode"]!.string!, layer = i["layer"]?.string
+    return try edit(i, "set_caption_source") { e, _, m in
+      if let layer {
+        guard mode == "voice" else { throw ToolError("invalid_input", "layer goes with mode voice") }
+        guard voiceLayers(e).contains(where: { $0.id == layer }) else { throw ToolError("not_found", "\(layer) is not a voice layer. The voice layers are \(voiceLayers(e).map(\.id).joined(separator: ", ").isEmpty ? "none" : voiceLayers(e).map(\.id).joined(separator: ", "))") }
+      }
+      e.captionSource = mode == "auto" ? nil : CaptionSource(mode: mode, layer: layer)
+      return ["captionSource": captionSourceJSON(buildPlan(e, m), e)]
+    }
   },
   ReelTool(name: "set_captions", description: "Turns the burned in captions on or off. A project with a transcript has them on until this says otherwise.", inputSchema: obj(["project": projectArg, "enabled": ["type": "boolean"]], ["project", "enabled"])) { i in
     try edit(i, "set_captions") { e, _, _ in e.export.captions = i["enabled"]!.bool!; return [:] }
@@ -698,7 +717,7 @@ let coreTools: [ReelTool] = [
 
 // Every tool: the Mac app's own, the ones ported from the web editor (ToolsWeb.swift) and the web editor's names for the
 // Mac tools that do the same thing (list_reels, get_timeline, import_video).
-public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools; return base + webAliases(base) }()
+public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools + echoTools; return base + webAliases(base) }()
 
 public let toolByName: [String: ReelTool] = Dictionary(uniqueKeysWithValues: reelTools.map { ($0.name, $0) })
 
@@ -744,4 +763,13 @@ func rulesAnswer(_ project: String?, _ dir: URL) -> [String: JSON] {
   let others = Store.names().filter { $0 != project && Rules.dir(for: $0).standardizedFileURL.path == path }
   return ["project": project.map { .string($0) } ?? .null, "folder": .string(dir.path), "books": .array(Rules.books(in: dir).map { .string($0.name) }),
           "sharedWith": .array(others.map { .string($0) })]
+}
+
+
+// The caption source as get_project shows it: the mode set (auto, clips or voice) and its layer, what it follows now
+// (all, clips or voice), the voice layers it follows and how much of the reel they cover (0 to 1).
+func captionSourceJSON(_ plan: Plan, _ edl: Edl) -> JSON {
+  let f = captionFrom(plan, edl)
+  return ["mode": .string(edl.captionSource?.mode ?? "auto"), "layer": edl.captionSource?.layer.map { .string($0) } ?? .null, "follows": .string(f.mode),
+          "layers": .array(f.layers.map { .string($0) }), "cover": .number(round3(f.cover))]
 }

@@ -2,6 +2,7 @@
 # Drives reel-mcp over stdio and checks every tool: results, the project file, schema rejection, undo and redo, exports
 # with ffprobe, sampled frames and audio levels. The media it uses are in tests/media, only ever read.
 #   swift build && python3 tests/mcp_test.py .build/debug/reel-mcp <scratch folder>
+import hashlib
 import json, os, re, shutil, subprocess, sys, time
 
 BIN, SCRATCH = sys.argv[1], sys.argv[2]
@@ -17,6 +18,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 env = dict(os.environ, REEL_EDITOR_HOME=HOME, REEL_EDITOR_NO_OPEN="1",
            REEL_WHISPERX_SCRIPT=os.path.join(REPO, "Resources", "transcribe_whisperx.py"), REEL_AUDIT_SCRIPT=os.path.join(REPO, "Resources", "audit_audio.py"), REEL_VAD_SCRIPT=os.path.join(REPO, "Resources", "speech_vad.py"), REEL_NO_TRASH="1", REEL_NO_DECIPHER="1",
            REEL_FIND_ROOTS=os.path.join(SCRATCH, "find-roots"))
+# Reduce echo runs DeepFilterNet's deep-filter, which npm run fetch:deep-filter puts in App/build/engine
+DEEP_FILTER = os.environ.get("REEL_DEEP_FILTER") or os.path.join(os.path.dirname(REPO), "build", "engine", "deep-filter")
+if os.path.exists(DEEP_FILTER): env["REEL_DEEP_FILTER"] = DEEP_FILTER
 proc = subprocess.Popen([BIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1)
 nid = 0
 results = []
@@ -988,6 +992,64 @@ check("a take over a cut is laid out in edit time, silence where the cut is", ov
 ok("edit_caption", {"project": R, "start": w4, "end": w6, "text": "Four, five, six."}, "a caption rewrite over the take's words")
 ln = " ".join(l["text"] for l in ok("get_caption_style", {"project": R, "lines": True}).get("lines", []))
 check("edit_caption over a take's words changes the take's captions", "Four, five, six." in ln and "and six" not in ln, ln)
+# Reduce echo (7 Dec 2026): a voice over recorded in a hall. Two words a second apart, with a long echo after each; the
+# cleaned copy goes beside the recording, the layer plays it louder by what the cleaning took off, and off puts it back.
+if os.path.exists(DEEP_FILTER):
+    l1 = say("Hello", os.path.join(SCRATCH, "hall-1.aiff")); say("there", os.path.join(SCRATCH, "hall-2.aiff"))
+    hall = os.path.join(SCRATCH, "hall voice.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(SCRATCH, "hall-1.aiff"), "-i", os.path.join(SCRATCH, "hall-2.aiff"), "-filter_complex",
+                    "[0]apad=pad_dur=1.2[a];[a][1]concat=n=2:v=0:a=1,aresample=48000,aecho=0.8:0.9:40|90|170|260|380:0.6|0.5|0.4|0.3|0.2,apad=pad_dur=1", "-ac", "1", hall], check=True)
+    before_hash = hashlib.sha256(open(hall, "rb").read()).hexdigest()
+    ho = ok("add_audio_overlay", {"project": R, "path": hall, "start": 0, "transcribe": False, "sound": False, "label": "Hall voice"}, "a voice over recorded in a hall").get("created")
+    g0 = next(o["gain"] for o in pj(R)["edits"]["audioOverlays"] if o["id"] == ho)
+    hw = ok("transcribe_source", {"project": R, "overlay": ho, "script": "Hello there", "wait": True}, "the hall voice's words").get("words", 0)
+    layer_words = lambda: next((o.get("words", 0) for o in ok("get_project", {"project": R}).get("audioOverlays", []) if o["id"] == ho), 0)
+    e1 = ok("reduce_echo", {"project": R, "id": ho, "level": "gentle"}, "reduce_echo gentle")
+    o1 = next(o for o in pj(R)["edits"]["audioOverlays"] if o["id"] == ho)
+    gentle = os.path.join(SCRATCH, "hall voice-echo-gentle.wav")
+    check("reduce_echo makes a cleaned copy beside the recording and the layer plays it", os.path.realpath(o1["file"]) == os.path.realpath(gentle) and os.path.exists(gentle) and os.path.realpath(o1.get("origin", "")) == os.path.realpath(hall) and o1.get("echo") == "gentle", o1)
+    check("the recording itself is not changed", hashlib.sha256(open(hall, "rb").read()).hexdigest() == before_hash)
+    check("the cleaned copy is as long as the recording", float(probe(gentle)["format"]["duration"]) >= float(probe(hall)["format"]["duration"]) - 0.01, (probe(gentle)["format"], probe(hall)["format"]))
+    tail = lambda f: volume(f, l1 + 0.15, 0.6)[0]
+    check("the copy has less echo after a word", tail(hall) - tail(gentle) > 6, (tail(hall), tail(gentle)))
+    check("its gain is raised by what the cleaning took off, so it sounds as loud as before", o1["gain"] >= g0 and o1.get("echoBoost", 0) >= 1 and abs(o1["gain"] - round(g0 * o1["echoBoost"], 3)) < 0.01 and e1.get("gainBefore") == g0, (o1, e1))
+    check("the layer keeps its words while it plays the cleaned copy", hw > 0 and layer_words() == hw, (hw, layer_words()))
+    made = os.path.getmtime(gentle)
+    ok("reduce_echo", {"project": R, "id": ho, "level": "strong"}, "reduce_echo strong")
+    o2 = next(o for o in pj(R)["edits"]["audioOverlays"] if o["id"] == ho)
+    strong = os.path.join(SCRATCH, "hall voice-echo-strong.wav")
+    check("strong plays its own copy, from the recording, its gain from the one before any cleaning", os.path.realpath(o2["file"]) == os.path.realpath(strong) and os.path.realpath(o2["origin"]) == os.path.realpath(hall) and abs(o2["gain"] - round(g0 * o2["echoBoost"], 3)) < 0.01, o2)
+    check("strong takes off more than gentle", tail(strong) <= tail(gentle) + 0.5, (tail(gentle), tail(strong)))
+    ok("reduce_echo", {"project": R, "id": ho, "level": "off"}, "reduce_echo off")
+    o3 = next(o for o in pj(R)["edits"]["audioOverlays"] if o["id"] == ho)
+    check("off plays the recording again with the gain it had", os.path.realpath(o3["file"]) == os.path.realpath(hall) and o3["gain"] == g0 and "echo" not in o3 and "echoBoost" not in o3, o3)
+    ok("undo", {"project": R}, "undo reduce_echo off")
+    check("undo brings the strong copy back", next(o for o in pj(R)["edits"]["audioOverlays"] if o["id"] == ho).get("echo") == "strong")
+    ok("reduce_echo", {"project": R, "id": ho, "level": "gentle"}, "reduce_echo gentle again")
+    check("the gentle copy made before is used again, not made twice", os.path.getmtime(gentle) == made)
+    bad("reduce_echo", {"project": R, "id": ho, "level": "loud"}, "invalid_input", "reduce_echo with a level it does not have")
+    bad("reduce_echo", {"project": R, "id": "o99", "level": "gentle"}, "not_found", "reduce_echo on no overlay")
+    # The caption source (7 Dec 2026): auto, the clips' speech, or the voice over's words alone.
+    cs = ok("get_project", {"project": R}).get("captionSource", {})
+    check("get_project shows the caption source, auto following the voice over only when it covers half the reel", cs.get("mode") == "auto" and cs.get("follows") == ("voice" if cs.get("cover", 0) >= 0.5 else "all") and ho in cs.get("layers", []), cs)
+    cap_text = lambda: " ".join(l["text"] for l in ok("get_caption_style", {"project": R, "lines": True}).get("lines", [])).lower()
+    every = cap_text()
+    v = ok("set_caption_source", {"project": R, "mode": "voice", "layer": ho}, "captions from the hall voice")
+    vt = cap_text()
+    check("voice captions show the voice over's words and none of the clips'", "hello" in vt and set(vt.replace(".", "").replace(",", "").split()) <= {"hello", "there"} and len(every) > len(vt), (vt, every))
+    check("set_caption_source returns what it follows", v.get("captionSource", {}).get("follows") == "voice" and v["captionSource"].get("layers") == [ho], v)
+    ok("set_caption_source", {"project": R, "mode": "clips"}, "captions from the clips")
+    ct = cap_text()
+    check("clips captions leave the voice over's words out", "hello" not in ct and len(ct) > 0, ct)
+    ok("undo", {"project": R}, "undo the clips caption source")
+    check("undo brings the voice over source back", ok("get_project", {"project": R})["captionSource"].get("mode") == "voice")
+    ok("set_caption_source", {"project": R, "mode": "auto"}, "captions back to auto")
+    check("auto shows every word heard again here", cap_text() == every or ok("get_project", {"project": R})["captionSource"]["follows"] == "voice")
+    bad("set_caption_source", {"project": R, "mode": "clips", "layer": ho}, "invalid_input", "a layer goes only with voice")
+    bad("set_caption_source", {"project": R, "mode": "voice", "layer": "o99"}, "not_found", "a voice layer that is not there")
+    ok("delete_audio_overlay", {"project": R, "id": ho}, "the hall voice off again")
+else:
+    print("SKIP reduce_echo: no deep-filter at", DEEP_FILTER)
 ok("delete_audio_overlay", {"project": R, "id": r3.get("created")}, "take the take off to record again over the rewrite")
 r4 = ok("replace_audio", {"project": R, "path": take, "start": 1.0, "end": w6, "script": "four five six", "wait": True}, "record again over the rewrite")
 check("a new take clears the caption rewrites inside it", r4.get("captionRewritesCleared") == 1 and not pj(R)["edits"].get("captionRewrites"), (r4, pj(R)["edits"].get("captionRewrites")))
@@ -1048,6 +1110,30 @@ check("voice gain 2 is about 6 dB louder", m2 > mean0 + 4, (mean0, m2))
 check("voice gain 10 is louder still than 4", m10 > m4 + 2, (m4, m10))
 check("the limiter holds the peaks at 200 and 1000 percent", x2 <= -0.5 and x10 <= -0.5, (x2, x10))
 ok("set_voice_gain", {"project": A, "gain": 1}, "audio: voice back")
+# Mute a stretch without cutting it (mute_range, 7 Dec 2026): the clip's own sound is silent there, the reel keeps its length,
+# the stretch stays with its picture through a split, unmute takes a piece out of it, and each is one undo step.
+len0 = ok("get_project", {"project": A})["editDuration"]
+mr = ok("mute_range", {"project": A, "start": 1, "end": 2.5}, "mute_range 1 to 2.5")
+gp = ok("get_project", {"project": A})
+check("mute_range keeps the reel's length and lists the muted stretch", gp["editDuration"] == len0 and gp.get("mutes") == [{"s": 1, "e": 2.5}] and mr.get("clips") == ["c1"], (gp.get("mutes"), mr))
+check("the plan's segment there is muted, the ones around it are not", [(round(g["outStart"], 2), round(g["outEnd"], 2), g.get("mute", False)) for g in gp["segments"]][:3] == [(0, 1, False), (1, 2.5, True), (2.5, round(len0, 2), False)], gp["segments"])
+export(A, path=f"{base}/muted-range.mp4")
+quiet, _ = volume(f"{base}/muted-range.mp4", 1.2, 1.1)
+loud_before, _ = volume(f"{base}/muted-range.mp4", 0.2, 0.6)
+loud_after, _ = volume(f"{base}/muted-range.mp4", 2.8, 0.8)
+check("the export is silent over the muted stretch and plays around it", quiet < -80 and loud_before > mean0 - 3 and loud_after > mean0 - 3, (quiet, loud_before, loud_after, mean0))
+check("the muted export is as long as the reel", abs(float(probe(f"{base}/muted-range.mp4")["format"]["duration"]) - len0) < 0.1)
+ok("split_clip", {"project": A, "at": 2}, "split inside the muted stretch")
+check("a split keeps the muted stretch over both clips", ok("get_project", {"project": A}).get("mutes") == [{"s": 1, "e": 2.5}], ok("get_project", {"project": A}).get("mutes"))
+ok("undo", {"project": A}, "undo the split")
+ok("mute_range", {"project": A, "start": 1.5, "end": 2, "muted": False}, "unmute a piece of it")
+check("unmute takes the piece out of the muted stretch", ok("get_project", {"project": A}).get("mutes") == [{"s": 1, "e": 1.5}, {"s": 2, "e": 2.5}], ok("get_project", {"project": A}).get("mutes"))
+ok("undo", {"project": A}, "undo the unmute")
+check("undo brings the whole stretch back", ok("get_project", {"project": A}).get("mutes") == [{"s": 1, "e": 2.5}])
+ok("undo", {"project": A}, "undo the mute")
+check("undo of the mute leaves nothing muted and no clips stored", ok("get_project", {"project": A}).get("mutes") == [] and pj(A)["edits"].get("clips") is None, pj(A)["edits"].get("clips"))
+bad("mute_range", {"project": A, "start": 2, "end": 2}, "invalid_range", "mute_range with no length")
+bad("mute_range", {"project": A, "start": 50, "end": 60}, "invalid_time", "mute_range past the end")
 ok("mute_clip_audio", {"project": A, "clip": "c1"}, "audio: mute the clip")
 ok("add_audio_overlay", {"project": A, "path": f"{MEDIA}/tone8k.m4a", "start": 0, "transcribe": False, "sound": False}, "audio: 8 kHz overlay")
 export(A, path=f"{base}/tone.mp4")

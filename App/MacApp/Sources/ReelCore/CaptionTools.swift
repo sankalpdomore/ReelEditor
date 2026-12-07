@@ -112,7 +112,7 @@ func heardWords(_ e: Edl, _ main: EdlMain, _ extra: ExtraWords, _ r: Range) -> [
   var bare = e; bare.captionRewrites = nil
   let plan = buildPlan(bare, main)
   let a = outputOf(plan, r.s), b = outputOf(plan, r.e)
-  return outputWords(plan, bare, main.words, extra).filter { let m = ($0.s + $0.e) / 2; return m >= a && m < b }
+  return outputWords(plan, bare, main.words, extra, captions: true).filter { let m = ($0.s + $0.e) / 2; return m >= a && m < b }
 }
 
 // The stretches merged where they meet or overlap, in order, each keeping the first id among those merged.
@@ -290,7 +290,7 @@ let captionTools: [ReelTool] = [
       // The caption words over the stretch now, in edit seconds, so the caller sees how the new words are timed.
       let plan = buildPlan(e, main)
       let a = outputOf(plan, r.s), b = outputOf(plan, r.e)
-      let shown = outputWords(plan, e, main.words, extra).filter { let m = ($0.s + $0.e) / 2; return m >= a && m < b }
+      let shown = outputWords(plan, e, main.words, extra, captions: true).filter { let m = ($0.s + $0.e) / 2; return m >= a && m < b }
       var out: [String: JSON] = ["rewrite": .string("r\(k)"), "start": .number(round3(r.s)), "end": .number(round3(r.e)), "text": .string(text),
                                  "heard": .string(heard.map(\.w).joined(separator: " ")), "rewrites": rewriteList(list),
                                  "captionWords": .array(shown.map { ["w": .string($0.w), "start": .number(round3(editOf(plan, $0.s))), "end": .number(round3(editOf(plan, $0.e)))] })]

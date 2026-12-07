@@ -12,8 +12,9 @@
     "build": "vite build && node scripts/build-electron.mjs",
     "typecheck": "tsc --noEmit -p .",
     "build:engine": "node scripts/build-engine.mjs",
+    "fetch:deep-filter": "node scripts/fetch-deep-filter.mjs",
     "app": "npm run build && electron .",
-    "dist": "npm run build && npm run build:engine && electron-builder --mac --dir"
+    "dist": "npm run build && npm run build:engine && npm run fetch:deep-filter && electron-builder --mac --dir"
   },
   "dependencies": {
     "express": "^5.3.0"
@@ -53,6 +54,10 @@
       {
         "from": "build/engine/reel-mcp",
         "to": "reel-mcp"
+      },
+      {
+        "from": "build/engine/deep-filter",
+        "to": "deep-filter"
       },
       {
         "from": "MacApp/Resources/transcribe_whisperx.py",

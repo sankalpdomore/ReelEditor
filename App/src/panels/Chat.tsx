@@ -1,18 +1,20 @@
 // Chat with Claude, the panel on the right as the Mac app has it (ChatPanel.swift): the account, model and effort, the
 // project's rule books, the conversation with Claude's tool steps, what this chat has used, and the message box.
-// In the browser copy it is laid out for reviewing the interface: it holds a sample conversation, and a message sent
-// here is added to it with a short note, since the chat is not connected to Claude yet (phase 5 of the app's plan).
+// A message runs a turn of Claude's on the reel in front (lib/agent.ts, server/chat.ts), sent with what is on screen and
+// the chips; while it works the send button is Stop, and with words in the box a clock that schedules the message to go
+// when Claude finishes (lib/chats.ts queue): the scheduled ones show as cards above the box, each with an X.
 import { useEffect, useRef, useState } from 'react';
 import { ChatCircleText, X, CaretDown, BookOpenText, ArrowsClockwise, FolderOpen, Paperclip,
-  ArrowUp, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa, Wrench, Waveform, CircleNotch, FilmStrip, ArrowsHorizontal, ClosedCaptioning } from '@phosphor-icons/react';
+  ArrowUp, Stop, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa, Wrench, Waveform, CircleNotch, FilmStrip, ArrowsHorizontal, ClosedCaptioning, Clock } from '@phosphor-icons/react';
 import { useStore, focusLabel } from '../lib/store';
 import { ListenWave } from './Transcript';
 import { UsageCard } from './UsageCard';
 import { ChatTabs } from './ChatTabs';
 import { getAccounts, type ClaudeAccount } from '../lib/api';
 import { AgentLogo } from '../ui/AgentLogos';
-import { useChats, activeChat, addRows, setChatAccount, timeNow, type ToolIcon } from '../lib/chats';
-import { useAsk, dropRef, withContext, type ChatRef } from '../lib/context';
+import { useChats, activeChat, addRows, setChatAccount, timeNow, queueMessage, unqueueMessage, type ToolIcon } from '../lib/chats';
+import { useAsk, dropRef, withContext, screenContext, type ChatRef } from '../lib/context';
+import { runTurn, stopTurn } from '../lib/agent';
 
 // The conversation as Canvas Studio's chat timeline draws it (DesignApp/MacApp/src/claude/Timeline.tsx): your
 // messages as bubbles on the right with your icon, then each of Claude's steps as a row on a rail (icon, name, detail,
@@ -120,8 +122,12 @@ export function Chat() {
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
   useEffect(() => { void getAccounts().then(setAccounts); }, []);
   const account = accounts.find((a) => a.id === tab.accountId) ?? accounts[0] ?? null;
-  const [model, setModel] = useState('claude-sonnet-5-5');
-  const [effort, setEffort] = useState('medium');
+  // the model and effort picked last, kept for the next launch
+  const [model, setModelState] = useState(() => localStorage.getItem('chatModel') ?? 'claude-sonnet-5-5');
+  const [effort, setEffortState] = useState(() => localStorage.getItem('chatEffort') ?? 'medium');
+  const setModel = (v: string) => { setModelState(v); localStorage.setItem('chatModel', v); };
+  const setEffort = (v: string) => { setEffortState(v); localStorage.setItem('chatEffort', v); };
+  const busy = useChats((s) => s.busy); // a turn runs, from this tab or another
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   // While Claude works from this chat, a last row with a spinner says what it is on, as the Mac app's chat does
@@ -138,12 +144,21 @@ export function Chat() {
     return () => window.removeEventListener('ask-claude', focus);
   }, []);
 
+  // this tab's scheduled messages, oldest first
+  const allQueue = useChats((s) => s.queue);
+  const queue = allQueue.filter((q) => q.tabId === tab.id);
   const send = () => {
     const text = draft.trim();
     if (!text) return;
-    // what goes to Claude once the chat is connected (Phase 5): the chips' words in front of the message
-    const sent = withContext(text, refs);
-    addRows([{ kind: 'you', text, refs: refs.map((r) => r.label), sent, t: timeNow() }, { kind: 'claude', text: 'The chat is not connected to Claude in this copy yet, so this one stays here.', t: timeNow() }]);
+    // what Claude gets: what is on screen, then the chips' words in front of the message
+    const sent = `[On screen: ${screenContext()}]\n` + withContext(text, refs);
+    const opts = { account: account?.id ?? null, model, effort };
+    // while Claude works (here or in another chat), or with messages already waiting, it waits its turn
+    if (busy || allQueue.length) queueMessage({ tabId: tab.id, text, refs: refs.map((r) => r.label), sent, ...opts });
+    else {
+      addRows([{ kind: 'you', text, refs: refs.map((r) => r.label), sent, t: timeNow() }]);
+      void runTurn(tab.id, sent, opts);
+    }
     setDraft('');
     useAsk.setState({ refs: [] });
   };
@@ -212,6 +227,21 @@ export function Chat() {
         </div>
       </div>
 
+      {/* the scheduled messages, as Canvas Studio's chat-queue: the first goes when Claude finishes, then the next */}
+      {queue.length > 0 && (
+        <div className="chat-queue">
+          {queue.map((q, i) => (
+            <div key={q.id} className="cq-item">
+              <Clock size={12} weight="bold" className="cq-icon" />
+              <div className="cq-text">
+                <div className="cq-label">{i === 0 && allQueue[0]?.id === q.id ? 'Scheduled · sends when Claude finishes' : `Scheduled · ${allQueue.findIndex((x) => x.id === q.id) + 1} in line`}</div>
+                <div className="cq-msg">{q.refs.length > 0 && <span className="cq-refs">{q.refs.map((l, j) => <span key={j} className="ask-chip sent">{l}</span>)}</span>}{q.text}</div>
+              </div>
+              <button className="btn ghost icon sm" title="Take it off the queue" onClick={() => unqueueMessage(q.id)}><X size={12} weight="bold" /></button>
+            </div>
+          ))}
+        </div>
+      )}
       {/* the usage card and the message box share one shell, as in Canvas Studio's chat */}
       <div className="composer-shell">
         <UsageCard email={account?.email} />
@@ -226,7 +256,11 @@ export function Chat() {
           <div className="composer-bar">
             <button className="uc-btn composer-attach" title="Attach images, PDFs, audio or video"><Paperclip size={14} weight="bold" /></button>
             <ModelEffortMenu accounts={accounts} account={account} setAccount={setChatAccount} model={model} effort={effort} setModel={setModel} setEffort={setEffort} />
-            <button className="send-btn" disabled={!draft.trim()} onClick={send} title="Send (Enter)"><ArrowUp size={14} weight="bold" /></button>
+            {busy && draft.trim()
+              ? <button className="send-btn queue" onClick={send} title={busy === tab.id ? 'Send when Claude finishes (Enter)' : 'Claude is working in another chat: send when it finishes (Enter)'}><Clock size={14} weight="bold" /></button>
+              : busy === tab.id
+                ? <button className="send-btn" onClick={() => void stopTurn()} title={queue.length ? 'Stop Claude: it stops what it is doing, and the next scheduled message goes' : 'Stop Claude: it stops what it is doing and keeps the conversation'}><Stop size={14} weight="fill" /></button>
+                : <button className="send-btn" disabled={!draft.trim()} onClick={send} title={busy ? 'Claude is working in another chat' : 'Send (Enter)'}><ArrowUp size={14} weight="bold" /></button>}
           </div>
         </div>
       </div>

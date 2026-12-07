@@ -3,11 +3,12 @@
 // project.words; the words of the other videos (get_words, edit seconds) follow them, numbered on from the last of them
 // in the order their paragraphs play. A selection holds these ids. Words of the other videos have no index for
 // delete_words, so a selection with any of them is cut and brought back by its times (cut_range, restore_range), as in
-// the Mac app's cutSelection and restoreSelection.
+// the Mac app's cutSelection and restoreSelection. Mute silences the selected words' sound without cutting them
+// (mute_range, by their times, any video's words alike); a muted word is one whose middle is in a muted stretch.
 import type { Paragraph, Project } from './types';
 import { editToOutput } from './time';
 
-export type AnyWord = { id: number; w: string; s: number; e: number; cut: boolean; extra: boolean; pos: number };
+export type AnyWord = { id: number; w: string; s: number; e: number; cut: boolean; muted: boolean; extra: boolean; pos: number };
 export type WordList = { list: AnyWord[]; byId: Map<number, AnyWord>; extraStart: Map<number, number>; mainCount: number };
 
 const memo = new WeakMap<Project, { paragraphs: Paragraph[]; out: WordList }>();
@@ -18,7 +19,7 @@ export function allWords(p: Project, paragraphs: Paragraph[]): WordList {
   if (hit && hit.paragraphs === paragraphs) return hit.out;
   const main = p.words ?? [], list: AnyWord[] = [], extraStart = new Map<number, number>(), seen = new Set<number>();
   let next = main.length;
-  const add = (w: Omit<AnyWord, 'pos'>) => list.push({ ...w, pos: list.length });
+  const add = (w: Omit<AnyWord, 'pos' | 'muted'>) => list.push({ ...w, muted: !w.cut && isMuted(p, w.s, w.e), pos: list.length });
   for (const g of paragraphs) {
     if (g.extra) {
       extraStart.set(g.n, next);
@@ -35,6 +36,12 @@ export function allWords(p: Project, paragraphs: Paragraph[]): WordList {
   const out = { list, byId: new Map(list.map((w) => [w.id, w])), extraStart, mainCount: main.length };
   memo.set(p, { paragraphs, out });
   return out;
+}
+
+/** Whether a word's sound is muted (not cut): its middle is in one of the reel's muted stretches, edit seconds. */
+export function isMuted(p: Project, s: number, e: number): boolean {
+  const mid = (s + e) / 2;
+  return (p.mutes ?? []).some((m) => mid >= m.s && mid < m.e);
 }
 
 /** The selected words, in the order they show. */
@@ -76,4 +83,12 @@ export async function restoreWords(run: Run, p: Project, paragraphs: Paragraph[]
   if (own.length) await run('restore_words', { indexes: own });
   // a range cut over them (one made on the timeline, or over another video's words) comes back too
   if (ws.some((w) => w.extra) || (p.rangeCuts ?? []).some((c) => c.e > span[0] && c.s < span[1])) await run('restore_range', { start: r3(span[0]), end: r3(span[1]) });
+  // and their sound, when it was muted (Shift Delete unmutes as it uncuts)
+  if (ws.some((w) => w.muted)) await run('mute_range', { start: r3(span[0]), end: r3(span[1]), muted: false });
+}
+
+/** Mutes the selected words' sound without cutting them, or brings it back (muted false): one mute_range over their span. */
+export async function muteWords(run: Run, p: Project, paragraphs: Paragraph[], ids: number[], muted: boolean) {
+  const span = wordsSpan(selectedWords(p, paragraphs, ids));
+  if (span) await run('mute_range', { start: r3(span[0]), end: r3(span[1]), muted });
 }

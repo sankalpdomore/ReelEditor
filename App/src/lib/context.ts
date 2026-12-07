@@ -94,6 +94,13 @@ function appState() {
   return o;
 }
 
+/** What is on screen, in front of each message to the chat's Claude, as the Mac app sends its screenContext: the reel
+ *  in front, the playhead, the clip under it and what is selected. */
+export function screenContext(): string {
+  const { tabs: _tabs, ...o } = appState();
+  return JSON.stringify(o);
+}
+
 let last = '', timer: ReturnType<typeof setTimeout> | undefined;
 function publish() {
   if (timer) return; // at most four times a second, once a second while it plays
