@@ -11,6 +11,8 @@ export type AudioOverlay = { id: string; label: string; file: string; start: num
   origin?: string; // the recording as it was added; with echo set, file is reduce_echo's cleaned copy of it
   echo?: 'gentle' | 'strong'; echoBoost?: number; // reduce_echo's level, and what it raised the gain by to keep the loudness
   pieces?: { fileIn: number; fileOut: number; outStart: number }[]; // where each part of it plays in the reel (output time), the cuts taken out
+  window?: import('./frames').FaceWindow; // a video shown with the reel: a split screen, a corner or floating window, or a face window (lib/frames.ts)
+  kind?: import('./frames').WindowKind; // which of them, as the engine names it
 };
 export type Project = {
   project: string; projectTitle: string; status: 'draft' | 'live'; rev: number; canUndo: boolean; canRedo: boolean;

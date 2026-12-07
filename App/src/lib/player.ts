@@ -5,6 +5,7 @@
 // (Sankalp, 6 Dec 2026: a recorded take was silent here), as does a muted clip or stretch (the segment's mute). Music, captions burned in and looks are the export's job.
 import { mediaUrl } from './api';
 import { segmentAt } from './time';
+import { windowHeard } from './frames';
 import { useStore } from './store';
 import type { Project, Segment } from './types';
 
@@ -28,27 +29,69 @@ function voiceFor(id: string, file: string): HTMLAudioElement {
   return a;
 }
 
+// One muted <video> for each split screen, corner or floating window, by its overlay's id: the preview draws its picture
+// on a canvas over the reel (lib/frames.ts, panels/Preview.tsx); its sound, when heard, is its <audio> above.
+const pictures = new Map<string, HTMLVideoElement>();
+function pictureFor(id: string, file: string): HTMLVideoElement {
+  let v = pictures.get(id);
+  if (v && v.dataset.file === file) return v;
+  v?.pause(); v?.remove();
+  v = document.createElement('video');
+  v.src = mediaUrl(file); v.muted = true; v.preload = 'auto'; v.playsInline = true;
+  v.dataset.file = file; v.dataset.window = id;
+  if (!shelf) { shelf = document.createElement('div'); shelf.hidden = true; shelf.className = 'overlay-audio'; document.body.appendChild(shelf); }
+  shelf.appendChild(v);
+  pictures.set(id, v);
+  return v;
+}
+/** The picture of a window's video, for the preview's canvas. */
+export function windowPicture(id: string): HTMLVideoElement | undefined { return pictures.get(id); }
+/** The <video> playing the reel's own picture. */
+export function mainPicture(): HTMLVideoElement | null { return video; }
+
 /** The audio layers at an output time: the ones under it play from where they are (kept in step within 0.2 s), the
- *  rest are quiet; the video's own sound is muted under a new take that says its words again. */
+ *  rest are quiet; the video's own sound is muted under a new take that says its words again. A window (split screen,
+ *  corner or floating) keeps the sound linear (Sankalp, 7 Dec 2026): its own sound plays only when it is the one heard
+ *  (sound video), the clips' own sound is muted under it for sound video, voice or none, and none silences the voice
+ *  layers too. Each window's picture is kept at its place, paused or playing. */
 function syncOverlays(out: number, playing: boolean) {
   const p = project();
   if (!p) return;
-  let mute = !!segmentAt(p, out)?.mute;
-  const live = new Set<string>();
+  let mute = !!segmentAt(p, out)?.mute, hush = false;
+  const sp = p.speed || 1;
+  const live = new Set<string>(), shown = new Set<string>();
+  // the playhead counts the reel before its speed (the segments' time), a piece's outStart after it (get_project): so a
+  // piece starts at outStart times the speed here, and runs as long as its part of the file (Sankalp's reel at 1.2x)
+  const inside = (pc: { fileIn: number; fileOut: number; outStart: number }) => out >= pc.outStart * sp && out < pc.outStart * sp + (pc.fileOut - pc.fileIn);
   for (const o of p.audioOverlays ?? []) {
+    const sound = o.window?.sound;
     for (const pc of o.pieces ?? []) {
-      if (out < pc.outStart || out >= pc.outStart + (pc.fileOut - pc.fileIn)) continue;
-      if (o.replaces) mute = true;
-      if (!playing) continue;
+      if (!inside(pc)) continue;
+      if (o.replaces || sound === 'video' || sound === 'voice' || sound === 'none') mute = true;
+      if (sound === 'none') hush = true;
+      const want = pc.fileIn + (out - pc.outStart * sp);
+      if (o.window) {
+        shown.add(o.id);
+        const v = pictureFor(o.id, o.file);
+        v.playbackRate = sp;
+        if (playing) { if (v.paused || Math.abs(v.currentTime - want) > 0.25) { v.currentTime = want; if (v.paused) void v.play().catch(() => {}); } }
+        else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - want) > 0.04) v.currentTime = want; }
+      }
+      if (!playing || !windowHeard(o)) continue;
       live.add(o.id);
       const a = voiceFor(o.id, o.file);
-      const want = pc.fileIn + (out - pc.outStart);
       a.volume = Math.max(0, Math.min(1, o.gain ?? 1));
-      a.playbackRate = p.speed || 1;
+      a.playbackRate = sp;
       if (a.paused || Math.abs(a.currentTime - want) > 0.2) { a.currentTime = want; if (a.paused) void a.play().catch(() => {}); }
     }
   }
-  for (const [id, a] of voices) if (!live.has(id) && !a.paused) a.pause();
+  for (const [id, a] of voices) {
+    if (!live.has(id) && !a.paused) a.pause();
+    // sound none: the voice layers are silent too while the window shows
+    const o = p.audioOverlays?.find((x) => x.id === id);
+    if (o && !o.window) a.muted = hush;
+  }
+  for (const [id, v] of pictures) if (!shown.has(id) && !v.paused) v.pause();
   if (video) video.muted = mute;
 }
 
@@ -121,6 +164,7 @@ export function play() {
 export function pause() {
   video?.pause();
   for (const a of voices.values()) a.pause();
+  for (const v of pictures.values()) v.pause();
   cancelAnimationFrame(raf);
   useStore.setState({ playing: false });
 }

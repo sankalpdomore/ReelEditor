@@ -89,6 +89,8 @@ public enum ReelState {
         var j = JSON.from(o).object ?? [:]
         j["pieces"] = .array(overlayPieces(plan, o).map { ["fileIn": .number(round3($0.fileIn)), "fileOut": .number(round3($0.fileOut)), "outStart": .number(round3($0.outStart / speed))] })
         j["words"] = .number(Double(l.extra.overlays[o.recording]?.count ?? 0))
+        // split, pip, float or face: a window's kind (Frames.swift); x of a window is its left edge, y its middle
+        if let k = Frames.kind(o) { j["kind"] = .string(k) }
         return .object(j)
       }),
       "extraWords": .array(extraEditWords(plan, edl, l.extra).map { ["w": .string($0.w), "s": .number(round3($0.s)), "e": .number(round3($0.e)), "from": .string($0.from)] }),
@@ -393,6 +395,14 @@ let coreTools: [ReelTool] = [
     "sound": ["type": "boolean"], "bass": ["type": "integer", "minimum": -12, "maximum": 12], "treble": ["type": "integer", "minimum": -12, "maximum": 12]], ["project", "id"])) { i in
     try edit(i, "update_audio_overlay") { e, _, m in e = try updateAudioOverlay(e, m, i["id"]!.string!, start: i["start"]?.double, inn: i["in"]?.double, out: i["out"]?.double, gain: i["gain"]?.double, label: i["label"]?.string,
                                                                            sound: i["sound"]?.bool, bass: i["bass"]?.double, treble: i["treble"]?.double).edl; return [:] }
+  },
+  ReelTool(name: "set_layer_volume", description: "Sets a whole voice layer's volume at once, every piece of it however many times it was split: layer is its name (like Voice 1, every overlay with that label), or ids lists the pieces, or all true takes every voice layer (a master; sound effects and face overlays are left out). gain (0 to 10, 1000 percent) is the layer's new volume: its loudest piece goes to it and the others keep their share, so the differences between pieces stay; scale multiplies every piece instead. A piece silenced at 0 stays at 0. One undo step. Returns each piece's gain, volumeBefore and volume.", inputSchema: obj([
+    "project": projectArg, "layer": ["type": "string", "minLength": 1, "maxLength": 80], "ids": ["type": "array", "items": ["type": "string", "pattern": "^o[0-9]{1,3}$"], "maxItems": 500],
+    "all": ["type": "boolean"], "gain": ["type": "number", "minimum": 0, "maximum": 10], "scale": ["type": "number", "minimum": 0, "maximum": 100]], ["project"])) { i in
+    try edit(i, "set_layer_volume") { e, _, _ in
+      let r = try setLayerVolume(e, ids: i["ids"]?.array?.compactMap(\.string), label: i["layer"]?.string, all: i["all"]?.bool ?? false, gain: i["gain"]?.double, scale: i["scale"]?.double)
+      e = r.edl; return r.info
+    }
   },
   ReelTool(name: "match_overlay_volume", description: "Sets an audio or face overlay's gain so its speech is as loud as the video's own voice around it: both measured over speech only, the video read up to 10 seconds before and after the overlay (or under it when there is nothing either side). Use it when Sankalp says a voice over or new take is quieter or louder than the rest. The gain stays within 0 to 10; short says how many dB were still missing at that limit. Undoable. Returns gainBefore, gain, videoLevelDb, overlayLevelDb (at its old gain) and overlayLevelAfterDb.", inputSchema: obj(["project": projectArg, "id": ["type": "string", "pattern": "^o[0-9]{1,3}$"]], ["project", "id"])) { i in
     let n = try name(i), id = i["id"]!.string!
@@ -717,7 +727,7 @@ let coreTools: [ReelTool] = [
 
 // Every tool: the Mac app's own, the ones ported from the web editor (ToolsWeb.swift) and the web editor's names for the
 // Mac tools that do the same thing (list_reels, get_timeline, import_video).
-public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools + echoTools; return base + webAliases(base) }()
+public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools + echoTools + frameTools; return base + webAliases(base) }()
 
 public let toolByName: [String: ReelTool] = Dictionary(uniqueKeysWithValues: reelTools.map { ($0.name, $0) })
 

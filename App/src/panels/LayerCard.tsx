@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { X, FilmStrip, Waveform, Microphone, SpeakerHigh, ClosedCaptioning, ArrowsSplit, Trash, ChatText, ChatCircleDots, Crosshair,
   Eye, EyeSlash, ArrowCounterClockwise, BookmarkSimple, TextAa, Palette, Rectangle, ArrowsOutCardinal, SlidersHorizontal, Swatches,
   Sparkle, Aperture, Equalizer, TextT, CaretUp, CaretDown, UserFocus, SealCheck, Waves, CircleNotch } from '@phosphor-icons/react';
-import { useStore } from '../lib/store';
+import { lockReason, useStore } from '../lib/store';
 import { AgentLogo } from '../ui/AgentLogos';
 import { askClaude, layerRef } from '../lib/context';
 import { tool } from '../lib/api';
@@ -28,8 +28,13 @@ import { Dropdown } from '../ui/Dropdown';
 import { overlayLength, type Clip, type AudioOverlay } from '../lib/types';
 import { selectedWords } from '../lib/words';
 import { voiceLayers, captionSourceLabel } from '../lib/captions';
+import { CaptionTile } from '../ui/CaptionTile';
+import { voiceLayerGroups, volumeOf } from '../lib/layers';
+import { KIND_NAME, windowKind, type CropFocus, type WindowKind } from '../lib/frames';
+import { SquareSplitVertical, PictureInPicture, Square } from '@phosphor-icons/react';
 
-export type LayerCardAt = { kind: 'clip' | 'overlay' | 'voice' | 'captions'; id?: string; x: number; y: number };
+// voices: the Voice lane's name, every voice layer's volume at once; pieces: overlays picked with Cmd or Shift click (ids)
+export type LayerCardAt = { kind: 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces'; id?: string; ids?: string[]; x: number; y: number };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -63,32 +68,38 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
 
   const width = at.kind === 'captions' ? 420 : 380;
   const left = Math.min(Math.max(16, at.x - width / 2), window.innerWidth - width - 16);
-  const room = Math.max(160, at.y - 24);
-  // above the click as in the Mac app; at most 60% of the window high, its controls scrolling past that
-  const maxHeight = Math.min(room, window.innerHeight * 0.6);
+  // at most half the window high, its controls scrolling past that, its bottom 100px above the window's bottom
+  // (Sankalp, 7 Dec 2026)
+  const maxHeight = window.innerHeight * 0.5;
   const clip = at.kind === 'clip' ? project.clips.find((c) => c.id === at.id) : undefined;
   const ov = at.kind === 'overlay' ? project.audioOverlays?.find((o) => o.id === at.id) : undefined;
+  const wk = ov ? windowKind(ov) : null;
   const title: [string, ReactNode] =
-    at.kind === 'clip' ? [clip ? `Clip ${clip.id.replace(/^c/, '')}, ${clipName(clip)}` : 'Clip', <FilmStrip size={16} weight="bold" />]
+    wk && ov ? [`${KIND_NAME[wk]}, ${ov.label}`, wk === 'split' ? <SquareSplitVertical size={16} weight="bold" /> : wk === 'pip' ? <PictureInPicture size={16} weight="bold" /> : <Square size={16} weight="bold" />]
+    : at.kind === 'clip' ? [clip ? `Clip ${clip.id.replace(/^c/, '')}, ${clipName(clip)}` : 'Clip', <FilmStrip size={16} weight="bold" />]
     : at.kind === 'overlay' ? [ov ? `${ov.replaces ? 'New audio' : ov.sound ? 'Sound' : 'Voice over'}, ${ov.replaces ? 'over the video' : ov.label}` : 'Layer', ov?.replaces ? <Waveform size={16} weight="bold" /> : <Microphone size={16} weight="bold" />]
     : at.kind === 'voice' ? ['Voice', <SpeakerHigh size={16} weight="bold" />]
+    : at.kind === 'voices' ? [voiceLayerGroups(project).length === 1 ? voiceLayerGroups(project)[0].label : 'Voice layers', <Microphone size={16} weight="bold" />]
+    : at.kind === 'pieces' ? [`${at.ids?.length ?? 0} voice pieces`, <Microphone size={16} weight="bold" />]
     : ['Captions', <ClosedCaptioning size={16} weight="bold" />];
   // while Claude edits, a new take is transcribed or a simulation runs, the edits wait: the controls show, greyed
   const locked = !!takeWaiting || claudeWorking || !!sim;
 
   return (
     <div ref={box} className="card layer-card" role="dialog" aria-label={title[0]}
-      style={{ left, width, top: Math.max(16, at.y - 12 - (h || 0)), visibility: h ? 'visible' : 'hidden' }}>
+      style={{ left, width, top: Math.max(16, window.innerHeight - 100 - (h || 0)), visibility: h ? 'visible' : 'hidden' }}>
       <div className="lc-head">{title[1]}<span className="lc-title">{title[0]}</span>
         {/* this block in the message box, for Claude to work on (Sankalp, 6 Dec 2026) */}
-        <button className="btn ghost sm ask-btn" onClick={() => { askClaude(layerRef(project, at.kind, at.id)); onClose(); }} title="Put this in the message box, for Claude to work on"><AgentLogo id="claude" size={12} />Ask Claude</button>
+        <button className="btn ghost sm ask-btn" onClick={() => { askClaude(layerRef(project, at.kind, at.id, undefined, at.ids)); onClose(); }} title="Put this in the message box, for Claude to work on"><AgentLogo id="claude" size={12} />Ask Claude</button>
         <button className="btn ghost icon sm" onClick={onClose} title="Close (Escape)"><X size={14} weight="bold" /></button>
       </div>
-      <fieldset className="lc-body" disabled={locked} style={{ maxHeight: maxHeight - 49 }}>
-        {locked && <p className="note">Your edits wait while {claudeWorking ? 'Claude edits this reel' : sim ? 'the simulation runs' : "the new take's words are transcribed"}.</p>}
+      <fieldset className="lc-body" disabled={locked} title={locked ? lockReason({ claudeWorking, sim, takeWaiting }) ?? undefined : undefined} style={{ maxHeight: maxHeight - 49 }}>
+        {locked && <p className="note lc-locked">{lockReason({ claudeWorking, sim, takeWaiting })}.</p>}
         {at.kind === 'clip' && (clip ? <ClipCard c={clip} onClose={onClose} onRecord={onRecord} /> : <p className="note">This clip is gone.</p>)}
-        {at.kind === 'overlay' && (ov ? <OverlayCard o={ov} onClose={onClose} /> : <p className="note">This layer is gone.</p>)}
+        {at.kind === 'overlay' && (ov ? (wk ? <WindowCard o={ov} kind={wk} onClose={onClose} /> : <OverlayCard o={ov} onClose={onClose} />) : <p className="note">This layer is gone.</p>)}
         {at.kind === 'voice' && <VoiceCardBody />}
+        {at.kind === 'voices' && <LayerVolumeCard />}
+        {at.kind === 'pieces' && <LayerVolumeCard ids={at.ids ?? []} />}
         {at.kind === 'captions' && <CaptionsCard />}
       </fieldset>
     </div>
@@ -252,6 +263,7 @@ function OverlayCard({ o, onClose }: { o: OverlayMore; onClose: () => void }) {
   const edit = playheadEdit(project, playhead);
   const inside = edit > o.start + 0.01 && edit < end - 0.01;
   const gain = (g: number) => run('update_audio_overlay', { id: o.id, gain: r2(g) });
+  const layer = voiceLayerGroups(project).find((l) => l.pieces.some((x) => x.id === o.id));
   const send = async () => {
     const t = note.trim();
     if (!t) return;
@@ -266,6 +278,11 @@ function OverlayCard({ o, onClose }: { o: OverlayMore; onClose: () => void }) {
       <div className="lc-stack">
         <ValueSlider label="Volume" min={0} max={10} step={0.05} value={o.gain} format={pct} onCommit={gain} />
         <Steps values={[0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]} value={o.gain} onPick={gain} />
+        {/* a piece of a layer split in many: the whole layer's volume too, every piece of it at once */}
+        {layer && layer.pieces.length > 1 && (
+          <ValueSlider label={`Whole layer, ${layer.pieces.length} pieces`} min={0} max={10} step={0.05} value={layer.volume} format={pct}
+            onCommit={(v) => run('set_layer_volume', { ids: layer.pieces.map((x) => x.id), gain: r2(v) })} />
+        )}
         {o.gain > 1 && <p className="note">Above 100% a limiter holds the peaks, so it gets louder without crackling. The browser preview plays it at 100% at most.</p>}
         <button type="button" className="btn xs lc-wide" onClick={() => run('match_overlay_volume', { id: o.id })} title="Sets its volume so its speech is as loud as the video's own voice around it">
           <Equalizer size={12} weight="bold" />Match the voice around it</button>
@@ -304,6 +321,112 @@ function OverlayCard({ o, onClose }: { o: OverlayMore; onClose: () => void }) {
       )}
     </>
   );
+}
+
+// ------------------------------------------------------------------------------------------------ Window
+
+// A split screen, corner window (picture in picture) or floating window (Sankalp, 7 Dec 2026): what it is (convert
+// between them), the one sound heard while it shows, its layout or its shape, size, place and motion, its crop, and split
+// and remove. Each change is one undo step through the engine's tools (Frames.swift).
+const SOUNDS = [{ value: 'reel', label: 'Reel' }, { value: 'video', label: 'This video' }, { value: 'voice', label: 'Voice only' }, { value: 'none', label: 'None' }];
+const SHAPES = [{ value: '1:1', label: '1:1' }, { value: '4:5', label: '4:5' }, { value: '16:9', label: '16:9' }, { value: '9:16', label: '9:16' }, { value: 'video', label: 'Video' }];
+const SHAPE_RATIO: Record<string, number> = { '1:1': 1, '4:5': 1.25, '16:9': 0.5625, '9:16': 1.778 };
+const MOTIONS = [['none', 'Still'], ['drift', 'Drift'], ['corners', 'Corners'], ['slide_in', 'Slide in'], ['slide_out', 'Slide out'], ['slide_in_out', 'In and out']] as const;
+
+function CropControls({ focus, onCommit }: { focus?: CropFocus; onCommit: (f: CropFocus) => void }) {
+  const f = focus ?? { x: 0.5, y: 0.5, zoom: 1 };
+  return (
+    <>
+      <ValueSlider label="Across" min={0} max={1} step={0.01} value={f.x} format={pct} onCommit={(x) => onCommit({ ...f, x: r2(x) })} />
+      <ValueSlider label="Down" min={0} max={1} step={0.01} value={f.y} format={pct} onCommit={(y) => onCommit({ ...f, y: r2(y) })} />
+      <ValueSlider label="Zoom" min={1} max={4} step={0.05} value={f.zoom} format={pct} onCommit={(zoom) => onCommit({ ...f, zoom: r2(zoom) })} />
+    </>
+  );
+}
+
+function WindowCard({ o, kind, onClose }: { o: OverlayMore; kind: WindowKind; onClose: () => void }) {
+  const { project, playhead, run } = useStore();
+  if (!project || !o.window) return null;
+  const w = o.window, sp = w.split;
+  const end = o.start + overlayLength(o);
+  const edit = playheadEdit(project, playhead);
+  const inside = edit > o.start + 0.01 && edit < end - 0.01;
+  const set = (args: Record<string, unknown>) => run(kind === 'split' ? 'update_split_screen' : 'update_floating_window', { id: o.id, ...args });
+  const shape = w.ratio === undefined ? 'video' : Object.entries(SHAPE_RATIO).find(([, r]) => Math.abs(r - w.ratio!) < 0.002)?.[0] ?? 'free';
+  const motion = w.motion ?? 'none';
+  return (
+    <>
+      <p className="note">{short(o.start)} to {short(end)}, from {o.file.split('/').pop()}</p>
+      <NameField value={o.label} onSave={(label) => set({ label })} />
+      <Field label="Show it as">
+        <Seg full items={[{ value: 'split', label: 'Split screen' }, { value: 'pip', label: 'Corner' }, { value: 'float', label: 'Floating' }]} value={kind === 'face' ? '' : kind}
+          onChange={(to) => run('convert_window_layout', { id: o.id, to })} />
+      </Field>
+      <Field label="Sound while it shows">
+        <Seg full items={SOUNDS} value={w.sound ?? ''} onChange={(sound) => set({ sound })} />
+      </Field>
+      <p className="note">{w.sound === 'video' ? "This video's sound plays; the clips' own sound is off under it." : w.sound === 'voice' ? 'Only the voice layers play; both videos are silent.' : w.sound === 'none' ? 'Silent, the voice layers too.' : w.sound === 'reel' ? "The reel's own sound plays on; this video is silent." : 'Its sound plays over the clips\' own.'}</p>
+      {kind === 'split' && sp ? (
+        <>
+          <Field label="Layout">
+            <Seg full items={[{ value: 'stack', label: 'Top and bottom' }, { value: 'side', label: 'Side by side' }]} value={sp.layout} onChange={(layout) => set({ layout })} />
+          </Field>
+          <Field label="This video">
+            <Seg full items={(sp.layout === 'side' ? ['left', 'right'] : ['top', 'bottom']).map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) }))} value={sp.at} onChange={(at) => set({ at })} />
+          </Field>
+          <ValueSlider label={sp.layout === 'side' ? 'Left share' : 'Top share'} min={0.2} max={0.8} step={0.05} value={sp.ratio} format={pct} onCommit={(ratio) => set({ ratio: r2(ratio) })} />
+          <Steps values={[0.4, 0.5, 0.6]} value={sp.ratio} onPick={(ratio) => set({ ratio })} />
+          <ValueSlider label="Line between them" min={0} max={60} step={2} value={sp.gap ?? 0} format={(v) => (v ? `${Math.round(v)} px` : 'None')} onCommit={(gap) => set({ gap: Math.round(gap) })} />
+          {(sp.gap ?? 0) > 0 && <Colour label="Line colour" value={sp.line ?? '#000000'} onChange={(line) => set({ line })} />}
+          <Field label="Captions">
+            <Seg full items={[{ value: 'keep', label: 'As styled' }, { value: 'seam', label: 'On the line' }, { value: 'bottom', label: 'Bottom' }]} value={sp.captions ?? 'keep'} onChange={(captions) => set({ captions })} />
+          </Field>
+          <Inset title="This video's crop" icon={<Crosshair size={14} weight="bold" />}><CropControls focus={w.focus} onCommit={(focus) => set({ focus })} /></Inset>
+          <Inset title="The reel's picture crop" icon={<Crosshair size={14} weight="bold" />}><CropControls focus={sp.main} onCommit={(main_focus) => set({ main_focus })} /></Inset>
+        </>
+      ) : (
+        <>
+          <Field label="Shape">
+            <Seg full items={SHAPES} value={shape} onChange={(v) => set({ shape: v })} />
+          </Field>
+          <ValueSlider label="Size" min={0.1} max={1} step={0.01} value={w.w} format={pct} onCommit={(size) => set({ size: r2(size) })} />
+          <Field label="Corner">
+            <Seg full items={[{ value: 'tl', label: 'Top left' }, { value: 'tr', label: 'Top right' }, { value: 'bl', label: 'Bottom left' }, { value: 'br', label: 'Bottom right' }]} value={w.corner ?? ''} onChange={(corner) => set({ corner })} />
+          </Field>
+          <Field label="Motion">
+            <Dropdown value={motion === 'path' ? 'path' : motion} onChange={(v: string) => set({ motion: v })}
+              options={[...MOTIONS.map(([value, label]) => ({ value, label })), ...(motion === 'path' ? [{ value: 'path', label: `Keyframes, ${w.moves?.length ?? 0} moves` }] : [])]} />
+          </Field>
+          {(w.moves?.length ?? 0) > 0 && (
+            <Field label="Easing">
+              <Seg full items={[{ value: 'smooth', label: 'Smooth' }, { value: 'linear', label: 'Linear' }, { value: 'in', label: 'In' }, { value: 'out', label: 'Out' }]}
+                value={w.moves?.[0]?.ease ?? 'smooth'} onChange={(ease) => set(motion === 'path'
+                  ? { keyframes: keyframesOf(w, overlayLength(o)).map((k) => ({ ...k, ease })) } : { ease })} />
+            </Field>
+          )}
+          <ValueSlider label="Corners" min={0} max={200} step={2} value={w.radius ?? 40} format={(v) => `${Math.round(v)} px`} onCommit={(radius) => set({ radius: Math.round(radius) })} />
+          <div className="lc-group">
+            <SwitchRow label="Border" on={w.border !== false} onChange={(border) => set({ border })} />
+            <SwitchRow label="Shadow" on={w.shadow !== false} onChange={(shadow) => set({ shadow })} />
+          </div>
+          <Inset title="Crop" icon={<Crosshair size={14} weight="bold" />}><CropControls focus={w.focus} onCommit={(focus) => set({ focus })} /></Inset>
+        </>
+      )}
+      <div className="lc-actions">
+        <button type="button" className="btn xs" disabled={!inside} onClick={() => run('split_overlay', { id: o.id, at: r3(edit) })} title={inside ? 'Split it at the playhead' : 'Put the playhead inside it to split it there'}><ArrowsSplit size={12} weight="bold" />Split</button>
+        <span className="grow" />
+        <button type="button" className="btn xs" onClick={async () => { await run('remove_split_screen', { id: o.id }); onClose(); }} title="Take it off the reel. Undo brings it back"><Trash size={12} weight="bold" />Remove</button>
+      </div>
+    </>
+  );
+}
+
+/** A window's moves as keyframes again (its middle and width at times into it), to change their easing together. */
+function keyframesOf(w: NonNullable<OverlayMore['window']>, len: number): { at: number; x: number; y: number; size: number }[] {
+  const keys = [{ at: 0, x: r3(w.x + w.w / 2), y: w.y, size: w.w }];
+  let cw = w.w;
+  for (const m of w.moves ?? []) { cw = m.w ?? cw; keys.push({ at: r3(Math.min(len, m.at + m.dur)), x: r3(m.x + cw / 2), y: m.y, size: cw }); }
+  return keys;
 }
 
 type EchoLevel = 'off' | 'gentle' | 'strong';
@@ -363,12 +486,66 @@ function VoiceCardBody() {
   );
 }
 
+const LAYER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+/** The volume of whole voice layers (Sankalp, 7 Dec 2026), each one step through set_layer_volume: from the Voice lane's
+ *  name, every voice layer with its own volume and, with more than one, all of them together; from pieces picked with
+ *  Cmd or Shift click, those pieces. The loudest piece goes to the volume and the others keep their share of it. */
+function LayerVolumeCard({ ids }: { ids?: string[] }) {
+  const { project, run } = useStore();
+  if (!project) return null;
+  const volume = (args: Record<string, unknown>) => (g: number) => run('set_layer_volume', { ...args, gain: r2(g) });
+  const keep = <p className="note">The loudest piece goes to this volume and the others keep their share of it, so the differences between them stay; a silenced piece stays silent. Above 100% a limiter holds the peaks; the browser preview plays at most 100%.</p>;
+  if (ids) {
+    const pieces = (project.audioOverlays ?? []).filter((o) => ids.includes(o.id));
+    if (!pieces.length) return <p className="note">These pieces are gone.</p>;
+    const set = volume({ ids: pieces.map((o) => o.id) }), v = volumeOf(pieces);
+    const names = [...new Set(pieces.map((o) => o.label))].join(', ');
+    return (
+      <Inset title="Volume" icon={<SpeakerHigh size={14} weight="bold" />}>
+        <ValueSlider label={`${pieces.length} pieces of ${names}`} min={0} max={10} step={0.05} value={v} format={pct} onCommit={set} />
+        <Steps values={LAYER_STEPS} value={v} onPick={set} />
+        {keep}
+      </Inset>
+    );
+  }
+  const layers = voiceLayerGroups(project);
+  if (!layers.length) return <p className="note">No voice layer yet. Add layer, Voice layer records one at the playhead.</p>;
+  const all = volumeOf(layers.flatMap((l) => l.pieces)), master = volume({ all: true });
+  return (
+    <>
+      {layers.length > 1 && (
+        <Inset title="All voice layers" icon={<SpeakerHigh size={14} weight="bold" />}>
+          <ValueSlider label="Together" min={0} max={10} step={0.05} value={all} format={pct} onCommit={master} />
+          <Steps values={LAYER_STEPS} value={all} onPick={master} />
+        </Inset>
+      )}
+      {layers.map((l) => {
+        const set = volume({ ids: l.pieces.map((o) => o.id) });
+        return (
+          <Inset key={l.label} title={l.label} icon={<Microphone size={14} weight="bold" />}>
+            <ValueSlider label={l.pieces.length > 1 ? `Volume, all ${l.pieces.length} pieces` : 'Volume'} min={0} max={10} step={0.05} value={l.volume} format={pct} onCommit={set} />
+            <Steps values={LAYER_STEPS} value={l.volume} onPick={set} />
+          </Inset>
+        );
+      })}
+      {keep}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------------------------------------ Captions
 
 type Style = Record<string, any>;
-type Preset = { id: string; kind: string; name: string; looks: string };
+type Preset = { id: string; kind: string; name: string; looks: string; style?: Style };
 const WEIGHTS = [['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold'], ['900', 'Black']] as const;
 let presetsCache: Preset[] | null = null, fontsCache: string[] | null = null;
+/** Whether the reel's caption style is still this preset's look (the style keeps no preset name): its font, colours,
+ *  box, animation and behind word all the same. Picking a preset then changing its size or place keeps it outlined. */
+const LOOK_KEYS = ['font', 'weight', 'italic', 'uppercase', 'color', 'strokeColor', 'highlight', 'spoken', 'upcoming', 'box', 'boxColor', 'animation', 'letters', 'emphasisFont', 'emphasisColor', 'behind', 'behindFont', 'behindHollow'];
+function sameLook(a: Style, b: Style): boolean {
+  const norm = (v: unknown) => (v === undefined || v === null || v === false || v === 'none' ? null : typeof v === 'string' ? v.toLowerCase() : v);
+  return LOOK_KEYS.every((key) => norm(a[key]) === norm(b[key]));
+}
 
 /** Where the captions' words come from (set_caption_source): Auto, Clips or Voice over, and which voice layer when there
  *  are more than one. Auto follows the voice over when the voice layers cover at least half of the reel. */
@@ -409,6 +586,7 @@ function CaptionsCard() {
   const [fonts, setFonts] = useState<string[]>(fontsCache ?? []);
   const [kind, setKind] = useState('all');
   const [open, setOpen] = useState(localStorage.getItem('captionPresetsOpen') !== '0');
+  const [hover, setHover] = useState<string | null>(null); // the style tile under the pointer plays its sample line
   const rev = project?.rev;
   // the style as the engine resolves it (the project's own, or the default), read again after each change
   useEffect(() => { if (front) void tool('get_caption_style', { project: front }).then(setCs).catch(() => {}); }, [front, rev]);
@@ -467,8 +645,11 @@ function CaptionsCard() {
         {open && (
           <div className="lc-presets">
             {presets.filter((p) => kind === 'all' || p.kind === kind).map((p) => (
-              <button type="button" key={p.id} className="lc-preset" title={p.looks} onClick={() => set({ preset: p.id })}>
-                <span className={'lc-preset-pic k-' + p.kind}><span>{p.name}</span></span>
+              <button type="button" key={p.id} className={'lc-preset' + (p.style && sameLook(p.style, s) ? ' on' : '')} title={p.looks} aria-pressed={!!p.style && sameLook(p.style, s)}
+                onClick={() => set({ preset: p.id })} onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover((h) => (h === p.id ? null : h))}
+                onFocus={() => setHover(p.id)} onBlur={() => setHover((h) => (h === p.id ? null : h))}>
+                {p.style ? <CaptionTile style={p.style} behind={p.kind === 'behind'} playing={hover === p.id} label={p.name} />
+                  : <span className={'lc-preset-pic k-' + p.kind}><span>{p.name}</span></span>}
                 <span className="lc-preset-name">{p.kind === 'behind' && <UserFocus size={10} weight="bold" />}{p.name}</span>
               </button>
             ))}

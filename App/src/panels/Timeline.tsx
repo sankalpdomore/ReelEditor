@@ -3,12 +3,15 @@
 // range, splits at the playhead, takes out the clip under it and plays; then the times, the speed, the zoom and Follow.
 // Drag across the lanes to select a range; click to move the playhead. In Final view (the transcript head's toggle) it
 // runs in the final reel's time instead, as in the Mac app: the cuts closed up and not drawn, the cut words left out.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Scissors, ArrowUUpLeft, ArrowsSplit, Trash, Play, Pause, Minus, Plus, Gauge, MagnifyingGlass, NavigationArrow,
-  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise, LockSimple, CircleNotch, CheckCircle, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
-import { useStore, transcribingOverlay, focusLabel, paragraphIds, isWide, readStep } from '../lib/store';
+  FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise, LockSimple, CircleNotch, CheckCircle, SpeakerHigh, SpeakerSlash,
+  SquareSplitVertical, PictureInPicture, Square } from '@phosphor-icons/react';
+import { lockReason, useStore, transcribingOverlay, focusLabel, paragraphIds, isWide, readStep } from '../lib/store';
 import { ListenWave } from './Transcript';
 import { LayerCard, type LayerCardAt } from './LayerCard';
+import { isVoicePiece } from '../lib/layers';
+import { KIND_NAME, windowKind } from '../lib/frames';
 import { stopSimulation } from '../lib/simulate';
 import { stopTurn, turnRunning } from '../lib/agent';
 import { clipName } from '../lib/clipName';
@@ -31,16 +34,23 @@ const BAND_PAD = 8;
 // The Voice lane has a row for each layer that plays at the same time as another (Sankalp, 6 Dec 2026: two takes
 // recorded at one place were drawn over each other): it grows to fit them, and the lanes under it move down.
 const ROW = 28, ROW_GAP = 4;
-function lanesFor(voiceRows: number) {
+// Split screens, corner and floating windows are videos (Sankalp, 7 Dec 2026: "it should be in the same video timeline,
+// not in Windows ... stack one over another highlighting that they are overlapping"): the Video lane grows a row of
+// frames above the reel's own for each that plays at the same time as another, and the reel's row is marked where one
+// plays over it. VIDEO_TOP is where the reel's own row starts.
+const WROW = 48, MAIN_H = 72;
+function lanesFor(voiceRows: number, windowRows = 0) {
   const voiceH = voiceRows * ROW + (voiceRows - 1) * ROW_GAP;
-  const voiceTop = RULER + 88, audioTop = voiceTop + voiceH + 8;
+  const winH = windowRows ? windowRows * WROW + windowRows * ROW_GAP : 0;
+  const voiceTop = RULER + 8 + winH + MAIN_H + 8, audioTop = voiceTop + voiceH + 8;
   return [
-    { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: 72 },
+    { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: winH + MAIN_H },
     { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: audioTop, h: 36 }, // under Voice: the sound taken from the videos
     { key: 'voice', label: 'Voice', icon: <Microphone size={16} weight="bold" />, top: voiceTop, h: voiceH }, // above Audio: what is recorded and laid over it (Sankalp, 5 Dec 2026)
     { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: audioTop + 36 + 8, h: 28 },
   ];
 }
+const mainTop = (lanes: ReturnType<typeof lanesFor>) => lanes[0].top + lanes[0].h - MAIN_H;
 
 /** Each layer's row on the Voice lane: in the order they start, each in the first row where it overlaps nothing. The
  *  one being dragged goes last, into the first row free where it is now, so the others never move under it. */
@@ -117,6 +127,7 @@ export function Timeline({ height }: { height: number }) {
   // while a new take's words are transcribed, or Claude edits, the edits wait, as in the Mac app; play, read and select
   // still work
   const busy = working || !!takeWaiting || claudeWorking || !!sim;
+  const lock = lockReason({ claudeWorking, sim, takeWaiting }); // why the edit controls are off, shown on hover (Sankalp, 7 Dec 2026)
   const transcribing = job?.state === 'transcribing';
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
@@ -149,7 +160,7 @@ export function Timeline({ height }: { height: number }) {
   }, []);
   const pressAt = useRef<{ x: number; y: number } | null>(null);
   // the block whose card is open is what is selected on the timeline, for get_app_state and Ask Claude
-  useEffect(() => { set({ layer: card ? { kind: card.kind, ...(card.id ? { id: card.id } : {}) } : null }); }, [card, set]);
+  useEffect(() => { set({ layer: card ? { kind: card.kind, ...(card.id ? { id: card.id } : card.ids ? { id: card.ids.join(',') } : {}) } : null }); }, [card, set]);
   // Files dragged over the lanes (Sankalp, 6 Dec 2026): where they would go, shown as a line, and the step running once
   // they are dropped. They go in at the clip edge nearest the drop, in the order they were dropped (lib/drops.ts).
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -220,8 +231,10 @@ export function Timeline({ height }: { height: number }) {
   const takes = (project.audioOverlays ?? []).filter((o) => o.replaces);
   const overlays = project.audioOverlays ?? [];
   const startOf = (o: AudioOverlay) => (ovDrag?.id === o.id ? ovDrag.start : o.start);
-  const rowOf = packRows(overlays.map((o) => ({ id: o.id, s: startOf(o), e: startOf(o) + overlayLength(o) })), ovDrag?.moved ? ovDrag.id : undefined);
-  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)));
+  const span = (o: AudioOverlay) => ({ id: o.id, s: startOf(o), e: startOf(o) + overlayLength(o) });
+  const rowOf = packRows(overlays.filter((o) => !o.window).map(span), ovDrag?.moved ? ovDrag.id : undefined);
+  const winRowOf = packRows(overlays.filter((o) => o.window).map(span), ovDrag?.moved ? ovDrag.id : undefined);
+  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)), winRowOf.size ? Math.max(...[...winRowOf.values()].map((r) => r + 1)) : 0);
   const contentH = LANES[3].top + LANES[3].h + 16;
   // The clips, or in Final view each kept piece of them end to end: drawn on the Video lane, and on the Voice lane as the
   // video's own voice.
@@ -273,10 +286,10 @@ export function Timeline({ height }: { height: number }) {
   return (
     <div className="zone" style={{ height, flexShrink: 0 }}>
       <div className="tl-bar">
-        <button className="btn ghost icon" disabled={!hasSel || busy} onClick={cutSel} title="Cut the selected range or words (Delete)"><Scissors size={16} weight="bold" /></button>
-        <button className="btn ghost icon" disabled={(!hasSel && !picked) || busy} onClick={restoreSel} title="Bring the selection back (Shift Delete)"><ArrowUUpLeft size={16} weight="bold" /></button>
-        <button className="btn ghost icon" disabled={busy} onClick={() => run('split_clip', { at: edit })} title="Split the clip at the playhead (S)"><ArrowsSplit size={16} weight="bold" /></button>
-        <button className="btn ghost icon" disabled={project.clips.length < 2 || !clipAt || busy} onClick={() => clipAt && run('delete_clip', { clip: clipAt.id })} title="Take out the clip under the playhead"><Trash size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={!hasSel || busy} onClick={cutSel} title={lock ?? 'Cut the selected range or words (Delete)'}><Scissors size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={(!hasSel && !picked) || busy} onClick={restoreSel} title={lock ?? 'Bring the selection back (Shift Delete)'}><ArrowUUpLeft size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={busy} onClick={() => run('split_clip', { at: edit })} title={lock ?? 'Split the clip at the playhead (S)'}><ArrowsSplit size={16} weight="bold" /></button>
+        <button className="btn ghost icon" disabled={project.clips.length < 2 || !clipAt || busy} onClick={() => clipAt && run('delete_clip', { clip: clipAt.id })} title={lock ?? 'Take out the clip under the playhead'}><Trash size={16} weight="bold" /></button>
         <button className="btn ghost icon" onClick={toggle} title="Play or pause (Space)">{playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}</button>
         {/* the edits wait while a new take's words are transcribed; Stop lets them go, the take kept */}
         {/* Claude edits this reel: the edits wait, and Stop ends its turn (or the simulation, when one runs) */}
@@ -303,15 +316,16 @@ export function Timeline({ height }: { height: number }) {
         )}
         <span className="grow" />
         {range && <button className="btn ghost sm ask-btn" onClick={() => askClaude(layerRef(project, 'range', undefined, range))} title="Put this range in the message box, for Claude to work on"><AgentLogo id="claude" size={12} />Ask Claude</button>}
-        <span className="meta"><PlayCircle size={12} weight="bold" />Current: {timecode(playhead / speed)}</span>
+        <span className="meta meta-time"><PlayCircle size={12} weight="bold" />Current: {timecode(playhead / speed)}</span>
         <span className="meta" style={{ color: 'var(--ghost)' }}>/</span>
         <span className="meta"><Scissors size={12} weight="bold" />Trimmed: {timecode(project.duration / speed)}</span>
         <span className="meta" style={{ color: 'var(--ghost)' }}>/</span>
         <span className="meta" style={{ marginRight: 8 }}><FilmStrip size={12} weight="bold" />Original {timecode(project.editDuration)}</span>
-        <span className="stepper" title="Playback and export speed">
-          <button onClick={() => setSpeed(speed - 0.1)}><Minus size={14} weight="bold" /></button>
+        {/* the speed is an edit of the reel: off while editing goes on, so nothing changes it during a turn */}
+        <span className={'stepper' + (lock ? ' locked' : '')} title={lock ?? 'Playback and export speed'}>
+          <button disabled={!!lock || busy} onClick={() => setSpeed(speed - 0.1)}><Minus size={14} weight="bold" /></button>
           <span className="val"><Gauge size={14} weight="bold" />{speed.toFixed(1)}x</span>
-          <button onClick={() => setSpeed(speed + 0.1)}><Plus size={14} weight="bold" /></button>
+          <button disabled={!!lock || busy} onClick={() => setSpeed(speed + 0.1)}><Plus size={14} weight="bold" /></button>
         </span>
         <span className="stepper" title="Zoom the timeline">
           <button onClick={() => setSetting({ zoom: Math.max(4, zoom / 1.25) })}><Minus size={14} weight="bold" /></button>
@@ -326,7 +340,7 @@ export function Timeline({ height }: { height: number }) {
       <div className="tl-body">
         <div className="lane-names" style={{ position: 'relative', minHeight: contentH }}>
           <div className="add-layer" ref={addBox} style={{ height: RULER }}>
-            <button className={'add-layer-button' + (adding ? ' open' : '')} disabled={busy} onClick={() => setAdding(!adding)} title="Add a layer to the reel">
+            <button className={'add-layer-button' + (adding ? ' open' : '')} disabled={busy} onClick={() => setAdding(!adding)} title={lock ?? 'Add a layer to the reel'}>
               <Plus size={14} weight="bold" />Add layer
             </button>
             {adding && (
@@ -337,13 +351,14 @@ export function Timeline({ height }: { height: number }) {
               </div>
             )}
           </div>
-          {LANES.map((l) => {
+          {LANES.filter((l) => l.h > 0).map((l) => {
             // the Audio name opens the Voice card (all the voices' volume and tone), the Captions name the Captions card
-            const opens = l.key === 'audio' ? 'voice' : l.key === 'words' ? 'captions' : null;
+            // and the Voice name the card of the voice layers, every piece of them selected (Sankalp, 7 Dec 2026)
+            const opens = l.key === 'audio' ? 'voice' : l.key === 'words' ? 'captions' : l.key === 'voice' ? 'voices' : null;
             const style = { position: 'absolute' as const, top: l.top, height: l.key === 'voice' ? ROW : l.h };
             return opens ? (
               <button key={l.key} data-layer={opens} className={'lane-name opens' + (card?.kind === opens ? ' selected' : '')} style={style}
-                title={opens === 'voice' ? 'Voice volume, up to 1000%, and its bass and treble' : 'Caption style, and where the captions are hidden'}
+                title={opens === 'voice' ? 'Voice volume, up to 1000%, and its bass and treble' : opens === 'voices' ? "Select every piece of the voice layers and set each whole layer's volume, up to 1000%" : 'Caption style, and where the captions are hidden'}
                 onClick={(e) => setCard(card?.kind === opens ? null : { kind: opens, x: e.clientX, y: e.currentTarget.getBoundingClientRect().top })}>{l.icon}{l.label}
                 {opens === 'captions' && project && <span className="lane-src" title="Where the captions' words come from: change it on the Captions card">{captionSourceLabel(project)}</span>}</button>
             ) : <div key={l.key} className="lane-name" style={style}>{l.icon}{l.label}</div>;
@@ -381,18 +396,18 @@ export function Timeline({ height }: { height: number }) {
               {ticks.map((t) => (<span key={t} style={{ left: t * zoom }}>{timecode(t).replace(/\.\d\d$/, '')}</span>))}
               {ticks.map((t) => (<i key={'i' + t} style={{ left: t * zoom }} />))}
             </div>
-            {/* the clips, or in Final view each kept piece of them end to end, its clip named on its first piece */}
+            {/* the clips, or in Final view each kept piece of them end to end, each piece named with its clip (Sankalp, 7 Dec 2026: a piece after a cut had no name) */}
             {blocks.map((b) => {
               const c = project.clips.find((x) => x.id === b.clip);
               return (
                 <div key={b.key}>
                   <div data-layer="clip" data-id={b.clip} className={'clip-block' + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '') + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
                     title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}. Click for its settings` : ''}
-                    style={{ left: b.left, width: Math.max(1, b.w - 2), top: LANES[0].top, height: LANES[0].h, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>
+                    style={{ left: b.left, width: Math.max(1, b.w - 2), top: mainTop(LANES), height: MAIN_H, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>
                     {/* its frames, then its name over them on a tag, as in the Mac app */}
-                    {c && <Filmstrip project={project.project} file={c.file} from={b.from} to={b.to} left={b.left} w={Math.max(1, b.w - 2)} h={LANES[0].h}
+                    {c && <Filmstrip project={project.project} file={c.file} from={b.from} to={b.to} left={b.left} w={Math.max(1, b.w - 2)} h={MAIN_H}
                       aspect={(() => { const s = project.sources.find((x) => x.id === c.source); return s && s.height ? s.width / s.height : 16 / 9; })()} />}
-                    {b.first && c && b.w > 24 ? <span className="clip-tag">{`Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}`}</span> : null}
+                    {c && b.w > 24 ? <span className="clip-tag"><FilmStrip size={12} weight="bold" /><span>{`Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}`}</span></span> : null}
                   </div>
                   {(() => {
                     // drawn like a voice layer (Sankalp, 7 Dec 2026): a solid block in the clip's colour, its real sound as
@@ -400,10 +415,10 @@ export function Timeline({ height }: { height: number }) {
                     const c = project.clips.find((x) => x.id === b.clip), w = Math.max(1, b.w - 2), ci = project.clips.findIndex((x) => x.id === b.clip);
                     return (
                       <div data-layer="clip" data-id={b.clip} className={'wave clip-audio' + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
-                        style={{ left: b.left, width: w, top: LANES[1].top + (LANES[1].h - ROW) / 2, height: ROW, ...(colourCode && ci >= 0 ? { ['--wave-c' as string]: clipColour(ci) } : {}) }}
+                        style={{ left: b.left, width: w, top: LANES[1].top + (LANES[1].h - ROW) / 2, height: ROW, ...(w < 24 ? { padding: 0 } : {}), ...(colourCode && ci >= 0 ? { ['--wave-c' as string]: clipColour(ci) } : {}) }}
                         title={c ? `${c.label}'s own sound` : undefined}>
                         {c ? <ClipWave project={project.project} file={c.file} from={b.from} to={b.to} w={w} h={ROW} /> : <VoiceWave w={w} h={ROW} />}
-                        {c && b.first && w > 60 && <span className="clip-audio-name"><SpeakerHigh size={11} weight="fill" />{c.label}</span>}
+                        {c && w > 60 && <span className="clip-audio-name"><SpeakerHigh size={11} weight="fill" />{c.label}</span>}
                       </div>
                     );
                   })()}
@@ -451,7 +466,7 @@ export function Timeline({ height }: { height: number }) {
               const handle = (edge: 0 | 1, at: number, other: number) => (
                 <div className={'cut-handle'} title={edge === 0 ? 'Drag to move where the cut starts' : 'Drag to move where the cut ends'}
                   style={{ left: at * zoom - 6, top: top + (h - 40) / 2 }}
-                  onPointerDown={(ev) => { ev.stopPropagation(); (ev.target as HTMLElement).setPointerCapture(ev.pointerId); setCutDrag({ edge, to: at }); }}
+                  onPointerDown={(ev) => { ev.stopPropagation(); if (busy) return; (ev.target as HTMLElement).setPointerCapture(ev.pointerId); setCutDrag({ edge, to: at }); }}
                   onPointerMove={(ev) => { if (cutDrag?.edge === edge) setCutDrag({ edge, to: to(ev.clientX, other) }); }}
                   onPointerUp={async (ev) => {
                     if (cutDrag?.edge !== edge) return;
@@ -480,15 +495,24 @@ export function Timeline({ height }: { height: number }) {
             {/* the Voice lane, above Audio: each part recorded and laid over the video's sound, a new take or a voice over, in green */}
             {overlays.map((o) => {
               const at = startOf(o);
-              const w = Math.max(4, X(at + overlayLength(o)) - X(at) - 1);
+              const w = Math.max(1, X(at + overlayLength(o)) - X(at) - 1); // never wider than its time, so short pieces never overlap (7 Dec 2026)
               // still being transcribed: its words are not in yet and a transcription runs (music and effects never are)
               const listening = transcribingOverlay(project, job, o);
               const dragging = ovDrag?.id === o.id && ovDrag.moved;
+              // a split screen, corner or floating window: on the Windows lane, its keyframes as dots (lib/frames.ts)
+              const kind = windowKind(o);
+              // a window's row is counted up from the reel's own, so the first sits just above it
+              const winRows = winRowOf.size ? Math.max(...[...winRowOf.values()]) + 1 : 0;
+              const top = kind ? LANES[0].top + (winRows - 1 - (winRowOf.get(o.id) ?? 0)) * (WROW + ROW_GAP) : LANES[2].top + (rowOf.get(o.id) ?? 0) * (ROW + ROW_GAP);
+              const winClip = kind ? project.clips.find((c) => c.file === o.file) : undefined;
+              const winCi = winClip ? project.clips.indexOf(winClip) : -1;
               return (
-                <div key={o.id} data-layer="overlay" data-id={o.id}
-                  className={'overlay-block take' + (listening ? ' transcribing' : '') + (dragging ? ' dragging' : '') + (busy ? '' : ' movable') + (card?.kind === 'overlay' && card.id === o.id ? ' selected' : '')}
-                  title={(o.replaces ? 'New audio recorded over the video' : o.label) + (listening ? '. Transcribing its words' : '') + '. Click for its settings' + (busy ? '' : '; drag to move it, it snaps to the edges near it, hold Option to move it freely')}
-                  style={{ left: X(at), width: w, top: LANES[2].top + (rowOf.get(o.id) ?? 0) * (ROW + ROW_GAP), height: ROW }}
+                <Fragment key={o.id}>
+                {kind && <div className="win-over" aria-hidden style={{ left: X(at), width: w, top: mainTop(LANES), height: MAIN_H }} />}
+                <div data-layer="overlay" data-id={o.id}
+                  className={'overlay-block ' + (kind ? 'window-block' : 'take') + (listening && !kind ? ' transcribing' : '') + (dragging ? ' dragging' : '') + (busy ? '' : ' movable') + ((card?.kind === 'overlay' && card.id === o.id) || (card?.kind === 'voices' && isVoicePiece(o)) || (card?.kind === 'pieces' && card.ids?.includes(o.id)) ? ' selected' : '')}
+                  title={(kind ? `${KIND_NAME[kind]}, ${o.label}` : o.replaces ? 'New audio recorded over the video' : o.label) + (listening && !kind ? '. Transcribing its words' : '') + '. Click for its settings' + (busy ? (lock ? `. ${lock}` : '') : '; drag to move it, it snaps to the edges near it, hold Option to move it freely')}
+                  style={{ left: X(at), width: w, top, height: kind ? WROW : ROW, ...(w < 24 ? { padding: 0 } : {}), ...(kind && winCi >= 0 && colourCode ? { borderColor: clipColour(winCi) } : {}) }}
                   onPointerDown={(e) => {
                     // while the edits wait, a press only moves the playhead, and a click that does not move opens its card
                     if (e.button !== 0 || busy || ovDrag) return;
@@ -521,7 +545,17 @@ export function Timeline({ height }: { height: number }) {
                     const d = ovDrag;
                     if (!d || d.id !== o.id || d.saving) return;
                     if (!d.moved) {
-                      setOvDrag(null); const out = toOutput(shownAt(e.clientX)); if (out !== null) seek(out);
+                      setOvDrag(null);
+                      // Cmd or Shift click adds the piece to the ones picked, or takes it out, for their volume together
+                      if (e.metaKey || e.shiftKey) {
+                        const had = card?.kind === 'pieces' ? card.ids ?? [] : card?.kind === 'overlay' && card.id ? [card.id] : card?.kind === 'voices' ? overlays.filter(isVoicePiece).map((x) => x.id) : [];
+                        const next = had.includes(o.id) ? had.filter((x) => x !== o.id) : [...had, o.id];
+                        // the card stays where it is while pieces are added or taken out, so it does not jump over them
+                        const x = card ? card.x : e.clientX, y = card ? card.y : e.currentTarget.getBoundingClientRect().top;
+                        setCard(!next.length ? null : next.length === 1 ? { kind: 'overlay', id: next[0], x, y } : { kind: 'pieces', ids: next, x, y });
+                        return;
+                      }
+                      const out = toOutput(shownAt(e.clientX)); if (out !== null) seek(out);
                       setCard({ kind: 'overlay', id: o.id, x: e.clientX, y: e.currentTarget.getBoundingClientRect().top });
                       return;
                     }
@@ -531,10 +565,25 @@ export function Timeline({ height }: { height: number }) {
                     setOvDrag(null);
                   }}
                   onPointerCancel={() => setOvDrag(null)}>
-                  <OverlayWave o={o} w={w} h={ROW} />
-                  {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.replaces ? 'New audio' : o.label}</span>
-                  {listening && <span className="ov-note">Transcribing</span>}
+                  {kind ? (
+                    <>
+                      <Filmstrip project={project.project} file={o.file} from={o.in ?? 0} to={(o.in ?? 0) + overlayLength(o)} left={X(at)} w={w} h={WROW}
+                        aspect={(() => { const s = project.sources.find((x) => x.file === o.file); return s && s.height ? s.width / s.height : 9 / 16; })()} />
+                      {w > 24 && <span className="clip-tag win-tag">{kind === 'split' ? <SquareSplitVertical size={12} weight="bold" /> : kind === 'pip' ? <PictureInPicture size={12} weight="bold" /> : <Square size={12} weight="bold" />}
+                        <span>{winClip ? `Clip ${winClip.id.replace(/^c/, '')}, ${KIND_NAME[kind].toLowerCase()}` : o.label}</span></span>}
+                      {(o.window?.moves ?? []).flatMap((m) => [m.at, m.at + m.dur]).filter((t, i, a) => a.indexOf(t) === i && t > 0.01 && t < overlayLength(o) - 0.01).map((t) => (
+                        <i key={t} className="kf-dot" style={{ left: X(at + t) - X(at) - 3 }} title={`Keyframe at ${timecode(t).split('.')[0]} into it`} />
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <OverlayWave o={o} w={w} h={ROW} />
+                      {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.replaces ? 'New audio' : o.label}</span>
+                      {listening && <span className="ov-note">Transcribing</span>}
+                    </>
+                  )}
                 </div>
+                </Fragment>
               );
             })}
             {/* what Claude works on, a band over the lanes in the transcript's look (Option B): it fills as Claude reads the

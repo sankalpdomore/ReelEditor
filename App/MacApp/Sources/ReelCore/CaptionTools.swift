@@ -93,6 +93,13 @@ func captionLines(_ l: Loaded) async -> (lines: JSON, fit: [String: JSON]) {
     var o: [String: JSON] = ["text": .string(line.words.map(\.w).joined(separator: " ")), "start": .number(round3(editOf(plan, line.s * speed))), "end": .number(round3(editOf(plan, line.e * speed)))]
     let em = line.words.filter(\.em).map { JSON.string($0.w) }
     if !em.isEmpty { o["highlighted"] = .array(em) }
+    // each word with when it is spoken (edit seconds) and whether it is drawn in the highlight look, so the app's preview
+    // draws the line word by word as the export does
+    o["words"] = .array(line.words.map { w in
+      var j: [String: JSON] = ["w": .string(w.w), "s": .number(round3(editOf(plan, w.s * speed))), "e": .number(round3(editOf(plan, w.e * speed)))]
+      if w.em { j["em"] = .bool(true) }
+      return .object(j)
+    })
     let fit = setup.fit(n)
     if let y = fit.y { o["y"] = .number(y.rounded()) }
     if fit.boost > 0 { o["help"] = .number(round3(fit.boost)) }
@@ -201,8 +208,9 @@ let captionTools: [ReelTool] = [
     let f = Captions.families()
     return ["bundled": ["Advercase", "Inter"], "families": .array(f.map { .string($0) }), "count": .number(Double(f.count))]
   },
-  ReelTool(name: "list_caption_presets", description: "The caption styles set_caption_style preset lays on (Sankalp, 2 Dec 2026), brought over from Subtle's: id, name, kind (bold, editorial, minimal, or behind for the ones with a giant word behind the speaker) and what each looks like.", inputSchema: obj([:])) { _ in
-    ["presets": .array(CaptionPresets.all.map { .object(["id": .string($0.id), "name": .string($0.name), "kind": .string($0.kind), "looks": .string($0.blurb)]) })]
+  ReelTool(name: "list_caption_presets", description: "The caption styles set_caption_style preset lays on (Sankalp, 2 Dec 2026), brought over from Subtle's: id, name, kind (bold, editorial, minimal, or behind for the ones with a giant word behind the speaker), what each looks like, and style, its whole look on a portrait frame.", inputSchema: obj([:])) { _ in
+    // style: each one's whole look on a portrait frame (1080 by 1920), for the app's moving previews of them
+    ["presets": .array(CaptionPresets.all.map { .object(["id": .string($0.id), "name": .string($0.name), "kind": .string($0.kind), "looks": .string($0.blurb), "style": JSON.from($0.style(landscape: false))]) })]
   },
   ReelTool(name: "highlight_caption_words", description: "Gives the captions over a stretch the highlight look (Subtle's smart highlights, Sankalp, 2 Dec 2026): on true highlights the words there, on false keeps them from it even when the style picks them by itself. start and end in edit seconds, from and to as word indexes of the project's own video, or a clip. reason says why, in a line he can read. Pick the words that matter: numbers, prices, percentages and dates first, then names and places, then the punchline word, then the topic the first time it comes up; one a line, two on long lines, never filler words. clear true takes every pick away. With the style's behind on, a highlighted word goes giant behind the speaker. One undo step.", inputSchema: obj(stretchFields.merging([
     "project": projectArg, "on": ["type": "boolean", "default": true], "reason": ["type": "string", "maxLength": 200], "clear": ["type": "boolean"],

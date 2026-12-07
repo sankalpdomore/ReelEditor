@@ -101,6 +101,17 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
   const app = express();
   app.use(express.json({ limit: '20mb' }));
 
+  // The engine's caption fonts (MacApp/Resources/Fonts, beside reel-mcp in the Electron app's Resources), the same files
+  // the export draws with, for the page's caption previews (src/captionFonts.css, Sankalp, 7 Dec 2026).
+  const fontDirs = [path.resolve(import.meta.dirname, '../MacApp/Resources/Fonts'), path.join((process as { resourcesPath?: string }).resourcesPath ?? '/nonexistent', 'Fonts')];
+  app.get('/api/fonts/:file', (req, res) => {
+    const f = path.basename(req.params.file);
+    const dir = /\.(ttf|otf)$/i.test(f) ? fontDirs.find((d) => fs.existsSync(path.join(d, f))) : undefined;
+    if (!dir) { res.status(404).end(); return; }
+    res.setHeader('Cache-Control', 'max-age=86400');
+    res.sendFile(path.join(dir, f));
+  });
+
   // The chat's Claude (chat.ts), on the projects folder of the reel in front: a test reel's is the test folder.
   const chat = chatRoutes(app, { engineBin, homeFor: async (project) => (project && testEngine && (await engineFor(project)) === testEngine ? testHome! : home) });
 

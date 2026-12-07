@@ -311,6 +311,29 @@ check("update_audio_overlay leaves an undo step", past(B) == h + 1, (h, past(B))
 bad("update_audio_overlay", {"project": B, "id": "o1", "bass": 20}, "invalid_input", "bass 20 rejected by schema")
 ok("update_audio_overlay", {"project": B, "id": "o1", "bass": 0, "treble": 0}, "eq back to 0")
 check("eq 0 leaves the field out", "eq" not in pj(B)["edits"]["audioOverlays"][0], pj(B)["edits"]["audioOverlays"][0])
+# A whole layer's volume at once (Sankalp, 7 Dec 2026): every piece of a voice layer split many times, in proportion
+lo = pj(B)["edits"]["audioOverlays"][0]
+lname, h0 = lo["label"], past(B)
+sp = ok("split_overlay", {"project": B, "id": "o1", "at": round(lo["start"] + 0.4, 3)}, "layer volume: split the voice in two").get("created")
+ok("update_audio_overlay", {"project": B, "id": sp, "gain": 0.75}, "layer volume: the second piece quieter")
+h = past(B)
+r = ok("set_layer_volume", {"project": B, "layer": lname, "gain": 3})
+g = {o["id"]: o["gain"] for o in pj(B)["edits"]["audioOverlays"]}
+check("set_layer_volume raises every piece and keeps their difference", g.get("o1") == 3 and g.get(sp) == 1.5 and r.get("volumeBefore") == 1.5 and r.get("volume") == 3, (g, r))
+check("set_layer_volume is one undo step", past(B) == h + 1, (h, past(B)))
+ok("undo", {"project": B}, "undo set_layer_volume")
+g = {o["id"]: o["gain"] for o in pj(B)["edits"]["audioOverlays"]}
+check("undo brings every piece's volume back at once", g.get("o1") == 1.5 and g.get(sp) == 0.75, g)
+ok("update_audio_overlay", {"project": B, "id": sp, "gain": 0}, "layer volume: the second piece silenced")
+ok("set_layer_volume", {"project": B, "ids": ["o1", sp], "scale": 2}, "set_layer_volume by ids and scale")
+g = {o["id"]: o["gain"] for o in pj(B)["edits"]["audioOverlays"]}
+check("a silenced piece stays at 0, and scale multiplies", g.get("o1") == 3 and g.get(sp) == 0, g)
+ok("set_layer_volume", {"project": B, "all": True, "gain": 20 / 2}, "set_layer_volume over every voice layer")
+check("all takes every voice layer, at most 10", max(o["gain"] for o in pj(B)["edits"]["audioOverlays"] if not o.get("window") and not o.get("sound")) == 10, pj(B)["edits"]["audioOverlays"])
+bad("set_layer_volume", {"project": B, "layer": "Nobody"}, "not_found", "set_layer_volume of a layer that is not there")
+bad("set_layer_volume", {"project": B, "layer": lname}, "invalid_input", "set_layer_volume needs gain or scale")
+while past(B) > h0: ok("undo", {"project": B}, "undo the layer volume checks")
+check("the layer volume checks are undone", [o["id"] for o in pj(B)["edits"]["audioOverlays"]] == ["o1"] and pj(B)["edits"]["audioOverlays"][0]["gain"] == 1.5, pj(B)["edits"]["audioOverlays"])
 r = ok("add_face_overlay", {"project": B, "path": f"{MEDIA}/portrait.mp4", "start": 1.0, "out": 4, "transcribe": False, "label": "Face",
                            "window": {"x": 0.05, "y": 0.5, "w": 0.2, "radius": 30, "moves": [{"at": 1.5, "x": 0.7, "y": 0.3}]}})
 fid = r.get("created")
@@ -650,6 +673,8 @@ check("get_project lists the filter", '"filter"' in json.dumps(gp), "")
 # Caption styles from Subtle (Sankalp, 2 Dec 2026): presets, highlights, numbers as figures, the giant word behind
 cp = ok("list_caption_presets")
 check("25 caption styles, 4 of them behind you", len(cp.get("presets", [])) == 25 and sum(1 for p in cp["presets"] if p["kind"] == "behind") == 4, cp)
+pk = next((p for p in cp["presets"] if p["id"] == "punch"), {})
+check("each caption style carries its whole look, for the app's previews", all(isinstance(p.get("style"), dict) and p["style"].get("font") for p in cp["presets"]) and pk.get("style", {}).get("highlight") == "#c8ff2e" and pk["style"].get("animation") == "pop", pk)
 ok("set_caption_style", {"project": R, "preset": "Punch"}, "caption preset by name")
 st = ok("get_caption_style", {"project": R})["style"]
 check("punch: Montserrat Black capitals, hidden upcoming words, lime spoken word", st.get("font") == "Montserrat Black" and st.get("uppercase") is True and st.get("upcomingOpacity") == 0 and st.get("highlight") == "#c8ff2e", st)
@@ -682,6 +707,8 @@ gl = ok("get_caption_style", {"project": G, "lines": True}).get("lines", [])
 texts = " ".join(l["text"] for l in gl)
 check("five thousand dollars is written $5,000", "$5,000" in texts and "thousand" not in texts.lower(), texts)
 check("$5,000 gets the highlight", any("$5,000" in l.get("highlighted", []) for l in gl), gl)
+check("caption lines carry their words with when each is spoken, inside the line", bool(gl) and all(l.get("words") and " ".join(w["w"] for w in l["words"]) == l["text"] and l["start"] - 0.01 <= l["words"][0]["s"] <= l["words"][-1]["e"] <= l["end"] + 0.6 for l in gl), gl[:2])
+check("the highlighted word is marked em among the line's words", any(w.get("em") and w["w"] == "$5,000" for l in gl for w in l.get("words", [])), gl)
 res = export(G, path=f"{base}/gold-cover.mp4")
 check("a behind you export uses the compositor", res.get("compositor") is True, res)
 # The giant $5,000 sits in the upper part of a blue frame with no one in it: the band there is no longer plain blue.
@@ -771,6 +798,79 @@ ok("set_face_window", {"project": F, "id": "o1", "window": {"x": 0.5, "y": 0.5, 
 res = export(F, path=f"{base}/face2.mp4")
 sq = pixel(f"{base}/face2.mp4", 2, 640 + 192, 360 + 160)
 check("square window renders", sq and sq[1] > 150 and sq[2] < 100, sq)
+
+# Split screen, picture in picture and floating windows (Sankalp, 7 Dec 2026): blue.mp4 is 1280x720 blue, portrait.mp4
+# 720x1280 green, both with a tone.
+S = "split"
+ok("create_project", {"path": f"{MEDIA}/blue.mp4", "name": S, "transcribe": False}, "create split project")
+ok("set_video_look", {"project": S, "reset": True}, "split: no look")
+check("the split tools are listed", {"set_split_screen", "update_split_screen", "remove_split_screen", "add_floating_window", "update_floating_window", "remove_floating_window", "convert_window_layout", "list_windows"} <= names, sorted(n for n in names if "split" in n or "window" in n))
+bad("set_split_screen", {"project": S, "start": 1, "end": 4}, "invalid_input", "split: needs a clip or a path")
+h0 = past(S)
+r = ok("set_split_screen", {"project": S, "path": f"{MEDIA}/portrait.mp4", "start": 1, "end": 4, "layout": "side", "at": "right"}, "split: side by side, the video on the right")
+sid = r.get("created")
+ov = (pj(S).get("edits", {}).get("audioOverlays") or [{}])[0]
+check("split: one undo step, an overlay with a split window", past(S) == h0 + 1 and ov.get("window", {}).get("mode") == "split" and ov["window"]["split"]["at"] == "right" and ov["window"]["sound"] == "reel", ov)
+gp = ok("get_project", {"project": S, "words": False})
+check("get_project names it a split", [o.get("kind") for o in gp.get("audioOverlays", [])] == ["split"], gp.get("audioOverlays"))
+res = export(S, path=f"{base}/split.mp4")
+left, right, before = pixel(f"{base}/split.mp4", 2, 320, 360), pixel(f"{base}/split.mp4", 2, 960, 360), pixel(f"{base}/split.mp4", 0.5, 960, 360)
+check("split: the video fills the right half", right and right[1] > 150 and right[2] < 100, right)
+check("split: the reel's own picture fills the left half", left and left[2] > 150 and left[2] > left[1] + 60, left)
+check("split: nothing before its start", before and before[2] > 150 and before[2] > before[1] + 60, before)
+check("split: the sound is the reel's, one tone not two", -30 < volume(f"{base}/split.mp4", 1.5, 2)[0] < -15, volume(f"{base}/split.mp4", 1.5, 2))
+ok("update_split_screen", {"project": S, "id": sid, "layout": "stack", "at": "bottom", "ratio": 0.5, "gap": 54, "line": "#ff0000", "sound": "voice", "captions": "seam"}, "split: top and bottom with a red line, voice only")
+w = pj(S)["edits"]["audioOverlays"][0]["window"]
+check("split: update keeps one overlay and sets the layout", w["split"] == {"layout": "stack", "ratio": 0.5, "at": "bottom", "gap": 54, "line": "#ff0000", "captions": "seam"} and w["sound"] == "voice", w)
+res = export(S, path=f"{base}/split2.mp4")
+top, line, bottom = pixel(f"{base}/split2.mp4", 2, 640, 150), pixel(f"{base}/split2.mp4", 2, 640, 360), pixel(f"{base}/split2.mp4", 2, 640, 600)
+check("split: the reel on top, the video below", top and top[2] > 150 and top[2] > top[1] + 60 and bottom and bottom[1] > 150 and bottom[2] < 100, (top, bottom))
+check("split: the line between them in its colour", line and line[0] > 180 and line[1] < 80 and line[2] < 80, line)
+check("split: sound voice silences both videos under it", volume(f"{base}/split2.mp4", 1.5, 2)[0] < -60 and volume(f"{base}/split2.mp4", 5, 2)[0] > -30, (volume(f"{base}/split2.mp4", 1.5, 2), volume(f"{base}/split2.mp4", 5, 2)))
+ok("import_transcript", {"project": S, "path": os.path.join(SCRATCH, "words.json")}, "split: words")
+ok("set_captions", {"project": S, "enabled": True}, "split: captions on")
+cl = ok("get_caption_style", {"project": S, "lines": True}).get("lines", [])
+mid = [l for l in cl if 1.2 < (l["start"] + l["end"]) / 2 < 3.8]
+check("split: captions seam puts the lines under it on the line between the halves", mid and all(l.get("y") == 540 for l in mid) and all(l.get("y") != 540 for l in cl if (l["start"] + l["end"]) / 2 > 4.2), cl)
+ok("set_captions", {"project": S, "enabled": False}, "split: captions off")
+bad("update_floating_window", {"project": S, "id": sid, "size": 0.3}, "not_floating", "split: a split is not changed as a floating window")
+ok("update_split_screen", {"project": S, "id": sid, "sound": "video", "focus": {"x": 0.5, "y": 0.2, "zoom": 1.5}, "main_focus": {"x": 0.3, "y": 0.5, "zoom": 1}}, "split: its own sound, focus and zoom")
+res = export(S, path=f"{base}/split3.mp4")
+check("split: sound video plays the video's tone in place of the clips'", -30 < volume(f"{base}/split3.mp4", 1.5, 2)[0] < -15, volume(f"{base}/split3.mp4", 1.5, 2))
+r = ok("convert_window_layout", {"project": S, "id": sid, "to": "pip", "corner": "tl", "size": 0.25}, "split: to picture in picture")
+w = pj(S)["edits"]["audioOverlays"][0]["window"]
+check("pip: a corner window keeping the focus and sound", w.get("mode") == "pip" and w.get("corner") == "tl" and w.get("sound") == "video" and w.get("focus", {}).get("zoom") == 1.5 and abs(w["x"] - 0.04) < 0.001, w)
+res = export(S, path=f"{base}/pip.mp4")
+inpip, outpip = pixel(f"{base}/pip.mp4", 2, 60 + 160, 40 + 200), pixel(f"{base}/pip.mp4", 2, 900, 500)
+check("pip: the video in the top left corner, the reel around it", inpip and inpip[1] > 150 and inpip[2] < 100 and outpip and outpip[2] > 150, (inpip, outpip))
+ok("convert_window_layout", {"project": S, "id": sid, "to": "float"}, "pip: to a floating window")
+ok("update_floating_window", {"project": S, "id": sid, "shape": "1:1", "size": 0.2, "end": 5, "keyframes": [{"x": 0.2, "y": 0.5}, {"x": 0.8, "y": 0.5}], "ease": "linear", "border": False, "shadow": False}, "float: keyframes left to right")
+w = pj(S)["edits"]["audioOverlays"][0]["window"]
+check("float: keyframes become one linear move over its length", w.get("mode") == "float" and w.get("motion") == "path" and len(w.get("moves", [])) == 1 and w["moves"][0]["dur"] == 4 and w["moves"][0].get("ease") == "linear" and w.get("border") is False and abs(w["x"] - 0.1) < 0.001, w)
+res = export(S, path=f"{base}/float.mp4")
+a, b = pixel(f"{base}/float.mp4", 1.1, 256, 360), pixel(f"{base}/float.mp4", 4.9, 1024, 360)
+check("float: the window starts left and ends right", a and a[1] > 150 and a[2] < 100 and b and b[1] > 150 and b[2] < 100, (a, b))
+ok("update_floating_window", {"project": S, "id": sid, "motion": "corners"}, "float: hop between corners")
+w = pj(S)["edits"]["audioOverlays"][0]["window"]
+check("float: corners makes moves that hop", w.get("motion") == "corners" and len(w.get("moves", [])) >= 1, w)
+r = ok("add_floating_window", {"project": S, "clip": "c1", "start": 5, "end": 7, "shape": "9:16", "corner": "br", "size": 0.2, "motion": "slide_in_out", "sound": "none"}, "float: a clip of the reel sliding in and out")
+fid = r.get("created")
+o2 = [o for o in pj(S)["edits"]["audioOverlays"] if o["id"] == fid][0]
+check("float: from a clip, its file and shape", o2["file"].endswith("blue.mp4") and abs(o2["window"]["ratio"] - 1.778) < 0.001 and o2["window"]["motion"] == "slide_in_out" and o2["window"]["x"] < 0, o2)
+check("list_windows lists both", [x["kind"] for x in ok("list_windows", {"project": S}).get("windows", [])] == ["float", "float"], ok("list_windows", {"project": S}))
+res = export(S, path=f"{base}/float2.mp4")
+check("float: sound none silences everything while it shows", volume(f"{base}/float2.mp4", 5.8, 0.4)[0] < -60, volume(f"{base}/float2.mp4", 5.8, 0.4))
+h1 = past(S)
+ok("remove_floating_window", {"project": S, "id": fid}, "float: remove")
+ok("remove_split_screen", {"project": S, "id": sid}, "split: remove")
+check("split: both off, one step each", not pj(S)["edits"].get("audioOverlays") and past(S) == h1 + 2, pj(S)["edits"].get("audioOverlays"))
+ok("undo", {"project": S}, "split: undo the remove")
+check("split: undo brings it back", [o["id"] for o in pj(S)["edits"].get("audioOverlays") or []] == [sid], pj(S)["edits"].get("audioOverlays"))
+ok("split_overlay", {"project": S, "id": sid, "at": 3}, "split: a floating window split in two")
+ws = [o["window"] for o in pj(S)["edits"]["audioOverlays"]]
+check("split_overlay keeps the window's mode and motion on both halves", len(ws) == 2 and all(x.get("mode") == "float" and x.get("motion") == "corners" for x in ws), ws)
+r = ok("set_split_screen", {"project": S, "clip": "c1", "start": 0, "end": 30, "at": "top", "ratio": 0.6}, "split: a clip of the reel, end past the reel's end")
+check("split: an end past the video is brought in and said", "note" in r and [o for o in pj(S)["edits"]["audioOverlays"] if o["id"] == r.get("created")][0]["out"] == 8, r)
 
 # Title hidden over a clip, caption position
 T = "title"

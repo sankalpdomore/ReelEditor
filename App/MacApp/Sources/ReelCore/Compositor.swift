@@ -110,9 +110,22 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     let rect = CGRect(origin: .zero, size: s.render)
     let unit = s.render.width / 1080
     var frame = CIImage(color: .black).cropped(to: rect)
+    // A split screen showing now (Frames.swift): the frame in the line's colour, the reel's own picture cropped to fill
+    // its half, and the split's video drawn in the other half with the faces below.
+    let split = s.faces.first { f in f.window.isSplit && f.pieces.contains { t >= $0.t0 - 0.0005 && t < $0.t1 + 0.0005 } && source(f.track) != nil }
+    if let sp = split?.window.split {
+      frame = CIImage(color: ciColor(sp.line ?? "#000000")).cropped(to: rect)
+    }
     if let src = source(s.mainTrack) {
       let piece = s.main.last { t >= $0.t0 - 0.0005 } ?? s.main.first
       var img = src.transformed(by: piece?.transform ?? .identity)
+      if let sp = split?.window.split {
+        let region = Frames.splitRects(sp, W: s.render.width, H: s.render.height).main
+        img = coverInto(img, region: region, focus: sp.main, H: s.render.height)
+        let box = ciRect(region, H: s.render.height)
+        if s.perLayerLook, let piece, !piece.lookOff, let look = piece.look ?? s.reelLook { img = LookFilter.apply(img, look, rect: box, unit: unit) }
+        frame = img.composited(over: frame)
+      } else {
       if let p = piece?.place {
         let W = s.render.width, H = s.render.height
         img = img.transformed(by: CGAffineTransform(translationX: -W / 2, y: -H / 2).concatenating(CGAffineTransform(scaleX: p.zoom, y: p.zoom))
@@ -123,9 +136,21 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
       frame = img.composited(over: frame)
       // The giant caption word behind the speaker: over the picture, the person cut out of it laid back on top.
       if !s.behind.isEmpty { frame = Behind.draw(frame, person: img, s.behind, at: t) }
+      }
     }
     for f in s.faces {
       guard let piece = f.pieces.first(where: { t >= $0.t0 - 0.0005 && t < $0.t1 + 0.0005 }), let src = source(f.track) else { continue }
+      if f.window.isSplit {
+        // only the split showing now fills a half; another starting on the same frame waits for the next
+        guard let sp = f.window.split, split?.track == f.track else { continue }
+        var pic = src.transformed(by: f.orient)
+        pic = pic.transformed(by: CGAffineTransform(translationX: -pic.extent.minX, y: -pic.extent.minY))
+        let region = Frames.splitRects(sp, W: s.render.width, H: s.render.height).video
+        pic = coverInto(pic, region: region, focus: f.window.focus, H: s.render.height)
+        if s.perLayerLook, let look = s.reelLook { pic = LookFilter.apply(pic, look, rect: ciRect(region, H: s.render.height), unit: unit) }
+        frame = pic.composited(over: frame)
+        continue
+      }
       let local = piece.local0 + max(0, t - piece.t0) * s.speed
       frame = face(f, src, local: local, scene: s, unit: unit).composited(over: frame)
     }
@@ -133,6 +158,21 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     if let f = s.filter { frame = Filters.apply(frame, f, rect: rect, unit: unit, t: t) }
     if let c = s.captions { frame = Captions.drawFrame(frame, c, at: t) }
     return frame.cropped(to: rect)
+  }
+
+  // A rect of the top left space as one of Core Image's bottom left space, in a frame H high.
+  static func ciRect(_ r: CGRect, H: CGFloat) -> CGRect { CGRect(x: r.minX, y: H - r.maxY, width: r.width, height: r.height) }
+  static func ciColor(_ hex: String) -> CIColor {
+    var v: UInt64 = 0; Scanner(string: String(hex.dropFirst())).scanHexInt64(&v)
+    return CIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255)
+  }
+  // A picture (whatever its extent) cropped to fill a region of the frame (top left space) round its focus point.
+  static func coverInto(_ img: CIImage, region: CGRect, focus: CropFocus?, H: CGFloat) -> CIImage {
+    let ext = img.extent
+    let c = Frames.cover(pic: ext.size, box: region, focus: focus)
+    let k = c.width / max(1, ext.width)
+    return img.transformed(by: CGAffineTransform(translationX: -ext.minX, y: -ext.minY).concatenating(CGAffineTransform(scaleX: k, y: k))
+      .concatenating(CGAffineTransform(translationX: c.minX, y: H - c.maxY))).cropped(to: ciRect(region, H: H))
   }
 
   // A face window: the picture fitted (or cropped to the window's ratio), zoomed and moved inside it, rounded, with its border
@@ -143,18 +183,24 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     pic = pic.transformed(by: CGAffineTransform(translationX: -pic.extent.minX, y: -pic.extent.minY))
     let dW = max(1, pic.extent.width), dH = max(1, pic.extent.height)
     let win = f.window
-    let winW = max(2, (CGFloat(win.w) * W / 2).rounded() * 2)
+    let at = windowFrameAt(win, local) // its place and width now: a floating window can grow or shrink as it moves
+    let winW = max(2, (CGFloat(at.w) * W / 2).rounded() * 2)
     let winH = max(2, ((win.ratio.map { winW * CGFloat($0) } ?? winW * dH / dW) / 2).rounded() * 2)
     let box = CGRect(x: 0, y: 0, width: winW, height: winH)
+    if win.focus != nil {
+      // cropped to fill round its focus point (split screen, picture in picture and floating windows)
+      pic = coverInto(pic, region: box, focus: win.focus, H: winH)
+    } else {
     let cover = max(winW / dW, winH / dH)
     pic = pic.transformed(by: CGAffineTransform(scaleX: cover, y: cover).concatenating(CGAffineTransform(translationX: (winW - dW * cover) / 2, y: (winH - dH * cover) / 2)))
-    if let p = win.place {
+    }
+    if win.focus == nil, let p = win.place {
       pic = pic.transformed(by: CGAffineTransform(translationX: -winW / 2, y: -winH / 2).concatenating(CGAffineTransform(scaleX: p.zoom, y: p.zoom))
         .concatenating(CGAffineTransform(translationX: winW / 2 + p.x * winW, y: winH / 2 - p.y * winH)))
     }
     pic = pic.cropped(to: box)
     if s.perLayerLook, let look = s.reelLook { pic = LookFilter.apply(pic, look, rect: box, unit: k) }
-    let B = max(2, (3 * k).rounded()), P = (30 * k).rounded(), dy = (6 * k).rounded()
+    let B = win.border == false ? 0 : max(2, (3 * k).rounded()), P = (30 * k).rounded(), dy = (6 * k).rounded()
     let R = min(((win.radius ?? 40) * k).rounded(), min(winW, winH) / 2)
     func rounded(_ r: CGRect, _ radius: CGFloat, _ color: CIColor) -> CIImage {
       CIFilter(name: "CIRoundedRectangleGenerator", parameters: ["inputExtent": CIVector(cgRect: r), kCIInputRadiusKey: radius, kCIInputColorKey: color])?.outputImage?.cropped(to: r) ?? CIImage.empty()
@@ -165,8 +211,9 @@ final class ReelCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     let border = rounded(box, R, CIColor(red: 0.2, green: 0.2, blue: 0.2))
     let shadow = rounded(box, R, CIColor(red: 0, green: 0, blue: 0, alpha: 0.35)).applyingGaussianBlur(sigma: Double(P) / 4)
       .cropped(to: box.insetBy(dx: -P, dy: -P)).transformed(by: CGAffineTransform(translationX: 0, y: -dy))
-    let at = windowAt(win, local)
     let left = CGFloat(at.x) * W, bottom = H - CGFloat(at.y) * H - winH / 2
-    return masked.composited(over: border).composited(over: shadow).transformed(by: CGAffineTransform(translationX: left.rounded(), y: bottom.rounded()))
+    var out = win.border == false ? masked : masked.composited(over: border)
+    if win.shadow != false { out = out.composited(over: shadow) }
+    return out.transformed(by: CGAffineTransform(translationX: left.rounded(), y: bottom.rounded()))
   }
 }

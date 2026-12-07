@@ -3,10 +3,11 @@
 // as the top bar, the transcript's big title and the reel's tab use it; onSave saves something else instead, as the
 // transcript's clip heads rename their clip through rename_clip.
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from '../lib/store';
+import { useStore, useLock } from '../lib/store';
 
 export function EditableTitle({ value, className, name, onSave }: { value: string; className?: string; name?: string; onSave?: (text: string) => void }) {
   const rename = useStore((s) => s.rename);
+  const lock = useLock(); // no renaming while the reel's edits are off
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(value);
   const input = useRef<HTMLInputElement>(null);
@@ -25,5 +26,5 @@ export function EditableTitle({ value, className, name, onSave }: { value: strin
       onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') { setText(value); setEditing(false); } }} />
   );
-  return <span className={className} title="Double click to rename" onDoubleClick={(e) => { e.stopPropagation(); setEditing(true); }}>{value}</span>;
+  return <span className={className} title={lock ?? 'Double click to rename'} onDoubleClick={(e) => { e.stopPropagation(); if (!lock) setEditing(true); }}>{value}</span>;
 }

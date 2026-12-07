@@ -10,8 +10,9 @@ import { outputToEdit, timecode } from './time';
 import { overlayLength, type Paragraph, type Project } from './types';
 import { selectedWords, wordsSpan } from './words';
 import { clipName } from './clipName';
+import { voiceLayerGroups } from './layers';
 
-export type ChatRef = { key: string; kind: 'words' | 'range' | 'clip' | 'overlay' | 'voice' | 'captions'; label: string; text: string };
+export type ChatRef = { key: string; kind: 'words' | 'range' | 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces'; label: string; text: string };
 
 export const useAsk = create<{ refs: ChatRef[] }>(() => ({ refs: [] }));
 
@@ -27,12 +28,16 @@ export function wordsRef(p: Project, idx: number[], paragraphs: Paragraph[] = us
   const key = `w${ws[0].id}-${ws[ws.length - 1].id}`, label = `"${short(text, 32)}"`;
   if (!ws.some((w) => w.extra)) return { key, kind: 'words', label, text: `the words ${ws[0].id} to ${ws[ws.length - 1].id} ("${text}"), ${tc(span[0])} to ${tc(span[1])} in edit time` };
   const clips = [...new Set(ws.map((w) => p.clips.find((c) => (w.s + w.e) / 2 >= c.editStart && (w.s + w.e) / 2 < c.editEnd)?.id).filter(Boolean))];
+  // the voice over's words: which layer says them, and that the clip under them has its own sound
+  const layers = [...new Set(ws.filter((w) => w.voice).map((w) => w.voice!))].map((id) => (p.audioOverlays ?? []).find((o) => o.id === id)).filter(Boolean);
+  if (layers.length) return { key, kind: 'words', label,
+    text: `the words "${text}" of the voice over ${layers.map((o) => `${o!.label} (${o!.id})`).join(' and ')}${clips.length ? `, heard over ${clips.map((c) => `${c} ("Clip ${c!.replace(/^c/, '')}")`).join(' and ')}` : ''}, ${span[0].toFixed(2)} to ${span[1].toFixed(2)} s in edit time (cut_range cuts the reel there; to silence only the voice, split the layer with split_overlay and set that part's gain to 0)` };
   return { key, kind: 'words', label,
     text: `the words "${text}"${clips.length ? ` in ${clips.map((c) => `${c} ("Clip ${c!.replace(/^c/, '')}")`).join(' and ')}` : ''}, ${span[0].toFixed(2)} to ${span[1].toFixed(2)} s in edit time (cut them by these times, with cut_range)` };
 }
 
 /** A block on the timeline, or a range, as a chip. */
-export function layerRef(p: Project, kind: ChatRef['kind'], id?: string, range?: [number, number]): ChatRef | null {
+export function layerRef(p: Project, kind: ChatRef['kind'], id?: string, range?: [number, number], ids?: string[]): ChatRef | null {
   if (kind === 'range' && range) return { key: `r${range[0]}-${range[1]}`, kind, label: `${tc(range[0])} to ${tc(range[1])}`, text: `the range ${range[0].toFixed(2)} to ${range[1].toFixed(2)} s in edit time` };
   if (kind === 'clip') {
     const k = p.clips.findIndex((c) => c.id === id), c = p.clips[k];
@@ -46,10 +51,19 @@ export function layerRef(p: Project, kind: ChatRef['kind'], id?: string, range?:
     const list = [...(p.audioOverlays ?? [])].sort((a, b) => a.start - b.start);
     const k = list.findIndex((o) => o.id === id), o = list[k];
     if (!o) return null;
+    // a split screen, corner or floating window (lib/frames.ts) names the tools that change it
+    const wk = o.window ? (o.window.mode === 'split' ? 'split screen' : o.window.mode === 'pip' ? 'corner window (picture in picture)' : o.window.mode === 'float' ? 'floating window' : 'face window') : null;
+    if (wk) return { key: `o:${o.id}`, kind, label: short(o.label || o.id, 28), text: `the ${wk} ${o.id} ("${o.label}"), ${tc(o.start)} to ${tc(o.start + overlayLength(o))} in edit time; change it with ${o.window?.mode === 'split' ? 'update_split_screen' : 'update_floating_window'} or convert_window_layout` };
     const what = o.replaces ? 'new take' : o.sound ? 'sound' : 'voice layer';
     return { key: `o:${o.id}`, kind, label: short(o.label || o.id, 28), text: `the ${what} ${o.id} ("${o.label}", overlay ${k + 1} from the left), ${tc(o.start)} to ${tc(o.start + overlayLength(o))} in edit time` };
   }
   if (kind === 'voice') return { key: 'voice', kind, label: 'Voice', text: "the reel's voice (its volume and tone)" };
+  // whole voice layers, however many pieces each was split into (set_layer_volume sets a whole layer's volume)
+  if (kind === 'voices') {
+    const layers = voiceLayerGroups(p);
+    return { key: 'voices', kind, label: layers.length === 1 ? layers[0].label : 'Voice layers', text: `the voice layers ${layers.map((l) => `${l.label} (${l.pieces.length} ${l.pieces.length === 1 ? 'piece' : 'pieces'}: ${l.pieces.map((o) => o.id).join(', ')})`).join(' and ')}; set a whole layer's volume with set_layer_volume` };
+  }
+  if (kind === 'pieces' && ids?.length) return { key: `p:${ids.join(',')}`, kind, label: `${ids.length} voice pieces`, text: `the voice layer pieces ${ids.join(', ')}; set their volume together with set_layer_volume ids` };
   if (kind === 'captions') return { key: 'captions', kind, label: 'Captions', text: "the reel's captions and their style" };
   return null;
 }
@@ -88,7 +102,7 @@ function appState() {
   const ws = selectedWords(p, s.paragraphs, s.selected), span = wordsSpan(ws);
   if (ws.length && span) o.selectedWords = { from: ws[0].id, to: ws[ws.length - 1].id, text: ws.map((w) => w.w).join(' '), start: span[0], end: span[1], ...(ws.some((w) => w.extra) ? { otherVideos: true } : {}) };
   if (s.layer) {
-    const r = layerRef(p, s.layer.kind, s.layer.id);
+    const r = layerRef(p, s.layer.kind, s.layer.id, undefined, s.layer.kind === 'pieces' ? s.layer.id?.split(',') : undefined);
     o.selectedLayer = { kind: s.layer.kind, ...(s.layer.id ? { id: s.layer.id } : {}), ...(r ? { what: r.text } : {}) };
   }
   return o;

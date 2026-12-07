@@ -905,16 +905,60 @@ public func splitAudioOverlay(_ edl: Edl, _ main: EdlMain, _ id: String, _ at: D
   var first = cur; first.out = round3(cur.inn + local)
   var second = cur; second.id = newId; second.start = round3(at); second.inn = round3(cur.inn + local)
   if let w = cur.window {
-    let here = windowAt(w, local)
+    let here = windowFrameAt(w, local)
     let before = (w.moves ?? []).filter { $0.at < local - EPS }
     let after = (w.moves ?? []).filter { $0.at >= local - EPS }.map { m -> WindowMove in var x = m; x.at = round3(max(0, m.at - local)); return x }
     var fw = w; fw.moves = before.isEmpty ? nil : before
     first.window = fw
-    second.window = FaceWindow(x: round3(here.x), y: round3(here.y), w: w.w, ratio: w.ratio, radius: w.radius, place: w.place, moves: after.isEmpty ? nil : after)
+    var sw = w; sw.x = round3(here.x); sw.y = round3(here.y); sw.w = round3(here.w); sw.moves = after.isEmpty ? nil : after
+    second.window = sw // the split, the focus, the sound and the rest carry over
   }
   var e = edl
   e.audioOverlays = ((edl.audioOverlays ?? []).filter { $0.id != id } + [first, second]).sorted { $0.start < $1.start }
   return OpResult(edl: e, info: ["created": .string(newId)])
+}
+
+// A whole layer's volume at once (Sankalp, 7 Dec 2026: a voice over split into dozens of pieces on the Voice lane).
+// The pieces are the overlays named by ids, or every piece with that label, or with all every voice layer (sound effects
+// and face overlays left out). gain is the layer's new volume: its loudest piece goes to it and the others keep their
+// share of it, so the differences between them stay; scale multiplies them all. A piece at 0 (silenced) stays at 0, and
+// every piece stays within 0 to 10. One edit, so one undo step.
+public func setLayerVolume(_ edl: Edl, ids: [String]?, label: String?, all: Bool, gain: Double?, scale: Double?) throws -> OpResult {
+  let list = edl.audioOverlays ?? []
+  let voices = list.filter { $0.window == nil && $0.sound != true }
+  let pieces: [AudioOverlay]
+  if let ids, !ids.isEmpty {
+    let missing = ids.filter { id in !list.contains { $0.id == id } }
+    if !missing.isEmpty { throw EdlError("not_found", "No overlay \(missing.joined(separator: ", ")). Overlays: \(list.map(\.id).joined(separator: ", "))") }
+    pieces = list.filter { ids.contains($0.id) }
+  } else if let label {
+    pieces = list.filter { $0.label.caseInsensitiveCompare(label) == .orderedSame }
+    if pieces.isEmpty { throw EdlError("not_found", "No layer named \(label). Layers: \(Array(Set(voices.map(\.label))).sorted().joined(separator: ", "))") }
+  } else if all {
+    pieces = voices
+    if pieces.isEmpty { throw EdlError("not_found", "This reel has no voice layer") }
+  } else { throw EdlError("invalid_input", "Give layer (its name, like Voice 1), ids, or all true") }
+  let loudest = pieces.map(\.gain).max() ?? 0
+  let factor: Double
+  if let g = gain {
+    guard (0...10).contains(g) else { throw EdlError("invalid_input", "gain is 0 to 10") }
+    factor = loudest > 0 ? g / loudest : 0
+  } else if let k = scale {
+    guard (0...100).contains(k) else { throw EdlError("invalid_input", "scale is 0 to 100") }
+    factor = k
+  } else { throw EdlError("invalid_input", "Give gain (the layer's new volume, 0 to 10) or scale") }
+  let ids = Set(pieces.map(\.id))
+  var e = edl
+  // a layer all at 0 is raised to gain as a whole, since there is no difference between its pieces to keep
+  e.audioOverlays = list.map { o in
+    guard ids.contains(o.id) else { return o }
+    var x = o
+    x.gain = loudest > 0 ? (o.gain == 0 ? 0 : round3(min(10, max(0, o.gain * factor)))) : round3(gain ?? 0)
+    return x
+  }
+  let after = (e.audioOverlays ?? []).filter { ids.contains($0.id) }
+  return OpResult(edl: e, info: ["pieces": .array(after.map { .object(["id": .string($0.id), "label": .string($0.label), "gain": .number($0.gain)]) }),
+                                 "volumeBefore": .number(round3(loudest)), "volume": .number(round3(after.map(\.gain).max() ?? 0))])
 }
 
 // Sets the window of a face overlay (where it is and how it moves), replacing the old one.

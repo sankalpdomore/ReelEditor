@@ -100,8 +100,44 @@ public struct WindowMove: Codable, Equatable, Sendable {
   public var x: Double
   public var y: Double
   public var dur: Double
-  public init(at: Double, x: Double, y: Double, dur: Double = 0.35) { self.at = at; self.x = x; self.y = y; self.dur = dur }
+  public var w: Double? = nil // a new width too (a floating window grows or shrinks), share of the frame's width
+  public var ease: String? = nil // smooth (nil), linear, in (slow start), out (slow end)
+  public init(at: Double, x: Double, y: Double, dur: Double = 0.35, w: Double? = nil, ease: String? = nil) { self.at = at; self.x = x; self.y = y; self.dur = dur; self.w = w; self.ease = ease }
 }
+
+// A picture cropped to fill its box (a split region or a floating window, Sankalp, 7 Dec 2026): x and y the point of the
+// picture (shares of its width and height, 0.5 the middle) kept at the box's middle as far as the picture still covers
+// the box, zoom 1 the picture just covering it, up to 4.
+public struct CropFocus: Codable, Equatable, Sendable {
+  public var x: Double
+  public var y: Double
+  public var zoom: Double
+  public init(x: Double = 0.5, y: Double = 0.5, zoom: Double = 1) { self.x = x; self.y = y; self.zoom = zoom }
+}
+
+// A split screen (Sankalp, 7 Dec 2026): the frame divided in two, top and bottom (stack, the default for 9:16) or left and
+// right (side). ratio is the first region's share (the top's height or the left's width), at the region this overlay's
+// video fills (top, bottom, left or right); the reel's own picture, whatever clip plays there, fills the other, cropped
+// to fill with its own focus (main). gap is the space between them in px of a 1080 wide frame, in the colour line
+// (default black). captions: seam puts the captions on the line between them, bottom at the frame's bottom, nil leaves
+// them where the caption style puts them.
+public struct SplitLayout: Codable, Equatable, Sendable {
+  public var layout: String
+  public var ratio: Double
+  public var at: String
+  public var gap: Double? = nil
+  public var line: String? = nil
+  public var main: CropFocus? = nil
+  public var captions: String? = nil
+  public init(layout: String = "stack", ratio: Double = 0.5, at: String = "bottom", gap: Double? = nil, line: String? = nil, main: CropFocus? = nil, captions: String? = nil) {
+    self.layout = layout; self.ratio = ratio; self.at = at; self.gap = gap; self.line = line; self.main = main; self.captions = captions
+  }
+  public var first: Bool { at == "top" || at == "left" } // the video fills the first region
+}
+
+public let WINDOW_MODES = ["split", "pip", "float"]
+public let WINDOW_SOUNDS = ["reel", "video", "voice", "none"]
+public let EASES = ["smooth", "linear", "in", "out"]
 
 public struct FaceWindow: Codable, Equatable, Sendable {
   public var x: Double
@@ -111,9 +147,28 @@ public struct FaceWindow: Codable, Equatable, Sendable {
   public var radius: Double? = nil
   public var place: ReelPlace? = nil
   public var moves: [WindowMove]? = nil
+  // Split screen, picture in picture and floating windows (Sankalp, 7 Dec 2026). mode nil is the old face window.
+  public var mode: String? = nil // split, pip or float
+  public var split: SplitLayout? = nil // with mode split: how the frame is divided
+  public var focus: CropFocus? = nil // the picture cropped to fill the window or region round this point, in place of place
+  public var border: Bool? = nil // the #333 border, nil is on (a split region never has one)
+  public var shadow: Bool? = nil // the soft shadow, nil is on
+  // the linear sound (one source at a time): reel keeps the reel's own sound and this video is silent, video plays this
+  // video's sound with the clips' own sound silent under it, voice leaves only the voice layers, none is silence (the
+  // voice layers too). nil is the old face window: its sound plays over the clips' own at its gain.
+  public var sound: String? = nil
+  public var motion: String? = nil // the motion preset that made the moves (drift, corners, path, slide in, slide out)
+  public var corner: String? = nil // a picture in picture's corner: tl, tr, bl or br
   public init(x: Double, y: Double, w: Double, ratio: Double? = nil, radius: Double? = nil, place: ReelPlace? = nil, moves: [WindowMove]? = nil) {
     self.x = x; self.y = y; self.w = w; self.ratio = ratio; self.radius = radius; self.place = place; self.moves = moves
   }
+  public var isSplit: Bool { mode == "split" && split != nil }
+}
+
+func normalizeFocus(_ raw: JSON?) -> CropFocus? {
+  guard let o = raw?.object else { return nil }
+  func num(_ k: String, _ d: Double, _ lo: Double, _ hi: Double) -> Double { round3(max(lo, min(hi, o[k]?.double.flatMap { $0.isFinite ? $0 : nil } ?? d))) }
+  return CropFocus(x: num("x", 0.5, 0, 1), y: num("y", 0.5, 0, 1), zoom: num("zoom", 1, 1, 4))
 }
 
 public func normalizeWindow(_ raw: JSON?) -> FaceWindow? {
@@ -121,24 +176,51 @@ public func normalizeWindow(_ raw: JSON?) -> FaceWindow? {
   func clamp(_ n: Double, _ lo: Double, _ hi: Double) -> Double { round3(max(lo, min(hi, n))) }
   let moves = (o["moves"]?.array ?? []).compactMap { m -> WindowMove? in
     guard let at = m["at"]?.double, let mx = m["x"]?.double, let my = m["y"]?.double else { return nil }
-    return WindowMove(at: round3(max(0, at)), x: clamp(mx, -1, 2), y: clamp(my, -1, 2), dur: m["dur"]?.double.map { clamp($0, 0, 10) } ?? 0.35)
-  }.sorted { $0.at < $1.at }.prefix(30)
-  return FaceWindow(x: clamp(x, -1, 2), y: clamp(y, -1, 2), w: clamp(w, 0.05, 1),
-                    ratio: o["ratio"]?.double.map { clamp($0, 0.2, 3) }, radius: o["radius"]?.double.map { clamp($0, 0, 540) },
-                    place: normalizePlace(o["place"]), moves: moves.isEmpty ? nil : Array(moves))
+    let ease = m["ease"]?.string.flatMap { EASES.contains($0) && $0 != "smooth" ? $0 : nil }
+    return WindowMove(at: round3(max(0, at)), x: clamp(mx, -1, 2), y: clamp(my, -1, 2), dur: m["dur"]?.double.map { clamp($0, 0, 30) } ?? 0.35,
+                      w: m["w"]?.double.map { clamp($0, 0.05, 1) }, ease: ease)
+  }.sorted { $0.at < $1.at }.prefix(60)
+  var win = FaceWindow(x: clamp(x, -1, 2), y: clamp(y, -1, 2), w: clamp(w, 0.05, 1),
+                       ratio: o["ratio"]?.double.map { clamp($0, 0.2, 3) }, radius: o["radius"]?.double.map { clamp($0, 0, 540) },
+                       place: normalizePlace(o["place"]), moves: moves.isEmpty ? nil : Array(moves))
+  win.mode = o["mode"]?.string.flatMap { WINDOW_MODES.contains($0) ? $0 : nil }
+  if win.mode == "split", let sp = o["split"]?.object {
+    let layout = sp["layout"]?.string == "side" ? "side" : "stack"
+    let regions = layout == "side" ? ["left", "right"] : ["top", "bottom"]
+    let at = sp["at"]?.string.flatMap { regions.contains($0) ? $0 : nil } ?? regions[1]
+    let gap = sp["gap"]?.double.map { clamp($0, 0, 120) }
+    let line = sp["line"]?.string.flatMap { $0.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil ? $0.lowercased() : nil }
+    let caps = sp["captions"]?.string.flatMap { ["seam", "bottom"].contains($0) ? $0 : nil }
+    win.split = SplitLayout(layout: layout, ratio: clamp(sp["ratio"]?.double ?? 0.5, 0.2, 0.8), at: at, gap: gap == 0 ? nil : gap, line: line == "#000000" ? nil : line,
+                            main: normalizeFocus(sp["main"]), captions: caps)
+  } else if win.mode == "split" { win.mode = nil }
+  win.focus = normalizeFocus(o["focus"])
+  win.border = o["border"]?.bool == false ? false : nil
+  win.shadow = o["shadow"]?.bool == false ? false : nil
+  win.sound = o["sound"]?.string.flatMap { WINDOW_SOUNDS.contains($0) ? $0 : nil }
+  win.motion = o["motion"]?.string.map { String($0.prefix(40)) }
+  win.corner = o["corner"]?.string.flatMap { ["tl", "tr", "bl", "br"].contains($0) ? $0 : nil }
+  return win
 }
 public func normalizeWindow(_ w: FaceWindow?) -> FaceWindow? { w.flatMap { normalizeWindow(JSON.from($0)) } }
 
-// Where a window is at `local` seconds into its overlay: its place, then each move eases to its own place over its duration.
-public func windowAt(_ win: FaceWindow, _ local: Double) -> (x: Double, y: Double) {
-  var x = win.x, y = win.y
+public func easeOf(_ name: String?, _ u: Double) -> Double {
+  switch name { case "linear": return u; case "in": return u * u; case "out": return 1 - (1 - u) * (1 - u); default: return u * u * (3 - 2 * u) }
+}
+
+// Where a window is at `local` seconds into its overlay, and how wide: its place, then each move eases to its own place
+// (and width, when it has one) over its duration.
+public func windowAt(_ win: FaceWindow, _ local: Double) -> (x: Double, y: Double) { let f = windowFrameAt(win, local); return (f.x, f.y) }
+public func windowFrameAt(_ win: FaceWindow, _ local: Double) -> (x: Double, y: Double, w: Double) {
+  var x = win.x, y = win.y, w = win.w
   for m in win.moves ?? [] {
     let u = m.dur > 0 ? max(0, min(1, (local - m.at) / m.dur)) : (local >= m.at ? 1 : 0)
-    let k = u * u * (3 - 2 * u)
+    let k = easeOf(m.ease, u)
     x += (m.x - x) * k; y += (m.y - y) * k
+    if let mw = m.w { w += (mw - w) * k }
     if u < 1 { break }
   }
-  return (x, y)
+  return (x, y, w)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

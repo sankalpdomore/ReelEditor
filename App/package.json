@@ -60,6 +60,10 @@
         "to": "deep-filter"
       },
       {
+        "from": "MacApp/Resources/Fonts",
+        "to": "Fonts"
+      },
+      {
         "from": "MacApp/Resources/transcribe_whisperx.py",
         "to": "transcribe_whisperx.py"
       },

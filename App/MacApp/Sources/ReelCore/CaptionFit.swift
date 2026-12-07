@@ -97,6 +97,14 @@ extension Captions {
         for i in lines.indices { fits[i].boost = boost(lines[i], fit: fits[i], samples[i], style: s, frame: frame, mode: mode) }
       }
     }
+    // A split screen with captions seam or bottom puts the lines it shows under on its line or at the bottom (Frames.swift).
+    for o in l.project.edits.audioOverlays ?? [] {
+      guard let sp = o.window?.split, o.window?.isSplit == true, let y = Frames.captionY(sp, frame: frame) else { continue }
+      for p in overlayPieces(plan, o) {
+        let a = p.outStart / speed, b = (p.outStart + p.fileOut - p.fileIn) / speed
+        for i in lines.indices where (lines[i].s + lines[i].e) / 2 >= a && (lines[i].s + lines[i].e) / 2 < b { fits[i].y = y }
+      }
+    }
     return CaptionSetup(style: s, lines: lines, fits: fits, cuts: cuts, palette: palette, shade: palette?.shade ?? "#000000", frame: frame, mode: mode)
   }
 

@@ -53,7 +53,7 @@ type State = {
   justIn: string[]; // the clips whose words have just come in, which fade in
   playhead: number; playing: boolean; selected: number[]; range: [number, number] | null; settingsOpen: boolean;
   // the block selected on the timeline, whose card is open: a clip, an overlay (voice, take, sound or image), the voice or the captions
-  layer: { kind: 'clip' | 'overlay' | 'voice' | 'captions'; id?: string } | null;
+  layer: { kind: 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces'; id?: string } | null;
   load: () => Promise<void>;
   listProjects: () => Promise<void>;
   set: (patch: Partial<State>) => void;
@@ -197,8 +197,7 @@ export const useStore = create<State>((set, get) => ({
     const project = get().front;
     if (!project) return;
     if (get().sim) { set({ error: 'A simulation is running: nothing is changed in the reel. It ends by itself, or from the Simulate menu.' }); return; }
-    if (get().claudeWorking && !READS.test(name)) { set({ error: 'Claude is editing this reel: your edits wait until it is done.' }); return; }
-    if (get().takeWaiting && !READS.test(name)) { set({ error: "Your edits wait while the new take's words are transcribed. Stop lets them go." }); return; }
+    if ((get().claudeWorking || get().takeWaiting) && !READS.test(name)) { set({ error: lockReason(get()) }); return; }
     set({ busy: true });
     try {
       const r = await tool(name, { project, ...args });
@@ -285,6 +284,18 @@ useStore.subscribe((s, prev) => {
 
 /** How Claude's reading moves through a paragraph of n words (Option B, karaoke): the time each word takes to light,
  *  quicker in a long paragraph so the whole of it is read in at most 1.8 s. The transcript and the timeline band use it. */
+/** Why the reel's edits are off just now, or null (Sankalp, 7 Dec 2026: "whenever editing is going on, every other action
+ *  is disabled"): Claude's turn edits the reel, a simulation plays, or a new take's words are transcribed. Every edit
+ *  control is disabled with this on hover; play, seeking, zoom, layouts, reading and selecting text and the chat stay. */
+export function lockReason(s: { claudeWorking: boolean; sim: unknown; takeWaiting: string | null }): string | null {
+  if (s.sim) return 'A simulation is running: press Stop, or end it from the Simulate menu, to edit again';
+  if (s.claudeWorking) return 'Claude is editing this reel; press Stop to take over';
+  if (s.takeWaiting) return "The new take's words are being transcribed; press Stop to edit now";
+  return null;
+}
+/** The lock's reason, for a component: null when the edits are free. */
+export const useLock = () => useStore((s) => lockReason(s));
+
 export function readStep(n: number): number { return Math.max(16, Math.min(50, 1800 / Math.max(1, n))); }
 
 /** The paragraphs (by n) with a part inside a span of edit time. */

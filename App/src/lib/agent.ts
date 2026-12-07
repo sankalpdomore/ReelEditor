@@ -7,6 +7,7 @@ import { addRowsTo, useChats, timeNow, type ChatRow, type ToolIcon } from './cha
 import { timecode } from './time';
 
 const tc = (x: number) => timecode(x).split('.')[0];
+const timecodeShort = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const num = (i: Record<string, unknown>, k: string) => (typeof i[k] === 'number' ? (i[k] as number) : undefined);
 
 /** A tool call as a step: its name in words, its icon and what it worked on (DirectChat.detail in the Mac app). */
@@ -16,7 +17,9 @@ export function toolStep(tool: string, i: Record<string, unknown>): { icon: Tool
     get_rules: ['rules', 'Read rule books'], check_rules: ['rules', 'Check the rules'], audit_audio: ['audit', 'Audit the sound'],
     cut_range: ['cut', 'Cut'], delete_words: ['cut', 'Cut words'], restore_range: ['cut', 'Bring back'], restore_words: ['cut', 'Bring back words'],
     approve_cuts: ['approve', 'Approve cuts'], set_caption_style: ['caption', 'Caption style'], edit_caption: ['caption', 'Edit caption'],
-    highlight_caption_words: ['caption', 'Highlight words'], set_focus: ['step', 'Working on'], reduce_echo: ['audit', 'Reduce echo'], mute_range: ['cut', 'Mute'], set_caption_source: ['caption', 'Caption source'],
+    highlight_caption_words: ['caption', 'Highlight words'], set_focus: ['step', 'Working on'], reduce_echo: ['audit', 'Reduce echo'], mute_range: ['cut', 'Mute'], set_caption_source: ['caption', 'Caption source'], set_layer_volume: ['audit', 'Layer volume'],
+    set_split_screen: ['step', 'Split screen'], update_split_screen: ['step', 'Change the split'], remove_split_screen: ['step', 'Remove the split'], add_floating_window: ['step', 'Floating window'],
+    update_floating_window: ['step', 'Change the window'], remove_floating_window: ['step', 'Remove the window'], convert_window_layout: ['step', 'Change the layout'], list_windows: ['read', 'Read the windows'],
   };
   const [icon, name] = named[tool] ?? ['step', tool.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())];
   let detail: string | undefined;
@@ -35,6 +38,9 @@ export function toolStep(tool: string, i: Record<string, unknown>): { icon: Tool
   else if (tool === 'set_focus' && typeof i.action === 'string') detail = i.action;
   else if (tool === 'mute_range' && num(i, 'start') !== undefined) detail = `${i.muted === false ? 'unmute ' : ''}${tc(num(i, 'start')!)} to ${tc(num(i, 'end') ?? 0)}`;
   else if (tool === 'set_caption_source' && typeof i.mode === 'string') detail = i.layer ? `${i.mode}, ${i.layer}` : i.mode;
+  else if (tool === 'set_split_screen' || tool === 'add_floating_window') detail = `${typeof i.start === 'number' ? timecodeShort(i.start) : '0:00'} to ${typeof i.end === 'number' ? timecodeShort(i.end) : 'its end'}`;
+  else if (tool === 'convert_window_layout') detail = String(i.to ?? '');
+  else if (tool === 'set_layer_volume') detail = `${typeof i.layer === 'string' ? i.layer : i.all ? 'all voice layers' : Array.isArray(i.ids) ? `${i.ids.length} pieces` : ''}${typeof i.gain === 'number' ? ` to ${Math.round(i.gain * 100)}%` : typeof i.scale === 'number' ? ` times ${i.scale}` : ''}`;
   else if (tool === 'reduce_echo' && typeof i.id === 'string') detail = `${i.level ?? ''} on voice layer ${i.id}`;
   else if (typeof i.text === 'string') detail = `"${i.text.slice(0, 40)}"`;
   return { icon, name, detail };

@@ -113,7 +113,8 @@ public enum Compose {
       guard FileManager.default.fileExists(atPath: o.file) else { throw ToolError("missing_audio", "The file \(o.file) of \(o.id) is not there any more. check_sources lists the missing files, relink_source links one again") }
       let asset = AVURLAsset(url: URL(fileURLWithPath: o.file), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
       let pieces = overlayPieces(plan, o).filter { $0.outStart < cursor.seconds }.map { p in (outStart: p.outStart, len: min(p.fileOut - p.fileIn, cursor.seconds - p.outStart), fileIn: p.fileIn) }.filter { $0.len > 0.01 }
-      if let a = try await asset.loadTracks(withMediaType: .audio).first, let t = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+      // a split screen's or floating window's video is silent unless its sound is the one heard (Frames.heard)
+      if Frames.heard(o), let a = try await asset.loadTracks(withMediaType: .audio).first, let t = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
         for p in pieces { try? t.insertTimeRange(CMTimeRange(start: ct(p.fileIn), duration: ct(p.len)), of: a, at: ct(p.outStart)) }
         overlayTracks.append((t, o))
       }
@@ -197,9 +198,20 @@ public enum Compose {
     var inputs: [AVMutableAudioMixInputParameters] = []
     let voiceGain = max(0, min(10, edl.voiceGain ?? 1))
     let voiceEq = normalizeEq(edl.voiceEq).map { [$0] } ?? []
+    // a window with sound none silences the voice layers too while it shows (Frames.swift)
+    let silent = Frames.allSilence(plan, edl)
     for (t, o) in overlayTracks {
       let gain = o.gain * (o.isVoice ? voiceGain : 1)
-      inputs.append(AudioFX.input(t, gain: gain, eqs: [o.eq].compactMap { $0 } + (o.isVoice ? voiceEq : [])))
+      let p = AudioFX.input(t, gain: gain, eqs: [o.eq].compactMap { $0 } + (o.isVoice ? voiceEq : []))
+      if o.window == nil {
+        let level: Float = p.audioTapProcessor != nil ? 1 : Float(min(1, max(0, gain)))
+        for r in silent where r.e - r.s > 0.05 {
+          p.setVolumeRamp(fromStartVolume: level, toEndVolume: 0, timeRange: CMTimeRange(start: ct(r.s / speed), duration: ct(0.02)))
+          p.setVolumeRamp(fromStartVolume: 0, toEndVolume: 0, timeRange: CMTimeRange(start: ct((r.s + 0.02) / speed), duration: ct((r.e - r.s - 0.04) / speed)))
+          p.setVolumeRamp(fromStartVolume: 0, toEndVolume: level, timeRange: CMTimeRange(start: ct((r.e - 0.02) / speed), duration: ct(0.02)))
+        }
+      }
+      inputs.append(p)
     }
     if let aTrack {
       let params = AudioFX.input(aTrack, gain: voiceGain, eqs: voiceEq)
@@ -207,7 +219,8 @@ public enum Compose {
       // Ramps in output seconds before the speed: a short fade at every join, and the clips' own sound faded out under each
       // new take and back in after it (Record new audio, 21 Nov 2026), a join's fades left out where a take is.
       var ramps: [(s: Double, d: Double, from: Float, to: Float)] = []
-      let takes = mergeRanges(takeRanges(plan, edl).map(\.range))
+      // and under a split screen or window whose sound is its own video, the voice only, or none (Frames.clipSilence)
+      let takes = mergeRanges(takeRanges(plan, edl).map(\.range) + Frames.clipSilence(plan, edl))
       let tf = TAKE_FADE
       for t in takes where t.e - t.s > 3 * tf {
         ramps += [(t.s, tf, level, 0), (t.s + tf, t.e - t.s - 2 * tf, 0, 0), (t.e - tf, tf, 0, level)]

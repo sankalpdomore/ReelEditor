@@ -6,6 +6,9 @@
 // speaker-off mark at the start of each muted run (Sankalp, 7 Dec 2026), and Unmute or Shift Delete brings their sound back.
 // Final view (the head's toggle, as in the Mac app) shows only what plays: no cut words, no words a new take says over,
 // and no paragraph left with nothing in it that plays. Off, the trimmed words show struck through, to bring back.
+// The voice over's words show inside the clip they play over (Sankalp, 7 Dec 2026): under the clip's own words, as a
+// paragraph of their own with the layer's name and their time, selected, cut, muted and read by Claude as the clip's are;
+// the ones past the end of the video, which do not play, stay in a part at the end.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, CheckCircle, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette, CircleNotch, Waveform, SpeakerSlash, SpeakerHigh } from '@phosphor-icons/react';
 import { RetakeCard } from './RetakeCard';
@@ -13,18 +16,21 @@ import { EditableTitle } from '../ui/EditableTitle';
 import { clipColour } from '../lib/clipColour';
 import { Switch } from '../ui/Switch';
 import { clipName } from '../lib/clipName';
-import { useStore, transcribingOverlay, paragraphIds, isWide, focusLabel, readStep } from '../lib/store';
+import { useStore, useLock, transcribingOverlay, paragraphIds, isWide, focusLabel, readStep } from '../lib/store';
 import { askClaude, wordsRef } from '../lib/context';
 import { AgentLogo } from '../ui/AgentLogos';
 import { editToOutput, timecode } from '../lib/time';
 import { seek, pause } from '../lib/player';
 import { overlayLength } from '../lib/types';
-import { allWords, cutWords, restoreWords, muteWords, selectedWords, wordRange, type AnyWord } from '../lib/words';
+import { allWords, cutWords, restoreWords, muteWords, selectedWords, wordRange, voicePieces, type AnyWord, type VoicePiece } from '../lib/words';
 
 export function Transcript() {
   const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode, job, watchJob, agentFocus, reviewed, reviewStarted, claudeWorking, claudeDone, justIn } = useStore();
   // a transcription runs: what has no words yet says it is being transcribed, as in the Mac app
   const transcribing = job?.state === 'transcribing';
+  // while editing goes on (Claude's turn, a simulation, a new take transcribed) the word menu, the clip drags and the
+  // renames are off, the reason on hover; reading, selecting and playing stay (Sankalp, 7 Dec 2026)
+  const lock = useLock();
   const transcribe = async (args: Record<string, unknown>, tool = 'transcribe_source') => { await run(tool, args); watchJob(5000); };
   const anchor = useRef<number | null>(null);
   const downAt = useRef<{ x: number; y: number } | null>(null); // where the press on a word began
@@ -165,6 +171,36 @@ export function Transcript() {
   }
   // the whole script ripples, or washes green, each word a little after the one before it (its --i)
   const flow = (wide && !!agentFocus) || claudeDone;
+  // The voice over heard over a clip, as a paragraph of its own under the clip's words: the mic and the layer's name, its
+  // time, and its words, which select, cut, mute and play from as the clip's do and light when Claude reads that stretch.
+  // past: its words come after the end of the video, so they do not play.
+  const voicePart = (q: VoicePiece, past: boolean) => {
+    const shown = q.words.filter((w) => !(finalView && (past || editToOutput(project, (w.s + w.e) / 2) === null)));
+    if (!shown.length) return null;
+    const startOut = shown.map((w) => editToOutput(project, w.s)).find((x) => x !== null) ?? null;
+    const litHere = !!agentFocus && !wide && !past && q.words[0].s < agentFocus.end && q.words[q.words.length - 1].e > agentFocus.start;
+    const reading = litHere && !listening;
+    return (
+      <div key={q.key} className={['para', 'voice-para', litHere ? 'focus' : '', reading ? 'reading' : '', past ? 'not-playing' : ''].join(' ')}>
+        <div className="para-time"><span className="para-time-label"><Clock size={12} weight="bold" />{startOut !== null ? timecode(startOut) : 'Off'}</span></div>
+        <div className="para-body">
+          <div className="voice-head"><Microphone size={14} weight="bold" />{q.label}{past && <span className="voice-off">After the end of the video, not playing</span>}</div>
+          <div key={reading ? agentFocus?.action : 'still'} className={'words voice-words' + (wide && agentFocus && !past ? ' ripple' : '')}
+            style={reading ? { ['--step' as string]: `${readStep(shown.length)}ms` } : undefined}>
+            {shown.map((w, k) => {
+              const o = editToOutput(project, (w.s + w.e) / 2), word = wordList.byId.get(w.id);
+              const from = o === null ? null : editToOutput(project, w.s) ?? o;
+              const now = o !== null && playhead >= (from ?? o) - 0.01 && playhead < (editToOutput(project, Math.max(w.s, w.e - 0.001)) ?? o) + 0.01;
+              const joinR = sel.has(w.id) && sel.has(shown[k + 1]?.id ?? -1);
+              const cls = 'word' + (past ? ' off' : o === null ? ' cut' : word?.muted ? ' muted' : '') + selClass(w.id) + (now && !sel.has(w.id) ? ' now' : '');
+              return <span key={w.id}><span className={cls} style={{ ['--k' as string]: k, ['--i' as string]: k }} {...pick(w.id, from)}>{o !== null && runStart(w.id) && <MuteMark />}{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}</span>;
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+  const pieces = voicePieces(project);
 
   return (
     <div className="zone" style={{ flex: 1 }}>
@@ -202,9 +238,9 @@ export function Transcript() {
         <div key={clip?.id ?? 'all'} ref={(el) => { if (clip) groupEls.current[clip.id] = el; }}
           className={'clip-group' + (live?.id === clip?.id ? ' dragging' : live ? ' moving' : '')} style={shift ? { transform: `translateY(${shift}px)` } : undefined}>
         {clip && (
-          <div className="clip-head" title={drag ? undefined : 'Drag to put the clips in a new order'} style={colourCode ? { ['--clip-colour' as string]: clipColour(ci) } : undefined}
+          <div className={'clip-head' + (lock ? ' locked' : '')} title={drag ? undefined : lock ?? 'Drag to put the clips in a new order'} style={colourCode ? { ['--clip-colour' as string]: clipColour(ci) } : undefined}
             onPointerDown={(e) => {
-              if (e.button !== 0) return;
+              if (e.button !== 0 || lock) return; // no new order while editing goes on
               e.preventDefault();
               const rects = project.clips.map((c) => groupEls.current[c.id]?.getBoundingClientRect());
               const spans = rects.map((r, k) => (r ? (rects[k + 1] ? rects[k + 1]!.top - r.top : r.height + 40) : 0));
@@ -243,7 +279,7 @@ export function Transcript() {
         {clip && (!groups.some((g) => g.clip === clip.id) || (silent(clip.id) && transcribing)) && (transcribing
           ? <div className="note clip-empty transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">No words yet, its video is being transcribed</span></div>
           : <div className="note clip-empty">No words in this clip: its video has no speech, or no transcript yet.
-              <button className="btn xs" disabled={busy} onClick={() => transcribe(clip.source === 'main' ? {} : { source: clip.source }, clip.source === 'main' ? 'transcribe' : 'transcribe_source')}><Waveform size={12} weight="bold" />Transcribe</button></div>)}
+              <button className="btn xs" disabled={busy || !!lock} onClick={() => transcribe(clip.source === 'main' ? {} : { source: clip.source }, clip.source === 'main' ? 'transcribe' : 'transcribe_source')}><Waveform size={12} weight="bold" />Transcribe</button></div>)}
         {groups.filter((g) => !clip || g.clip === clip.id).filter((g) => g.extra ? g.extra.length > 0 : !finalView || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut && !takeOf(w.i))
           || takes.some((o) => words.slice(g.firstWord, g.lastWord + 1).some((w) => takeOf(w.i) === o))).map((g, k, shown) => (
           <div key={g.n} className={['para', lit.has(g.n) ? 'focus' : waits(g) ? 'waiting' : '', lit.has(g.n) && !listening ? 'reading' : '',
@@ -302,34 +338,29 @@ export function Transcript() {
             </div>
           </div>
         ))}
+        {(pieces.byClip.get(clip?.id ?? project.clips[0]?.id ?? '') ?? []).map((q) => voicePart(q, false))}
         </div>
           );
         })}
-        {/* the voice layers' words, under the script, one part each in the order they play (ExtraTranscript in the Mac
-            app): the head names it, its words in italics, clicked to play from; while it is transcribed it says so */}
-        {(project.audioOverlays ?? []).filter((o) => !o.replaces && !o.sound).sort((a, b) => a.start - b.start).map((o) => {
-          const ws = (project.extraWords ?? []).filter((w) => w.from === o.id);
-          return (
-            <section className="voice-part" key={o.id}>
-              <div className="para-time"><span className="para-time-label"><Clock size={12} weight="bold" />{timecode(editToOutput(project, o.start) ?? o.start)}</span></div>
-              <div className="voice-body">
-                <div className="voice-head"><Microphone size={14} weight="bold" />Voice over, {o.label}</div>
-                {ws.length > 0 ? (
-                  <div className="words voice-words">{ws.map((w, k) => {
-                    const at = editToOutput(project, w.s);
-                    const now = at !== null && playhead >= at - 0.01 && playhead < (editToOutput(project, w.e) ?? at) + 0.01;
-                    return <span key={k}><span className={'word' + (at === null ? ' cut' : '') + (now ? ' now' : '')} onClick={() => { if (at !== null) { pause(); seek(at); } }}>{w.w}</span>{' '}</span>;
-                  })}</div>
-                ) : transcribingOverlay(project, job, o) ? (
-                  <div className="transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">Transcribing{job?.message ? `: ${job.message}` : '...'}</span></div>
-                ) : (
-                  <div className="note">No words yet: no speech in it, or it is not transcribed.
-                    <button className="btn xs" disabled={busy} onClick={() => transcribe({ overlay: o.id })}><Waveform size={12} weight="bold" />Transcribe</button></div>
-                )}
-              </div>
-            </section>
-          );
-        })}
+        {/* the voice over's words past the end of the video, which do not play, in a part of their own; and a voice layer
+            with no words yet says why, or that it is being transcribed */}
+        {pieces.after.length > 0 && <div className="voice-after">{pieces.after.map((q) => voicePart(q, true))}</div>}
+        {(project.audioOverlays ?? []).filter((o) => !o.replaces && !o.sound && !(project.extraWords ?? []).some((w) => w.from === o.id))
+          .filter((o, k, all) => all.findIndex((x) => x.label === o.label) === k && !(project.extraWords ?? []).some((w) => (project.audioOverlays ?? []).some((x) => x.id === w.from && x.label === o.label)))
+          .sort((a, b) => a.start - b.start).map((o) => (
+          <section className="voice-part" key={o.id}>
+            <div className="para-time"><span className="para-time-label"><Clock size={12} weight="bold" />{timecode(editToOutput(project, o.start) ?? o.start)}</span></div>
+            <div className="voice-body">
+              <div className="voice-head"><Microphone size={14} weight="bold" />Voice over, {o.label}</div>
+              {transcribingOverlay(project, job, o) ? (
+                <div className="transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">Transcribing{job?.message ? `: ${job.message}` : '...'}</span></div>
+              ) : (
+                <div className="note">No words yet: no speech in it, or it is not transcribed.
+                  <button className="btn xs" disabled={busy || !!lock} onClick={() => transcribe({ overlay: o.id })}><Waveform size={12} weight="bold" />Transcribe</button></div>
+              )}
+            </div>
+          </section>
+        ))}
         {/* the end of the script, and a reminder that more videos can be added (a section, so the clips stay the last divs) */}
         {words.length > 0 && (
           <section className="script-end">
@@ -339,15 +370,15 @@ export function Transcript() {
         )}
         {words.length === 0 && (transcribing
           ? <div className="note transcribing-row" style={{ padding: 8 }}><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">{job?.message ?? 'Transcribing'}</span></div>
-          : <div className="note" style={{ padding: 8 }}>No transcript yet. <button className="btn xs" disabled={busy} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
+          : <div className="note" style={{ padding: 8 }}>No transcript yet. <button className="btn xs" disabled={busy || !!lock} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
         {selected.length > 0 && (
           <div className="sel-menu" style={menuAt ? { left: menuAt.x, top: menuAt.y, maxWidth: menuAt.max } : { visibility: 'hidden' }}>
             <div className="inner">
-              {anyKept && <button className="btn" disabled={busy} onClick={async () => { await cutWords(run, project, paragraphs, selected); set({ selected: [] }); }}><Scissors size={14} weight="bold" />Cut</button>}
-              {anyCut && <button className="btn" disabled={busy} onClick={async () => { await restoreWords(run, project, paragraphs, selected); set({ selected: [] }); }}><ArrowCounterClockwise size={14} weight="bold" />Uncut</button>}
-              {anyLoud && <button className="btn" disabled={busy} onClick={async () => { await muteWords(run, project, paragraphs, selected, true); set({ selected: [] }); }} title="Silence their sound without cutting them: the picture stays and the reel keeps its length, the voice layers still play"><SpeakerSlash size={14} weight="bold" />Mute</button>}
-              {anyMuted && <button className="btn" disabled={busy} onClick={async () => { await muteWords(run, project, paragraphs, selected, false); set({ selected: [] }); }} title="Bring their sound back (Shift Delete too)"><SpeakerHigh size={14} weight="bold" />Unmute</button>}
-              {anyKept && !underTake && <button className="btn" disabled={busy} onClick={() => setRetake(selWords.filter((w) => !w.cut).map((w) => w.w).join(' '))}><Microphone size={14} weight="bold" />Record new audio</button>}
+              {anyKept && <button className="btn" disabled={busy || !!lock} onClick={async () => { await cutWords(run, project, paragraphs, selected); set({ selected: [] }); }} title={lock ?? undefined}><Scissors size={14} weight="bold" />Cut</button>}
+              {anyCut && <button className="btn" disabled={busy || !!lock} onClick={async () => { await restoreWords(run, project, paragraphs, selected); set({ selected: [] }); }} title={lock ?? undefined}><ArrowCounterClockwise size={14} weight="bold" />Uncut</button>}
+              {anyLoud && <button className="btn" disabled={busy || !!lock} onClick={async () => { await muteWords(run, project, paragraphs, selected, true); set({ selected: [] }); }} title={lock ?? 'Silence their sound without cutting them: the picture stays and the reel keeps its length, the voice layers still play'}><SpeakerSlash size={14} weight="bold" />Mute</button>}
+              {anyMuted && <button className="btn" disabled={busy || !!lock} onClick={async () => { await muteWords(run, project, paragraphs, selected, false); set({ selected: [] }); }} title={lock ?? 'Bring their sound back (Shift Delete too)'}><SpeakerHigh size={14} weight="bold" />Unmute</button>}
+              {anyKept && !underTake && !selWords.some((w) => w.voice) && <button className="btn" disabled={busy || !!lock} onClick={() => setRetake(selWords.filter((w) => !w.cut).map((w) => w.w).join(' '))} title={lock ?? undefined}><Microphone size={14} weight="bold" />Record new audio</button>}
               {project && <button className="btn" onClick={() => { askClaude(wordsRef(project, selected, paragraphs)); set({ selected: [] }); }} title="Put these words in the message box, for Claude to work on"><AgentLogo id="claude" size={14} />Ask Claude</button>}
             </div>
           </div>

@@ -1,0 +1,31 @@
+/* The engine's caption fonts in the page (served by the server from MacApp/Resources/Fonts, the same files the export
+   draws with), under the family names the caption styles use, so the preview's caption and the style tiles look like the
+   export (Sankalp, 7 Dec 2026). A family with one file takes every weight, so the browser never fakes a bolder one. */
+@font-face { font-family: 'Advercase'; src: url('/api/fonts/Advercase-Regular.otf'); font-weight: 100 600; }
+@font-face { font-family: 'Advercase'; src: url('/api/fonts/Advercase-Bold.otf'); font-weight: 700 900; }
+@font-face { font-family: 'Inter'; src: url('/api/fonts/Inter-Regular.ttf'); font-weight: 100 400; }
+@font-face { font-family: 'Inter'; src: url('/api/fonts/Inter-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'Inter'; src: url('/api/fonts/Inter-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: 'Inter'; src: url('/api/fonts/Inter-Bold.ttf'); font-weight: 700 900; }
+@font-face { font-family: 'Inter'; src: url('/api/fonts/Inter-Italic.ttf'); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: 'Anton'; src: url('/api/fonts/Anton-Regular.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Archivo Black'; src: url('/api/fonts/ArchivoBlack-Regular.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Bebas Neue'; src: url('/api/fonts/BebasNeue-Regular.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Caveat'; src: url('/api/fonts/Caveat-SemiBold.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Caveat SemiBold'; src: url('/api/fonts/Caveat-SemiBold.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Courier Prime'; src: url('/api/fonts/CourierPrime-Bold.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Instrument Serif'; src: url('/api/fonts/InstrumentSerif-Regular.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Instrument Serif'; src: url('/api/fonts/InstrumentSerif-Italic.ttf'); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: 'Libre Baskerville'; src: url('/api/fonts/LibreBaskerville-wght.ttf'); font-weight: 400 700; }
+@font-face { font-family: 'Montserrat'; src: url('/api/fonts/Montserrat-Bold.ttf'); font-weight: 100 700; }
+@font-face { font-family: 'Montserrat'; src: url('/api/fonts/Montserrat-ExtraBold.ttf'); font-weight: 800; }
+@font-face { font-family: 'Montserrat'; src: url('/api/fonts/Montserrat-Black.ttf'); font-weight: 900; }
+@font-face { font-family: 'Montserrat ExtraBold'; src: url('/api/fonts/Montserrat-ExtraBold.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Montserrat Black'; src: url('/api/fonts/Montserrat-Black.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Pinyon Script'; src: url('/api/fonts/PinyonScript-Regular.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Playfair Display'; src: url('/api/fonts/PlayfairDisplay-MediumItalic.ttf'); font-weight: 100 600; font-style: italic; }
+@font-face { font-family: 'Playfair Display'; src: url('/api/fonts/PlayfairDisplay-BlackItalic.ttf'); font-weight: 700 900; font-style: italic; }
+@font-face { font-family: 'Playfair Display Black'; src: url('/api/fonts/PlayfairDisplay-BlackItalic.ttf'); font-weight: 100 900; }
+@font-face { font-family: 'Playfair Display Black'; src: url('/api/fonts/PlayfairDisplay-BlackItalic.ttf'); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: 'Poppins'; src: url('/api/fonts/Poppins-SemiBold.ttf'); font-weight: 100 700; }
+@font-face { font-family: 'Poppins'; src: url('/api/fonts/Poppins-ExtraBold.ttf'); font-weight: 800 900; }

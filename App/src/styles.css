@@ -211,9 +211,18 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .preview { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--sunken); }
 .stage { flex: 1; min-height: 0; padding: 24px 24px 8px; display: flex; align-items: center; justify-content: center; position: relative; }
 .stage video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000; cursor: pointer; }
-.caption-line { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); max-width: 80%; text-align: center; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); cursor: pointer; padding: 0 8px; border-radius: 8px; }
+/* the caption drawn over the picture as the export draws it (ui/CaptionArt.tsx); only the line itself takes a click, which opens the Captions card */
+.caption-stage { position: absolute; pointer-events: none; overflow: hidden; border-radius: 8px; }
+/* split screens, corner and floating windows drawn over the video (lib/frames.ts); clicks pass to the video */
+.window-stage { position: absolute; pointer-events: none; border-radius: 8px; }
+.caption-stage .cap-art { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
+.caption-stage .cap-art:active { cursor: grabbing; }
+/* the guide where a dragged caption snapped: the frame's middle across or down, or an edge */
+.cap-guide { position: absolute; pointer-events: none; background: #ff3b6b; }
+.cap-guide.v { top: 0; bottom: 0; width: 1px; transform: translateX(-0.5px); }
+.cap-guide.h { left: 0; right: 0; height: 1px; transform: translateY(-0.5px); }
 /* the caption on the video opens the Captions card: outlined under the pointer */
-.caption-line:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.12); }
+.caption-stage .cap-art:hover, .caption-stage .cap-art:active { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
 .transport { height: 72px; display: flex; align-items: center; justify-content: center; gap: 24px; flex-shrink: 0; }
 .transport .time { font-size: 16px; font-variant-numeric: tabular-nums; color: var(--strong); }
 .transport .time .total, .transport .orig { color: var(--faint); font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -224,6 +233,13 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .stepper { display: inline-flex; align-items: center; height: 32px; padding: 0 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); }
 .stepper button { width: 28px; height: 28px; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text); }
 .stepper .val { min-width: 52px; display: inline-flex; gap: 4px; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* while editing goes on the edit controls are off and greyed, the reason on hover (Sankalp, 7 Dec 2026) */
+.stepper button:disabled { opacity: 0.4; cursor: default; }
+.stepper.locked .val { color: var(--muted); }
+.status-pill.locked { cursor: default; opacity: 0.6; }
+.clip-head.locked { cursor: default; }
+.clip-head.locked .clip-grip { visibility: hidden; }
+.dd-item:disabled { opacity: 0.45; cursor: default; }
 .toggle { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--faint); font-size: 13px; font-weight: 500; cursor: pointer; }
 .toggle.on { background: var(--accent); color: var(--on-primary); }
 :root[data-ui='framer'] .stepper { border: 0; border-radius: 8px; background: var(--shell); height: 30px; }
@@ -377,6 +393,12 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-scheme='dark'] .take-band { background: rgba(34, 165, 90, 0.24); color: #6fdc9b; }
 .overlay-block { position: absolute; display: flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 6px; overflow: hidden; white-space: nowrap; font-size: 11px; font-weight: 600; background: #f08a3c; color: #fff; cursor: pointer; }
 .overlay-block.take { background: #22a55a; }
+/* split screens, corner and floating windows on the Windows lane (lib/frames.ts), their keyframes as white dots */
+.overlay-block.window-block { background: #e4e6ea; z-index: 1; padding: 4px 8px; align-items: flex-start; border: 2px solid #6b5bd6; border-radius: 8px; }
+:root[data-scheme='dark'] .overlay-block.window-block { background: #2a2c30; }
+/* a window's name on its frames, as a clip's is, with its kind's icon */
+.overlay-block.window-block .win-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 14px; }
+.overlay-block .kf-dot { position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); pointer-events: none; }
 .overlay-block span { overflow: hidden; text-overflow: ellipsis; }
 
 /* the Record new audio card, in the middle of the window */
@@ -801,6 +823,10 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .voice-head { display: flex; align-items: center; gap: 8px; font-size: var(--size-sm); font-weight: var(--weight-ui); color: var(--muted); }
 .voice-head svg { color: #22a55a; }
 .voice-words .word { font-style: italic; color: var(--secondary); }
+/* the voice over heard over a clip, a paragraph of its own under the clip's words (Sankalp, 7 Dec 2026) */
+.voice-para .voice-head { margin-bottom: 4px; }
+.voice-off { margin-left: 4px; font-weight: 400; color: var(--faint); }
+.voice-words .word.off { color: var(--ghost); font-style: italic; }
 
 /* Claude at work and the transcription coming in (Sankalp, 6 Dec 2026). What Claude works on comes from the same focus
    as the Mac app's (TranscriptView, FocusTag, FocusBand, the editing lock), drawn in the look Sankalp chose on
@@ -870,8 +896,8 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 :root[data-ui='framer'] .focus-band { border-radius: 12px; } /* (Sankalp, 7 Dec 2026) */
 :root[data-ui='framer'] .transcript .word.listen { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus) 25%, transparent); }
 /* the chat's working line in the same blue, its mark the spot's wave while Claude listens again; a finished turn ticks green */
-.ctl-faint.ctl-working { color: var(--focus); font-weight: 500; }
-.ctl-working-mark { color: var(--focus); }
+.ctl-faint.ctl-working { color: var(--ctl-text); font-weight: 500; } /* like the step rows, not blue (Sankalp, 7 Dec 2026) */
+.ctl-working-mark { color: var(--ctl-icon); }
 .ctl-icon .listen-wave { margin: 0; height: 12px; gap: 1px; }
 .ctl-done-mark { color: var(--green); }
 /* the bar's pills give way first when the timeline is narrow: their words end in an ellipsis, the times stay whole */
@@ -931,12 +957,15 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .lc-kinds .lc-steps { flex: 1; gap: 4px; }
 .lc-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 .lc-preset { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-.lc-preset-pic { display: flex; align-items: center; justify-content: center; height: 56px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border);
-  background: linear-gradient(#56606e, #23272e); color: #fff; font-size: 14px; font-weight: 800; text-shadow: 0 1px 0 #000, 0 0 2px #000; overflow: hidden; transition: box-shadow 0.15s; }
-.lc-preset-pic.k-behind span { font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 20px; color: #e6ffb3; }
-.lc-preset-pic.k-editorial span { font-family: Georgia, serif; font-weight: 700; }
-.lc-preset-pic.k-minimal span { font-weight: 500; opacity: 0.85; }
-.lc-preset:hover .lc-preset-pic { box-shadow: 0 0 0 2px var(--focus); }
+.lc-preset-pic { position: relative; display: flex; align-items: center; justify-content: center; height: 56px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: radial-gradient(120% 90% at 50% 30%, #2c3139, #16181c); color: #fff; font-size: 12px; overflow: hidden; transition: box-shadow 0.15s; }
+/* the sample line is drawn by ui/CaptionArt.tsx in the style itself: nothing of the tile's own text look reaches it */
+.lc-preset-pic .cap-art { pointer-events: none; }
+.lc-preset:hover .lc-preset-pic, .lc-preset:focus-visible .lc-preset-pic { box-shadow: 0 0 0 2px var(--focus); }
+/* the style the reel's captions are in now */
+.lc-preset.on .lc-preset-pic { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--focus); }
+.lc-preset.on .lc-preset-name { color: var(--strong); }
+.lc-preset:focus-visible { outline: none; }
 .lc-preset-name { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .layer-card .dd-menu { max-height: 240px; overflow-y: auto; }
 /* the Captions lane's source under its name (set_caption_source): Voice 1, Clips or All voices */
@@ -1017,3 +1046,32 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
   background: linear-gradient(var(--faint), var(--faint)) center / 100% 1px no-repeat, var(--shell); }
 .clip-audio-name { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-ui='framer'] .panel-head > .switch-btn + .switch-btn { margin-left: -4px; } /* 8px between the transcript's two switches, the head's gap being 12px (Sankalp, 7 Dec 2026) */
+.transcript .voice-part .word.now, .transcript .word.now { background: var(--strong); color: var(--on-primary); } /* the playing word white on black in every part, the voice over's too (Sankalp, 7 Dec 2026) */
+/* Clicking or selecting words never moves the words around (Sankalp, 7 Dec 2026): the word at the playhead and the
+   selected ones keep the same size and weight as the rest, so their width never changes. The playing word still reads
+   heavier, drawn with a thin stroke that takes no room. */
+:root[data-ui='framer'] .transcript .word.now, :root[data-ui='framer'] .transcript .word.sel { font-size: inherit; font-weight: inherit; }
+:root[data-ui='framer'] .transcript .word.now { -webkit-text-stroke: 0.35px currentColor; }
+.lane-names .lane-name { left: 0; right: 0; width: auto; box-sizing: border-box; } /* every lane name spans the whole column, so its hover fills it (Sankalp, 7 Dec 2026) */
+/* a block on the Voice and Audio lanes is exactly as wide as its time, never wider for its padding, so short pieces side by side never overlap (Sankalp, 7 Dec 2026) */
+.overlay-block, .wave.clip-audio { box-sizing: border-box; }
+/* a muted word makes no sound, so it never shows as the playing word; the voice over's word at that moment does (Sankalp, 7 Dec 2026) */
+:root[data-ui] .transcript .word.muted.now { background: transparent; color: var(--faint); -webkit-text-stroke: 0; }
+/* The timeline bar never jumps (Sankalp, 7 Dec 2026): the running time keeps one width, its digits all the same width
+   with 2px to spare, and the "Claude is editing" pill shrinks (its words cut short) instead of pushing the times,
+   speed and zoom off the bar. */
+.tl-bar .meta-time { font-variant-numeric: tabular-nums; min-width: calc(11ch + 16px + 2px); }
+.tl-bar > .tl-pill.lock { flex-shrink: 1; min-width: 96px; }
+/* when the bar is short of room (the pill in, a narrow layout), the Trimmed and Original times give way first, cut
+   short, so the running time, speed, zoom and Follow stay where they are */
+.tl-bar > .meta:not(.meta-time) { flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tl-bar > .tl-pill.lock { min-width: 84px; }
+/* the reel's own row where a split screen or window plays over it (Sankalp, 7 Dec 2026): tinted and striped in the
+   windows' colour, so the overlap shows */
+.win-over { position: absolute; z-index: 2; pointer-events: none; border-radius: 8px; border-top: 2px solid #6b5bd6;
+  background: repeating-linear-gradient(135deg, rgba(107, 91, 214, 0.28) 0 6px, rgba(107, 91, 214, 0.1) 6px 12px); }
+/* a clip's tag starts with its icon: a film strip for the reel's clips, the split, corner or floating icon for a window
+   (Sankalp, 7 Dec 2026) */
+.clip-tag:has(> svg) { display: inline-flex; align-items: center; gap: 4px; }
+.clip-tag > svg { flex-shrink: 0; }
+.clip-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
