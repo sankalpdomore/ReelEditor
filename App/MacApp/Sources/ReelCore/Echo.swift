@@ -70,12 +70,12 @@ public func setOverlayEcho(_ edl: Edl, _ id: String, level: EchoLevel, file: Str
   if level == .off {
     o.file = o.origin ?? o.file
     o.echo = nil; o.echoBoost = nil
-    o.gain = round3(min(10, max(0, gainBefore)))
+    o.gain = round3(min(MAX_GAIN, max(0, gainBefore)))
   } else {
     if o.origin == nil { o.origin = o.file }
     o.file = file
     o.echo = level.rawValue; o.echoBoost = round3(boost)
-    o.gain = round3(min(10, max(0, gainBefore * boost)))
+    o.gain = round3(min(MAX_GAIN, max(0, gainBefore * boost)))
   }
   var e = edl
   e.audioOverlays = edl.audioOverlays!.map { $0.id == id ? o : $0 }
@@ -93,7 +93,7 @@ let echoTools: [ReelTool] = [
     guard let o = (l.project.edits.audioOverlays ?? []).first(where: { $0.id == id }) else { throw ToolError("not_found", "No overlay \(id)") }
     guard !o.isFace else { throw ToolError("invalid_input", "\(id) is a face window: reduce_echo is for voice layers") }
     let recording = o.origin ?? o.file
-    Focus.set(n, level == .off ? "Putting the voice back as recorded" : "Reducing the echo on \(o.label)", o.start, o.start + o.out - o.inn)
+    Focus.set(n, level == .off ? "Putting the voice back as recorded" : "Reducing the echo on \(o.label)", o.start, o.editEnd)
     let file = try await Echo.clean(recording, level)
     var boost = 1.0, report: [String: JSON] = [:]
     if level != .off {

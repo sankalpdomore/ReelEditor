@@ -9,7 +9,7 @@
 // The voice over's words show inside the clip they play over (Sankalp, 7 Dec 2026): under the clip's own words, as a
 // paragraph of their own with the layer's name and their time, selected, cut, muted and read by Claude as the clip's are;
 // the ones past the end of the video, which do not play, stay in a part at the end.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, CheckCircle, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette, CircleNotch, Waveform, SpeakerSlash, SpeakerHigh } from '@phosphor-icons/react';
 import { RetakeCard } from './RetakeCard';
 import { EditableTitle } from '../ui/EditableTitle';
@@ -22,6 +22,7 @@ import { AgentLogo } from '../ui/AgentLogos';
 import { editToOutput, timecode } from '../lib/time';
 import { seek, pause } from '../lib/player';
 import { overlayLength } from '../lib/types';
+import { rewriteMap, shownWord } from '../lib/rewrites';
 import { allWords, cutWords, restoreWords, muteWords, selectedWords, wordRange, voicePieces, type AnyWord, type VoicePiece } from '../lib/words';
 
 export function Transcript() {
@@ -80,6 +81,11 @@ export function Transcript() {
   };
   const words = project?.words ?? [];
   const pending = useMemo(() => new Set(project?.pendingWords ?? []), [project]);
+  // the captions' rewrites (edit_caption), so each word reads as it does on the video (Sankalp, 8 Dec 2026)
+  const rewrites = useMemo(() => (project ? rewriteMap(project) : new Map<string, string>()), [project]);
+  // a word as the captions read it, word by word: several when the rewrite gives this spoken word more, none when it
+  // leaves it out; each one selects and plays from the spoken word under it
+  const tokensOf = (w: { w: string; s: number }) => shownWord(rewrites, w).split(' ').filter(Boolean);
 
   // Each word's place in the reel as it plays, null when it is cut.
   const outTimes = useMemo(() => (project ? words.map((w) => editToOutput(project, (w.s + w.e) / 2)) : []), [project, words]);
@@ -175,7 +181,8 @@ export function Transcript() {
   // time, and its words, which select, cut, mute and play from as the clip's do and light when Claude reads that stretch.
   // past: its words come after the end of the video, so they do not play.
   const voicePart = (q: VoicePiece, past: boolean) => {
-    const shown = q.words.filter((w) => !(finalView && (past || editToOutput(project, (w.s + w.e) / 2) === null)));
+    // Final view leaves out what is not heard: cut, after the video, or muted (a layer at 0 volume) (Sankalp, 8 Dec 2026)
+    const shown = q.words.filter((w) => !(finalView && (past || editToOutput(project, (w.s + w.e) / 2) === null || wordList.byId.get(w.id)?.muted)));
     if (!shown.length) return null;
     const startOut = shown.map((w) => editToOutput(project, w.s)).find((x) => x !== null) ?? null;
     const litHere = !!agentFocus && !wide && !past && q.words[0].s < agentFocus.end && q.words[q.words.length - 1].e > agentFocus.start;
@@ -193,7 +200,7 @@ export function Transcript() {
               const now = o !== null && playhead >= (from ?? o) - 0.01 && playhead < (editToOutput(project, Math.max(w.s, w.e - 0.001)) ?? o) + 0.01;
               const joinR = sel.has(w.id) && sel.has(shown[k + 1]?.id ?? -1);
               const cls = 'word' + (past ? ' off' : o === null ? ' cut' : word?.muted ? ' muted' : '') + selClass(w.id) + (now && !sel.has(w.id) ? ' now' : '');
-              return <span key={w.id}><span className={cls} style={{ ['--k' as string]: k, ['--i' as string]: k }} {...pick(w.id, from)}>{o !== null && runStart(w.id) && <MuteMark />}{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}</span>;
+              return <span key={w.id}>{tokensOf(w).map((tk, ti, all) => <Fragment key={ti}><span className={cls} style={{ ['--k' as string]: k, ['--i' as string]: k }} {...pick(w.id, from)}>{ti === 0 && o !== null && runStart(w.id) && <MuteMark />}{tk}</span>{ti < all.length - 1 ? (sel.has(w.id) ? <span className="sel-gap"> </span> : ' ') : joinR ? <span className="sel-gap"> </span> : ' '}</Fragment>)}</span>;
             })}
           </div>
         </div>
@@ -280,7 +287,7 @@ export function Transcript() {
           ? <div className="note clip-empty transcribing-row"><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">No words yet, its video is being transcribed</span></div>
           : <div className="note clip-empty">No words in this clip: its video has no speech, or no transcript yet.
               <button className="btn xs" disabled={busy || !!lock} onClick={() => transcribe(clip.source === 'main' ? {} : { source: clip.source }, clip.source === 'main' ? 'transcribe' : 'transcribe_source')}><Waveform size={12} weight="bold" />Transcribe</button></div>)}
-        {groups.filter((g) => !clip || g.clip === clip.id).filter((g) => g.extra ? g.extra.length > 0 : !finalView || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut && !takeOf(w.i))
+        {groups.filter((g) => !clip || g.clip === clip.id).filter((g) => g.extra ? g.extra.length > 0 && (!finalView || g.extra.some((w, k) => !wordList.byId.get((wordList.extraStart.get(g.n) ?? 0) + k)?.muted && editToOutput(project, (w.s + w.e) / 2) !== null)) : !finalView || words.slice(g.firstWord, g.lastWord + 1).some((w) => !w.cut && !wordList.byId.get(w.i)?.muted && !takeOf(w.i))
           || takes.some((o) => words.slice(g.firstWord, g.lastWord + 1).some((w) => takeOf(w.i) === o))).map((g, k, shown) => (
           <div key={g.n} className={['para', lit.has(g.n) ? 'focus' : waits(g) ? 'waiting' : '', lit.has(g.n) && !listening ? 'reading' : '',
             justIn.includes(g.clip) ? 'arrived' : ''].join(' ')}>
@@ -296,10 +303,10 @@ export function Transcript() {
                 const id = (wordList.extraStart.get(g.n) ?? 0) + k;
                 const o = editToOutput(project, (w.s + w.e) / 2);
                 const now = o !== null && playhead >= (editToOutput(project, w.s) ?? o) - 0.01 && playhead < (editToOutput(project, Math.max(w.s, w.e - 0.001)) ?? o) + 0.01;
-                if (finalView && o === null) return null;
+                if (finalView && (o === null || wordList.byId.get(id)?.muted)) return null;
                 const joinR = sel.has(id) && sel.has(id + 1);
-                return <span key={'x' + k}><span className={'word' + (o === null ? ' cut' : wordList.byId.get(id)?.muted ? ' muted' : '') + selClass(id) + (now && !sel.has(id) ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }}
-                  {...pick(id, o === null ? null : editToOutput(project, w.s) ?? o)}>{o !== null && runStart(id) && <MuteMark />}{w.w}</span>{joinR ? <span className="sel-gap"> </span> : ' '}</span>;
+                return <span key={'x' + k}>{tokensOf(w).map((tk, ti, all) => <Fragment key={ti}><span className={'word' + (o === null ? ' cut' : wordList.byId.get(id)?.muted ? ' muted' : '') + selClass(id) + (now && !sel.has(id) ? ' now' : '')} style={{ ['--k' as string]: k, ['--i' as string]: k }}
+                  {...pick(id, o === null ? null : editToOutput(project, w.s) ?? o)}>{ti === 0 && o !== null && runStart(id) && <MuteMark />}{tk}</span>{ti < all.length - 1 ? (sel.has(id) ? <span className="sel-gap"> </span> : ' ') : joinR ? <span className="sel-gap"> </span> : ' '}</Fragment>)}</span>;
               })}
               {!g.extra && words.slice(g.firstWord, g.lastWord + 1).map((w) => {
                 const take = takeOf(w.i);
@@ -321,7 +328,7 @@ export function Transcript() {
                     </span>
                   );
                 }
-                if (finalView && w.cut) return null; // Final view: what is cut takes no place
+                if (finalView && (w.cut || wordList.byId.get(w.i)?.muted)) return null; // Final view: what is cut or muted takes no place
                 // a run of selected words is one blue band: the spaces between them blue too, no rounding where they join
                 const joinL = sel.has(w.i) && sel.has(w.i - 1), joinR = sel.has(w.i) && sel.has(w.i + 1);
                 const cls = ['word', w.cut ? (pending.has(w.i) ? 'pending' : 'cut') : wordList.byId.get(w.i)?.muted ? 'muted' : '', sel.has(w.i) ? 'sel' : '', joinL ? 'join-l' : '', joinR ? 'join-r' : '', w.i === nowWord && !sel.has(w.i) ? 'now' : '',
@@ -330,7 +337,7 @@ export function Transcript() {
                 const place = lit.has(g.n) || flow ? { ['--k' as string]: w.i - g.firstWord, ['--i' as string]: w.i } : undefined;
                 return (
                   <span key={w.i}>
-                    <span className={cls} style={place} {...pick(w.i, outTimes[w.i] === null ? null : editToOutput(project, w.s) ?? outTimes[w.i])}>{!w.cut && runStart(w.i) && <MuteMark />}{w.w}</span>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}
+                    {tokensOf(w).map((tk, ti, all) => <Fragment key={ti}><span className={cls} style={place} {...pick(w.i, outTimes[w.i] === null ? null : editToOutput(project, w.s) ?? outTimes[w.i])}>{ti === 0 && !w.cut && runStart(w.i) && <MuteMark />}{tk}</span>{ti < all.length - 1 ? (sel.has(w.i) ? <span className="sel-gap"> </span> : ' ') : <>{w.i === waveAfter && <ListenWave />}{joinR ? <span className="sel-gap"> </span> : ' '}</>}</Fragment>)}
                   </span>
                 );
               })}

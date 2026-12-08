@@ -123,13 +123,13 @@ public func moveClip(_ edl: Edl, _ main: EdlMain, _ clipId: String, _ i: JSON) t
 }
 
 /// Keeps the part of an overlay between two edit times, from and to: its start, in and out follow, so what plays where
-/// stays where it was. The file plays one second for one second of edit time.
+/// stays where it was. The file plays at the layer's own speed (1x unless set).
 public func trimOverlayByTime(_ edl: Edl, _ main: EdlMain, _ id: String, from: Double?, to: Double?) throws -> OpResult {
   guard let o = edl.audioOverlays?.first(where: { $0.id == id }) else { throw EdlError("no_such_overlay", "No audio overlay with id \(id)") }
-  let end = o.start + (o.out - o.inn)
+  let end = o.editEnd
   let a = max(o.start, from ?? o.start), b = min(end, to ?? end)
   if b - a < MIN_CLIP { throw EdlError("invalid_range", "from and to have to be inside the overlay, \(round3(o.start)) to \(round3(end)) s in edit time, and at least \(MIN_CLIP) s apart") }
-  return try updateAudioOverlay(edl, main, id, start: a, inn: o.inn + (a - o.start), out: o.inn + (b - o.start), gain: nil, label: nil)
+  return try updateAudioOverlay(edl, main, id, start: a, inn: o.fileAt(a), out: o.fileAt(b), gain: nil, label: nil)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

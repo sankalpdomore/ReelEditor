@@ -276,17 +276,31 @@ function OverlayCard({ o, onClose }: { o: OverlayMore; onClose: () => void }) {
       <NameField value={o.label} onSave={(label) => run('update_audio_overlay', { id: o.id, label })} />
       {/* up to 1000% with the Voice card's steps, its own volume on top of all the voices' */}
       <div className="lc-stack">
-        <ValueSlider label="Volume" min={0} max={10} step={0.05} value={o.gain} format={pct} onCommit={gain} />
-        <Steps values={[0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]} value={o.gain} onPick={gain} />
+        <ValueSlider label="Volume" min={0} max={20} step={0.05} value={o.gain} format={pct} onCommit={gain} />
+        <Steps values={LAYER_STEPS} value={o.gain} onPick={gain} />
         {/* a piece of a layer split in many: the whole layer's volume too, every piece of it at once */}
         {layer && layer.pieces.length > 1 && (
-          <ValueSlider label={`Whole layer, ${layer.pieces.length} pieces`} min={0} max={10} step={0.05} value={layer.volume} format={pct}
+          <ValueSlider label={`Whole layer, ${layer.pieces.length} pieces`} min={0} max={20} step={0.05} value={layer.volume} format={pct}
             onCommit={(v) => run('set_layer_volume', { ids: layer.pieces.map((x) => x.id), gain: r2(v) })} />
         )}
-        {o.gain > 1 && <p className="note">Above 100% a limiter holds the peaks, so it gets louder without crackling. The browser preview plays it at 100% at most.</p>}
+        {o.gain > 1 && <p className="note">Above 100% a limiter holds the peaks, so it gets louder without crackling, in the preview and the export alike.</p>}
         <button type="button" className="btn xs lc-wide" onClick={() => run('match_overlay_volume', { id: o.id })} title="Sets its volume so its speech is as loud as the video's own voice around it">
           <Equalizer size={12} weight="bold" />Match the voice around it</button>
       </div>
+      {/* its own speed, apart from the reel's (Sankalp, 8 Dec 2026): the whole layer at once, every piece of it, its pitch
+          kept; a new take stays at the pace it was recorded to match */}
+      {!o.replaces && (() => {
+        const ids = layer ? layer.pieces.map((x) => x.id) : [o.id];
+        const speed = (v: number) => run('set_layer_speed', { ids, speed: r2(v) });
+        const fx = (v: number) => `${Number(v.toFixed(2))}x`;
+        return (
+          <div className="lc-stack">
+            <ValueSlider label={ids.length > 1 ? `Speed, all ${ids.length} pieces` : 'Speed'} min={0.5} max={2} step={0.05} value={o.speed || 1} format={fx} onCommit={speed} />
+            <Steps values={[0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2]} value={o.speed || 1} onPick={speed} format={fx} />
+            <p className="note">Its pitch stays the same. The reel's own speed ({fx(project.speed || 1)}) applies on top.</p>
+          </div>
+        );
+      })()}
       {/* a new take is a voice that says words again over the video's own: made a sound effect, the engine would stop it
           being a take, so it has no switch */}
       {o.replaces
@@ -486,7 +500,7 @@ function VoiceCardBody() {
   );
 }
 
-const LAYER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+const LAYER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20]; // up to 2000% (Sankalp, 8 Dec 2026)
 /** The volume of whole voice layers (Sankalp, 7 Dec 2026), each one step through set_layer_volume: from the Voice lane's
  *  name, every voice layer with its own volume and, with more than one, all of them together; from pieces picked with
  *  Cmd or Shift click, those pieces. The loudest piece goes to the volume and the others keep their share of it. */
@@ -502,7 +516,7 @@ function LayerVolumeCard({ ids }: { ids?: string[] }) {
     const names = [...new Set(pieces.map((o) => o.label))].join(', ');
     return (
       <Inset title="Volume" icon={<SpeakerHigh size={14} weight="bold" />}>
-        <ValueSlider label={`${pieces.length} pieces of ${names}`} min={0} max={10} step={0.05} value={v} format={pct} onCommit={set} />
+        <ValueSlider label={`${pieces.length} pieces of ${names}`} min={0} max={20} step={0.05} value={v} format={pct} onCommit={set} />
         <Steps values={LAYER_STEPS} value={v} onPick={set} />
         {keep}
       </Inset>
@@ -515,7 +529,7 @@ function LayerVolumeCard({ ids }: { ids?: string[] }) {
     <>
       {layers.length > 1 && (
         <Inset title="All voice layers" icon={<SpeakerHigh size={14} weight="bold" />}>
-          <ValueSlider label="Together" min={0} max={10} step={0.05} value={all} format={pct} onCommit={master} />
+          <ValueSlider label="Together" min={0} max={20} step={0.05} value={all} format={pct} onCommit={master} />
           <Steps values={LAYER_STEPS} value={all} onPick={master} />
         </Inset>
       )}
@@ -523,7 +537,7 @@ function LayerVolumeCard({ ids }: { ids?: string[] }) {
         const set = volume({ ids: l.pieces.map((o) => o.id) });
         return (
           <Inset key={l.label} title={l.label} icon={<Microphone size={14} weight="bold" />}>
-            <ValueSlider label={l.pieces.length > 1 ? `Volume, all ${l.pieces.length} pieces` : 'Volume'} min={0} max={10} step={0.05} value={l.volume} format={pct} onCommit={set} />
+            <ValueSlider label={l.pieces.length > 1 ? `Volume, all ${l.pieces.length} pieces` : 'Volume'} min={0} max={20} step={0.05} value={l.volume} format={pct} onCommit={set} />
             <Steps values={LAYER_STEPS} value={l.volume} onPick={set} />
           </Inset>
         );

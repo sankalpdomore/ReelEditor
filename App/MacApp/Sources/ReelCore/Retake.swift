@@ -377,14 +377,14 @@ public enum Retake {
     let x = try await read(URL(fileURLWithPath: o.file), from: o.inn, to: o.out)
     let xP = profile(x)
     guard xP.loud > -55 else { throw ToolError("no_speech", "Nothing is heard in this overlay") }
-    let gain = max(0.05, min(10, pow(10, Double(refP.level - xP.level) / 20)))
+    let gain = max(0.05, min(MAX_GAIN, pow(10, Double(refP.level - xP.level) / 20)))
     let after = Double(xP.level) + 20 * log10(gain)
     var report: [String: JSON] = [
       "gainBefore": .number(round3(o.gain)), "gain": .number(round3(gain)),
       "videoLevelDb": .number(round3(Double(refP.level))), "overlayLevelDb": .number(round3(Double(xP.level) + 20 * log10(max(0.0001, o.gain)))),
       "overlayLevelAfterDb": .number(round3(after)),
     ]
-    if abs(after - Double(refP.level)) > 1 { report["short"] = .number(round3(Double(refP.level) - after)) } // dB still apart at the 0 to 10 limit
+    if abs(after - Double(refP.level)) > 1 { report["short"] = .number(round3(Double(refP.level) - after)) } // dB still apart at the 0 to 20 limit
     return (gain, report)
   }
 }

@@ -8,6 +8,7 @@ export type Range = { s: number; e: number };
 // words: how many words its transcription has (0 until it is transcribed); sound: music or an effect, never transcribed.
 export type AudioOverlay = { id: string; label: string; file: string; start: number; duration: number; gain: number; replaces?: boolean; take?: string; words?: number; sound?: boolean;
   in?: number; out?: number; // the part of the file that plays
+  speed?: number; // how fast it plays, its pitch kept (Sankalp, 8 Dec 2026): 1.5 takes two thirds of the time; none is 1x
   origin?: string; // the recording as it was added; with echo set, file is reduce_echo's cleaned copy of it
   echo?: 'gentle' | 'strong'; echoBoost?: number; // reduce_echo's level, and what it raised the gain by to keep the loudness
   pieces?: { fileIn: number; fileOut: number; outStart: number }[]; // where each part of it plays in the reel (output time), the cuts taken out
@@ -30,4 +31,4 @@ export type Paragraph = { n: number; firstWord: number; lastWord: number; start:
 export type ProjectSummary = { name: string; title: string; duration: number; editDuration: number; reelStatus: string; status: string; clips: number; cuts: number; hasWords: boolean; file: string; video: string | null; draft?: boolean; openedAt?: number | null; test?: boolean };
 /** How long an overlay plays: the part of its file between in and out (duration is the whole file's length, so a layer
  *  split or trimmed would be drawn too long by it). */
-export function overlayLength(o: Pick<AudioOverlay, 'duration' | 'in' | 'out'>): number { return (o.out ?? o.duration) - (o.in ?? 0); }
+export function overlayLength(o: Pick<AudioOverlay, 'duration' | 'in' | 'out' | 'speed'>): number { return ((o.out ?? o.duration) - (o.in ?? 0)) / (o.speed || 1); }

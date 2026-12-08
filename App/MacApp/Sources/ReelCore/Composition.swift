@@ -112,10 +112,16 @@ public enum Compose {
     for o in overlays {
       guard FileManager.default.fileExists(atPath: o.file) else { throw ToolError("missing_audio", "The file \(o.file) of \(o.id) is not there any more. check_sources lists the missing files, relink_source links one again") }
       let asset = AVURLAsset(url: URL(fileURLWithPath: o.file), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-      let pieces = overlayPieces(plan, o).filter { $0.outStart < cursor.seconds }.map { p in (outStart: p.outStart, len: min(p.fileOut - p.fileIn, cursor.seconds - p.outStart), fileIn: p.fileIn) }.filter { $0.len > 0.01 }
+      let pieces = overlayPieces(plan, o).filter { $0.outStart < cursor.seconds }.map { p in (outStart: p.outStart, len: min(p.len, cursor.seconds - p.outStart), fileIn: p.fileIn) }.filter { $0.len > 0.01 }
       // a split screen's or floating window's video is silent unless its sound is the one heard (Frames.heard)
       if Frames.heard(o), let a = try await asset.loadTracks(withMediaType: .audio).first, let t = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-        for p in pieces { try? t.insertTimeRange(CMTimeRange(start: ct(p.fileIn), duration: ct(p.len)), of: a, at: ct(p.outStart)) }
+        for p in pieces {
+          // a layer at its own speed (Sankalp, 8 Dec 2026): the file's seconds for this piece, squeezed or stretched into
+          // its place; the pitch is kept by the spectral algorithm the player and the export use
+          let fileLen = p.len * o.rate
+          try? t.insertTimeRange(CMTimeRange(start: ct(p.fileIn), duration: ct(fileLen)), of: a, at: ct(p.outStart))
+          if abs(o.rate - 1) > 1e-6 { t.scaleTimeRange(CMTimeRange(start: ct(p.outStart), duration: ct(fileLen)), toDuration: ct(p.len)) }
+        }
         overlayTracks.append((t, o))
       }
       if o.window != nil, let v = try await asset.loadTracks(withMediaType: .video).first, let t = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) {

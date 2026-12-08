@@ -8,7 +8,7 @@
 // The voice over's words (Sankalp, 7 Dec 2026) show inside the clip they play over (voicePieces) and are script words
 // too, known by VOICE_BASE plus their place in project.extraWords: selected, cut and brought back by their times like
 // the other videos' words, while Mute silences the voice layer itself over them (muteVoice), not the clip's sound.
-import type { AudioOverlay, Paragraph, Project } from './types';
+import { overlayLength, type AudioOverlay, type Paragraph, type Project } from './types';
 import { editToOutput } from './time';
 
 export type AnyWord = { id: number; w: string; s: number; e: number; cut: boolean; muted: boolean; extra: boolean; pos: number; voice?: string };
@@ -171,7 +171,7 @@ export async function muteVoice(run: Run, p: Project, ws: AnyWord[], muted: bool
       await run('update_audio_overlay', { id, gain: rest?.gain ?? 1 });
       continue;
     }
-    const mine = ws.filter((w) => w.voice === id), length = (o.out ?? o.duration) - (o.in ?? 0);
+    const mine = ws.filter((w) => w.voice === id), length = overlayLength(o);
     const s = Math.min(...mine.map((w) => w.s)), e = Math.max(...mine.map((w) => w.e)), end = o.start + length;
     let target = id;
     if (e < end - EDGE) await run('split_overlay', { id: target, at: r3(e) }); // the part after the words keeps its sound

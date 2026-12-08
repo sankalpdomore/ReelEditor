@@ -217,6 +217,8 @@ export function Timeline({ height }: { height: number }) {
   }, [project, zoom, fin, sp]);
 
   if (!project) return null;
+  // a clip's own sound that plays silent: muted on its own, or every voice at 0 on the Voice card
+  const clipSilent = (c?: { muteAudio?: boolean }) => !!c && (!!c.muteAudio || ((project as { voiceGain?: number }).voiceGain ?? 1) <= 0);
   const total = fin ? project.duration / sp : project.editDuration;
   const width = Math.max(total * zoom + 200, 400);
   // An edit time as x on the canvas: as it is, or in Final view where it plays in the final reel.
@@ -414,11 +416,13 @@ export function Timeline({ height }: { height: number }) {
                     // light bars, the clip's name at the start
                     const c = project.clips.find((x) => x.id === b.clip), w = Math.max(1, b.w - 2), ci = project.clips.findIndex((x) => x.id === b.clip);
                     return (
-                      <div data-layer="clip" data-id={b.clip} className={'wave clip-audio' + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
+                      // its sound off (mute_clip_audio, or every voice at 0 with set_voice_gain): grey with the mute icon (Sankalp, 8 Dec 2026)
+                      <div data-layer="clip" data-id={b.clip} className={'wave clip-audio' + (clipSilent(c) ? ' muted' : '') + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
                         style={{ left: b.left, width: w, top: LANES[1].top + (LANES[1].h - ROW) / 2, height: ROW, ...(w < 24 ? { padding: 0 } : {}), ...(colourCode && ci >= 0 ? { ['--wave-c' as string]: clipColour(ci) } : {}) }}
-                        title={c ? `${c.label}'s own sound` : undefined}>
+                        title={c ? `${c.label}'s own sound` + (clipSilent(c) ? ', muted' : '') : undefined}>
                         {c ? <ClipWave project={project.project} file={c.file} from={b.from} to={b.to} w={w} h={ROW} /> : <VoiceWave w={w} h={ROW} />}
-                        {c && w > 60 && <span className="clip-audio-name"><SpeakerHigh size={11} weight="fill" />{c.label}</span>}
+                        {c && w > 60 ? <span className="clip-audio-name">{clipSilent(c) ? <SpeakerSlash size={11} weight="fill" /> : <SpeakerHigh size={11} weight="fill" />}{c.label}</span>
+                          : c && clipSilent(c) && w > 16 ? <span className="clip-audio-name"><SpeakerSlash size={11} weight="fill" /></span> : null}
                       </div>
                     );
                   })()}
@@ -510,8 +514,8 @@ export function Timeline({ height }: { height: number }) {
                 <Fragment key={o.id}>
                 {kind && <div className="win-over" aria-hidden style={{ left: X(at), width: w, top: mainTop(LANES), height: MAIN_H }} />}
                 <div data-layer="overlay" data-id={o.id}
-                  className={'overlay-block ' + (kind ? 'window-block' : 'take') + (listening && !kind ? ' transcribing' : '') + (dragging ? ' dragging' : '') + (busy ? '' : ' movable') + ((card?.kind === 'overlay' && card.id === o.id) || (card?.kind === 'voices' && isVoicePiece(o)) || (card?.kind === 'pieces' && card.ids?.includes(o.id)) ? ' selected' : '')}
-                  title={(kind ? `${KIND_NAME[kind]}, ${o.label}` : o.replaces ? 'New audio recorded over the video' : o.label) + (listening && !kind ? '. Transcribing its words' : '') + '. Click for its settings' + (busy ? (lock ? `. ${lock}` : '') : '; drag to move it, it snaps to the edges near it, hold Option to move it freely')}
+                  className={'overlay-block ' + (kind ? 'window-block' : 'take') + (!kind && o.gain <= 0 ? ' muted' : '') + (listening && !kind ? ' transcribing' : '') + (dragging ? ' dragging' : '') + (busy ? '' : ' movable') + ((card?.kind === 'overlay' && card.id === o.id) || (card?.kind === 'voices' && isVoicePiece(o)) || (card?.kind === 'pieces' && card.ids?.includes(o.id)) ? ' selected' : '')}
+                  title={(kind ? `${KIND_NAME[kind]}, ${o.label}` : o.replaces ? 'New audio recorded over the video' : o.label) + (!kind && o.gain <= 0 ? ', muted' : '') + (listening && !kind ? '. Transcribing its words' : '') + '. Click for its settings' + (busy ? (lock ? `. ${lock}` : '') : '; drag to move it, it snaps to the edges near it, hold Option to move it freely')}
                   style={{ left: X(at), width: w, top, height: kind ? WROW : ROW, ...(w < 24 ? { padding: 0 } : {}), ...(kind && winCi >= 0 && colourCode ? { borderColor: clipColour(winCi) } : {}) }}
                   onPointerDown={(e) => {
                     // while the edits wait, a press only moves the playhead, and a click that does not move opens its card
@@ -578,7 +582,9 @@ export function Timeline({ height }: { height: number }) {
                   ) : (
                     <>
                       <OverlayWave o={o} w={w} h={ROW} />
-                      {o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.replaces ? 'New audio' : o.label}</span>
+                      {o.gain <= 0 ? <SpeakerSlash size={12} weight="fill" /> : o.replaces ? <Waveform size={12} weight="bold" /> : <Microphone size={12} weight="bold" />}<span>{o.replaces ? 'New audio' : o.label}</span>
+                      {/* played faster or slower than recorded: its speed on the block (Sankalp, 8 Dec 2026) */}
+                      {(o.speed || 1) !== 1 && <span className="ov-speed">{Number((o.speed || 1).toFixed(2))}x</span>}
                       {listening && <span className="ov-note">Transcribing</span>}
                     </>
                   )}

@@ -1075,3 +1075,10 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; color:
 .clip-tag:has(> svg) { display: inline-flex; align-items: center; gap: 4px; }
 .clip-tag > svg { flex-shrink: 0; }
 .clip-tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a muted layer (Sankalp, 8 Dec 2026): a voice layer at 0 volume, or a clip's sound muted, greyed with its wave faint
+   and the mute icon before its name */
+.overlay-block.take.muted, .wave.clip-audio.muted { background: var(--shell); color: var(--faint); box-shadow: inset 0 0 0 1px var(--border); }
+.overlay-block.take.muted .voice-wave, .wave.clip-audio.muted .voice-wave { opacity: 0.35; }
+/* a layer's own speed on its block (Sankalp, 8 Dec 2026), as a small pill after its name */
+.ov-speed { flex: none; margin-left: 4px; padding: 0 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.22); font-size: 10px; font-weight: 700; line-height: 16px; }
+.overlay-block.take.muted .ov-speed { background: var(--sunken); }

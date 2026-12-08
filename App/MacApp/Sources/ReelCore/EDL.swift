@@ -57,7 +57,7 @@ public struct Clip: Codable, Equatable, Sendable {
 }
 
 // An audio file laid over the reel on a layer of its own, Voice over (the web editor's EdlAudioOverlay): file is its path, only
-// ever read, start the edit time where it begins, in and out the seconds of the file that play, gain 0 to 10, duration the
+// ever read, start the edit time where it begins, in and out the seconds of the file that play, gain 0 to 20, duration the
 // whole file. It stays at its edit time and follows the cuts like the clips' own sound; a ripple (a clip deleted, trimmed or
 // put in before it) moves it with the picture that follows.
 // window makes it a video overlay (the web editor's Face layer): its file is a video, its sound is the overlay's sound and its
@@ -84,9 +84,12 @@ public struct AudioOverlay: Codable, Equatable, Sendable {
   public var take: String? = nil // the recording a new take was matched from
   public var echo: String? = nil // reduce_echo's level, gentle or strong: file is then the cleaned copy, origin the recording
   public var echoBoost: Double? = nil // what reduce_echo raised the gain by, taken off again when it is turned off
+  // how fast the layer plays, its pitch kept (Sankalp, 8 Dec 2026): 1.5 plays a voice over in two thirds of the time.
+  // Apart from the reel's own speed, which is applied on top of it. nil is 1x.
+  public var speed: Double? = nil
   // the file as recorded: its words are kept under this path, so a layer playing reduce_echo's cleaned copy keeps them
   public var recording: String { echo != nil ? (origin ?? file) : file }
-  enum CodingKeys: String, CodingKey { case id, file, label, start, inn = "in", out, gain, duration, window, sound, origin, eq, layer, replaces, take, echo, echoBoost }
+  enum CodingKeys: String, CodingKey { case id, file, label, start, inn = "in", out, gain, duration, window, sound, origin, eq, layer, replaces, take, echo, echoBoost, speed }
   public init(id: String, file: String, label: String, start: Double, inn: Double, out: Double, gain: Double, duration: Double) {
     self.id = id; self.file = file; self.label = label; self.start = start; self.inn = inn; self.out = out; self.gain = gain; self.duration = duration
   }
@@ -98,7 +101,13 @@ public struct AudioOverlay: Codable, Equatable, Sendable {
   public var isVoice: Bool { sound != true } // a voice is raised with the voice volume, a sound effect is not
   public var isTake: Bool { replaces == true }
   public static let takeLabel = "New audio override" // the name of a new take on the timeline (Sankalp, 21 Nov 2026)
-  public var editEnd: Double { start + (out - inn) }
+  public var rate: Double { speed ?? 1 }
+  // its length in edit time: the part of the file that plays, at its speed
+  public var span: Double { (out - inn) / rate }
+  public var editEnd: Double { start + span }
+  // the second of the file heard at an edit time inside it, and back
+  public func fileAt(_ t: Double) -> Double { inn + (t - start) * rate }
+  public func editAt(_ f: Double) -> Double { start + (f - inn) / rate }
 }
 
 // pending marks a cut made from the chat (an agent through MCP), not in the app, until Sankalp approves it (approve_cuts): it
@@ -160,7 +169,7 @@ public func voiceLayers(_ edl: Edl) -> [AudioOverlay] { (edl.audioOverlays ?? []
 // How much of the reel (its output, 0 to 1) the given voice layers play over, their overlaps counted once.
 public func voiceCover(_ plan: Plan, _ edl: Edl, _ ids: [String]) -> Double {
   guard plan.duration > EPS else { return 0 }
-  let spans = (edl.audioOverlays ?? []).filter { ids.contains($0.id) }.flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.fileOut - $0.fileIn) } }
+  let spans = (edl.audioOverlays ?? []).filter { ids.contains($0.id) }.flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.len) } }
   return min(1, mergeRanges(spans).reduce(0) { $0 + $1.e - $1.s } / plan.duration)
 }
 
@@ -361,12 +370,13 @@ public func wordsCut(_ plan: Plan, _ edl: Edl, _ words: [Word]) -> [Bool] {
 }
 
 // The parts of an audio overlay that are heard: its span in edit time cut by the plan's cuts, each as the seconds of the file
-// and where it starts in the output (before speed).
-public func overlayPieces(_ plan: Plan, _ o: AudioOverlay) -> [(fileIn: Double, fileOut: Double, outStart: Double)] {
-  let spanEnd = o.start + (o.out - o.inn)
+// and where it starts in the output (before speed), and len, how long it plays in the output (the file's seconds over the
+// layer's own speed).
+public func overlayPieces(_ plan: Plan, _ o: AudioOverlay) -> [(fileIn: Double, fileOut: Double, outStart: Double, len: Double)] {
+  let spanEnd = o.editEnd
   return plan.keep.compactMap { k in
     let a = max(k.s, o.start), b = min(k.e, spanEnd)
-    return b - a > EPS ? (o.inn + (a - o.start), o.inn + (b - o.start), outputOf(plan, a)) : nil
+    return b - a > EPS ? (o.fileAt(a), o.fileAt(b), outputOf(plan, a), b - a) : nil
   }
 }
 
@@ -407,7 +417,7 @@ public func extraEditWords(_ plan: Plan, _ edl: Edl, _ extra: ExtraWords) -> [Ex
     for w in extra.overlays[o.recording] ?? [] {
       let mid = (w.s + w.e) / 2
       if mid < o.inn || mid >= o.out { continue }
-      out.append(ExtraEditWord(w: w.w, s: o.start + max(w.s, o.inn) - o.inn, e: o.start + min(w.e, o.out) - o.inn, from: o.id))
+      out.append(ExtraEditWord(w: w.w, s: o.editAt(max(w.s, o.inn)), e: o.editAt(min(w.e, o.out)), from: o.id))
     }
   }
   return out.sorted { $0.s < $1.s }
@@ -416,7 +426,7 @@ public func extraEditWords(_ plan: Plan, _ edl: Edl, _ extra: ExtraWords) -> [Ex
 // Where the new takes play, in output time (before speed), each with its overlay's id: the clips' own sound is silent there
 // and the words spoken there give way to the take's own words.
 public func takeRanges(_ plan: Plan, _ edl: Edl) -> [(id: String, range: Range)] {
-  (edl.audioOverlays ?? []).filter(\.isTake).flatMap { o in overlayPieces(plan, o).map { (o.id, Range(s: $0.outStart, e: $0.outStart + $0.fileOut - $0.fileIn)) } }
+  (edl.audioOverlays ?? []).filter(\.isTake).flatMap { o in overlayPieces(plan, o).map { (o.id, Range(s: $0.outStart, e: $0.outStart + $0.len)) } }
 }
 
 // The words that stay, corrected and in output time (before speed), what the captions are drawn from: the main video's
@@ -502,7 +512,7 @@ public func humanClipLabel(_ fileName: String) -> String {
   return text.isEmpty ? last : text.prefix(1).uppercased() + text.dropFirst()
 }
 
-// The audio overlays cleaned: a file, a start of 0 or more, a part at least MIN_CLIP long, a gain of 0 to 10, sorted by
+// The audio overlays cleaned: a file, a start of 0 or more, a part at least MIN_CLIP long, a gain of 0 to 20, sorted by
 // start, each with an id (o1, o2 and so on).
 public func normalizeOverlays(_ list: [AudioOverlay]) -> [AudioOverlay] {
   var clean = list.filter { !$0.file.isEmpty && $0.duration > MIN_CLIP && $0.start >= 0 }.map { x -> AudioOverlay in
@@ -511,7 +521,7 @@ public func normalizeOverlays(_ list: [AudioOverlay]) -> [AudioOverlay] {
     o.inn = round3(max(0, min(x.inn, o.duration - MIN_CLIP)))
     o.out = max(x.out > o.inn + MIN_CLIP / 2 ? round3(min(x.out, o.duration)) : o.duration, round3(o.inn + MIN_CLIP))
     o.start = round3(x.start)
-    o.gain = round3(max(0, min(10, x.gain)))
+    o.gain = round3(max(0, min(MAX_GAIN, x.gain)))
     let label = x.label.trimmingCharacters(in: .whitespaces)
     o.label = label.isEmpty ? (x.file as NSString).lastPathComponent : String(label.prefix(80))
     o.window = normalizeWindow(x.window)
@@ -825,8 +835,17 @@ func findOverlay(_ edl: Edl, _ id: String) throws -> AudioOverlay {
 private func checkOverlay(_ o: AudioOverlay) throws {
   if o.start < 0 { throw EdlError("invalid_range", "start has to be a number of seconds from 0, in edit time") }
   if o.inn < 0 || o.out - o.inn < MIN_CLIP || o.out > o.duration + EPS { throw EdlError("invalid_range", "in and out have to be inside the file, which is \(round3(o.duration)) s long, and at least \(MIN_CLIP) s apart") }
-  if o.gain < 0 || o.gain > 10 { throw EdlError("invalid_gain", "gain is 0 to 10 (1000 percent), 1 is the file as it is") }
+  if o.gain < 0 || o.gain > MAX_GAIN { throw EdlError("invalid_gain", "gain is 0 to 20 (2000 percent), 1 is the file as it is") }
+  if let r = o.speed {
+    if !r.isFinite || r < OVERLAY_SPEED_MIN || r > OVERLAY_SPEED_MAX { throw EdlError("invalid_speed", "speed is \(OVERLAY_SPEED_MIN) to \(OVERLAY_SPEED_MAX), 1 is as recorded") }
+    if o.window != nil || o.isTake { throw EdlError("invalid_speed", "Only a voice layer or a sound plays at its own speed, not a window or a new take") }
+  }
 }
+public let OVERLAY_SPEED_MIN = 0.5, OVERLAY_SPEED_MAX = 2.0
+// a layer's volume goes up to 2000% (Sankalp, 8 Dec 2026, from 1000%), the limiter holding its peaks
+public let MAX_GAIN = 20.0
+// 1x is kept as no speed at all, so a layer at 1x reads as before
+func normalSpeed(_ r: Double) -> Double? { abs(r - 1) < 0.001 ? nil : round3(r) }
 
 // Lays an audio file over the reel from an edit time.
 public func addAudioOverlay(_ edl: Edl, _ main: EdlMain, file: String, duration: Double, label: String, start: Double, inn: Double?, out: Double?, gain: Double?, window: FaceWindow? = nil, sound: Bool = false, layer: String? = nil) throws -> OpResult {
@@ -867,8 +886,9 @@ public func addTake(_ edl: Edl, _ main: EdlMain, file: String, take: String, dur
 }
 
 public func updateAudioOverlay(_ edl: Edl, _ main: EdlMain, _ id: String, start: Double?, inn: Double?, out: Double?, gain: Double?, label: String?,
-                               sound: Bool? = nil, bass: Double? = nil, treble: Double? = nil, window: FaceWindow? = nil) throws -> OpResult {
+                               sound: Bool? = nil, bass: Double? = nil, treble: Double? = nil, window: FaceWindow? = nil, speed: Double? = nil) throws -> OpResult {
   var o = try findOverlay(edl, id)
+  if let v = speed { o.speed = normalSpeed(v) }
   if let v = start { o.start = round3(v) }
   if let v = inn { o.inn = round3(v) }
   if let v = out { o.out = round3(min(v, o.duration)) }
@@ -900,10 +920,11 @@ public func deleteAudioOverlay(_ edl: Edl, _ main: EdlMain, _ id: String) throws
 public func splitAudioOverlay(_ edl: Edl, _ main: EdlMain, _ id: String, _ at: Double) throws -> OpResult {
   let cur = try findOverlay(edl, id)
   let local = round3(at - cur.start)
-  if local < MIN_CLIP || cur.out - cur.inn - local < MIN_CLIP { throw EdlError("invalid_range", "at has to be inside the overlay, at least \(MIN_CLIP) s from either end. It plays from \(cur.start) to \(round3(cur.start + (cur.out - cur.inn))) in edit time") }
+  if local < MIN_CLIP || cur.span - local < MIN_CLIP { throw EdlError("invalid_range", "at has to be inside the overlay, at least \(MIN_CLIP) s from either end. It plays from \(cur.start) to \(round3(cur.editEnd)) in edit time") }
   let newId = nextId("o", (edl.audioOverlays ?? []).map(\.id))
-  var first = cur; first.out = round3(cur.inn + local)
-  var second = cur; second.id = newId; second.start = round3(at); second.inn = round3(cur.inn + local)
+  // the file's second at the split, at the layer's own speed (a window always plays at 1x)
+  var first = cur; first.out = round3(cur.fileAt(at))
+  var second = cur; second.id = newId; second.start = round3(at); second.inn = round3(cur.fileAt(at))
   if let w = cur.window {
     let here = windowFrameAt(w, local)
     let before = (w.moves ?? []).filter { $0.at < local - EPS }
@@ -922,7 +943,7 @@ public func splitAudioOverlay(_ edl: Edl, _ main: EdlMain, _ id: String, _ at: D
 // The pieces are the overlays named by ids, or every piece with that label, or with all every voice layer (sound effects
 // and face overlays left out). gain is the layer's new volume: its loudest piece goes to it and the others keep their
 // share of it, so the differences between them stay; scale multiplies them all. A piece at 0 (silenced) stays at 0, and
-// every piece stays within 0 to 10. One edit, so one undo step.
+// every piece stays within 0 to 20. One edit, so one undo step.
 public func setLayerVolume(_ edl: Edl, ids: [String]?, label: String?, all: Bool, gain: Double?, scale: Double?) throws -> OpResult {
   let list = edl.audioOverlays ?? []
   let voices = list.filter { $0.window == nil && $0.sound != true }
@@ -941,24 +962,51 @@ public func setLayerVolume(_ edl: Edl, ids: [String]?, label: String?, all: Bool
   let loudest = pieces.map(\.gain).max() ?? 0
   let factor: Double
   if let g = gain {
-    guard (0...10).contains(g) else { throw EdlError("invalid_input", "gain is 0 to 10") }
+    guard (0...MAX_GAIN).contains(g) else { throw EdlError("invalid_input", "gain is 0 to 20") }
     factor = loudest > 0 ? g / loudest : 0
   } else if let k = scale {
     guard (0...100).contains(k) else { throw EdlError("invalid_input", "scale is 0 to 100") }
     factor = k
-  } else { throw EdlError("invalid_input", "Give gain (the layer's new volume, 0 to 10) or scale") }
+  } else { throw EdlError("invalid_input", "Give gain (the layer's new volume, 0 to 20) or scale") }
   let ids = Set(pieces.map(\.id))
   var e = edl
   // a layer all at 0 is raised to gain as a whole, since there is no difference between its pieces to keep
   e.audioOverlays = list.map { o in
     guard ids.contains(o.id) else { return o }
     var x = o
-    x.gain = loudest > 0 ? (o.gain == 0 ? 0 : round3(min(10, max(0, o.gain * factor)))) : round3(gain ?? 0)
+    x.gain = loudest > 0 ? (o.gain == 0 ? 0 : round3(min(MAX_GAIN, max(0, o.gain * factor)))) : round3(gain ?? 0)
     return x
   }
   let after = (e.audioOverlays ?? []).filter { ids.contains($0.id) }
   return OpResult(edl: e, info: ["pieces": .array(after.map { .object(["id": .string($0.id), "label": .string($0.label), "gain": .number($0.gain)]) }),
                                  "volumeBefore": .number(round3(loudest)), "volume": .number(round3(after.map(\.gain).max() ?? 0))])
+}
+
+// A whole voice layer's speed at once (Sankalp, 8 Dec 2026), its pitch kept: every piece with that label, or the ids. The
+// pieces stay where they are against each other at the new pace: each starts as far after the first piece as before,
+// over the change in speed, so a voice over cut into dozens of pieces plays on as one. One edit, so one undo step.
+public func setLayerSpeed(_ edl: Edl, ids: [String]?, label: String?, speed: Double) throws -> OpResult {
+  let list = edl.audioOverlays ?? []
+  let pieces: [AudioOverlay]
+  if let ids, !ids.isEmpty { pieces = list.filter { ids.contains($0.id) } }
+  else if let label {
+    pieces = list.filter { $0.label.caseInsensitiveCompare(label) == .orderedSame && $0.window == nil && !$0.isTake }
+    if pieces.isEmpty { throw EdlError("not_found", "No voice layer named \(label). Layers: \(Array(Set(list.filter { $0.window == nil && !$0.isTake }.map(\.label))).sorted().joined(separator: ", "))") }
+  } else { throw EdlError("invalid_input", "Give layer (its name, like Voice 2) or ids") }
+  guard let first = pieces.map(\.start).min() else { throw EdlError("not_found", "None of those pieces is on the reel") }
+  let ids = Set(pieces.map(\.id))
+  var e = edl
+  e.audioOverlays = list.map { o in
+    guard ids.contains(o.id) else { return o }
+    var x = o
+    x.start = round3(first + (o.start - first) * o.rate / speed)
+    x.speed = normalSpeed(speed)
+    return x
+  }.sorted { $0.start < $1.start }
+  for o in e.audioOverlays ?? [] where ids.contains(o.id) { try checkOverlay(o) }
+  let after = (e.audioOverlays ?? []).filter { ids.contains($0.id) }
+  return OpResult(edl: e, info: ["speed": .number(round3(speed)), "pieces": .number(Double(after.count)),
+                                 "start": .number(round3(after.map(\.start).min() ?? 0)), "end": .number(round3(after.map(\.editEnd).max() ?? 0))])
 }
 
 // Sets the window of a face overlay (where it is and how it moves), replacing the old one.

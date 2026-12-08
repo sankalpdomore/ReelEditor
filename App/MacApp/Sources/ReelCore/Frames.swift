@@ -62,12 +62,12 @@ public enum Frames {
   // Where the clips' own sound is silent for a window (sound video, voice or none), in output seconds before the speed.
   public static func clipSilence(_ plan: Plan, _ edl: Edl) -> [Range] {
     (edl.audioOverlays ?? []).filter { ["video", "voice", "none"].contains($0.window?.sound ?? "") }
-      .flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.fileOut - $0.fileIn) } }
+      .flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.len) } }
   }
   // Where everything is silent, the voice layers too (sound none), output seconds before the speed.
   public static func allSilence(_ plan: Plan, _ edl: Edl) -> [Range] {
     mergeRanges((edl.audioOverlays ?? []).filter { $0.window?.sound == "none" }
-      .flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.fileOut - $0.fileIn) } })
+      .flatMap { o in overlayPieces(plan, o).map { Range(s: $0.outStart, e: $0.outStart + $0.len) } })
   }
   // Whether an overlay's own sound is heard: a voice layer, an old face window, or a window whose sound is its video.
   public static func heard(_ o: AudioOverlay) -> Bool { o.window == nil || o.window?.sound == nil || o.window?.sound == "video" }

@@ -7,7 +7,7 @@ import { mediaUrl } from './api';
 import { segmentAt } from './time';
 import { windowHeard } from './frames';
 import { useStore } from './store';
-import type { Project, Segment } from './types';
+import type { AudioOverlay, Project, Segment } from './types';
 
 let video: HTMLVideoElement | null = null;
 let current: Segment | undefined;
@@ -15,6 +15,31 @@ let raf = 0;
 // One <audio> for each audio layer, by its id, kept in a hidden box so a check can find them
 const voices = new Map<string, HTMLAudioElement>();
 let shelf: HTMLDivElement | null = null;
+
+// The voice layers play through Web Audio (Sankalp, 8 Dec 2026): an <audio> element's own volume stops at 100%, so a
+// layer set to 1000% played no louder than 100% in the preview while the export raised it. Each layer's sound goes
+// through a gain of its volume (times the voice volume, for a voice), then a limiter holding the peaks under 0 dB, as
+// the export's limiter does, so it gets louder without crackling.
+let ctx: AudioContext | null = null, limiter: DynamicsCompressorNode | null = null;
+const gains = new Map<HTMLAudioElement, GainNode>();
+function chain(a: HTMLAudioElement): GainNode | null {
+  try {
+    if (!ctx) {
+      ctx = new AudioContext();
+      limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.1;
+      limiter.connect(ctx.destination);
+    }
+    let g = gains.get(a);
+    if (!g) { g = ctx.createGain(); ctx.createMediaElementSource(a).connect(g); g.connect(limiter!); gains.set(a, g); }
+    return g;
+  } catch { return null; } // no Web Audio: the element's own volume, up to 100%
+}
+/** A layer's volume as the export plays it: its gain, times the voice volume when it is a voice. */
+function layerGain(p: Project, o: AudioOverlay): number {
+  const voice = !o.sound && !o.window;
+  return Math.max(0, (o.gain ?? 1) * (voice ? (p as Project & { voiceGain?: number }).voiceGain ?? 1 : 1));
+}
 
 function voiceFor(id: string, file: string): HTMLAudioElement {
   let a = voices.get(id);
@@ -62,14 +87,15 @@ function syncOverlays(out: number, playing: boolean) {
   const live = new Set<string>(), shown = new Set<string>();
   // the playhead counts the reel before its speed (the segments' time), a piece's outStart after it (get_project): so a
   // piece starts at outStart times the speed here, and runs as long as its part of the file (Sankalp's reel at 1.2x)
-  const inside = (pc: { fileIn: number; fileOut: number; outStart: number }) => out >= pc.outStart * sp && out < pc.outStart * sp + (pc.fileOut - pc.fileIn);
+  // a layer at its own speed (Sankalp, 8 Dec 2026) runs its part of the file in that much less time, and plays that much faster
+  const inside = (pc: { fileIn: number; fileOut: number; outStart: number }, r: number) => out >= pc.outStart * sp && out < pc.outStart * sp + (pc.fileOut - pc.fileIn) / r;
   for (const o of p.audioOverlays ?? []) {
-    const sound = o.window?.sound;
+    const sound = o.window?.sound, r = o.speed || 1;
     for (const pc of o.pieces ?? []) {
-      if (!inside(pc)) continue;
+      if (!inside(pc, r)) continue;
       if (o.replaces || sound === 'video' || sound === 'voice' || sound === 'none') mute = true;
       if (sound === 'none') hush = true;
-      const want = pc.fileIn + (out - pc.outStart * sp);
+      const want = pc.fileIn + (out - pc.outStart * sp) * r;
       if (o.window) {
         shown.add(o.id);
         const v = pictureFor(o.id, o.file);
@@ -80,8 +106,10 @@ function syncOverlays(out: number, playing: boolean) {
       if (!playing || !windowHeard(o)) continue;
       live.add(o.id);
       const a = voiceFor(o.id, o.file);
-      a.volume = Math.max(0, Math.min(1, o.gain ?? 1));
-      a.playbackRate = sp;
+      const g = chain(a), level = layerGain(p, o);
+      if (g) { a.volume = 1; g.gain.value = level; if (ctx?.state === 'suspended') void ctx.resume(); }
+      else a.volume = Math.min(1, level);
+      a.playbackRate = sp * r; // the pitch is kept (preservesPitch is on by default)
       if (a.paused || Math.abs(a.currentTime - want) > 0.2) { a.currentTime = want; if (a.paused) void a.play().catch(() => {}); }
     }
   }
@@ -112,7 +140,14 @@ function place(p: Project, out: number) {
   if (!video.src.endsWith(src)) {
     const playing = !video.paused;
     video.src = src;
-    video.addEventListener('loadedmetadata', () => { if (video) { video.currentTime = at; if (playing) void video.play(); } }, { once: true });
+    // a new file starts at 1x and paused while it loads: the reel's speed is set again, and it plays on (Sankalp, 8 Dec
+    // 2026: playing stopped at the end of the first clip of another video)
+    video.addEventListener('loadedmetadata', () => {
+      if (!video) return;
+      video.currentTime = at;
+      video.playbackRate = p.speed || 1;
+      if (playing && useStore.getState().playing) void video.play().catch(() => {});
+    }, { once: true });
   } else {
     video.currentTime = at;
   }
@@ -124,6 +159,10 @@ function place(p: Project, out: number) {
 function tick() {
   const p = project();
   if (!video || !p || !current) return;
+  // the next clip's file still loading: wait for it, the playhead where it is
+  if (video.readyState < 2 || video.seeking) { raf = requestAnimationFrame(tick); return; }
+  // ready but left paused by the switch (a play() cut off by the load): it plays on
+  if (video.paused && !video.ended) void video.play().catch(() => {});
   const out = current.outStart + (video.currentTime - current.in);
   if (video.currentTime >= current.out - 0.03) {
     const i = p.segments.indexOf(current);
@@ -134,7 +173,8 @@ function tick() {
     useStore.setState({ playhead: Math.max(0, out) });
     syncOverlays(Math.max(0, out), true);
   }
-  if (!video.paused) raf = requestAnimationFrame(tick);
+  // on while the reel plays, also while the next clip's file loads and the video is paused for a moment
+  if (useStore.getState().playing) raf = requestAnimationFrame(tick);
 }
 
 export function attach(el: HTMLVideoElement | null) {

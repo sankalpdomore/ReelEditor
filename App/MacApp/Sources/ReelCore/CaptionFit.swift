@@ -101,7 +101,7 @@ extension Captions {
     for o in l.project.edits.audioOverlays ?? [] {
       guard let sp = o.window?.split, o.window?.isSplit == true, let y = Frames.captionY(sp, frame: frame) else { continue }
       for p in overlayPieces(plan, o) {
-        let a = p.outStart / speed, b = (p.outStart + p.fileOut - p.fileIn) / speed
+        let a = p.outStart / speed, b = (p.outStart + p.len) / speed
         for i in lines.indices where (lines[i].s + lines[i].e) / 2 >= a && (lines[i].s + lines[i].e) / 2 < b { fits[i].y = y }
       }
     }
