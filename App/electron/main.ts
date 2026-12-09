@@ -67,6 +67,8 @@ async function createWindow() {
   });
   watchWindow(win);
   win.once('ready-to-show', () => win?.show());
+  // no pinch zoom of the whole window: the timeline zooms itself (src/main.tsx, Sankalp, 9 Dec 2026)
+  void win.webContents.setVisualZoomLevelLimits(1, 1);
   // links to the web open in the browser; the window itself only ever shows the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);

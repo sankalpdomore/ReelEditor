@@ -6,7 +6,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Scissors, ArrowUUpLeft, ArrowsSplit, Trash, Play, Pause, Minus, Plus, Gauge, MagnifyingGlass, NavigationArrow,
   FilmStrip, Waveform, ClosedCaptioning, Microphone, PlayCircle, ArrowCounterClockwise, LockSimple, CircleNotch, CheckCircle, SpeakerHigh, SpeakerSlash,
-  SquareSplitVertical, PictureInPicture, Square } from '@phosphor-icons/react';
+  SquareSplitVertical, PictureInPicture, Square, MagicWand, TextT, ChatCircleText } from '@phosphor-icons/react';
+import { animName, isTextLayer } from '../lib/textLayers';
 import { lockReason, useStore, transcribingOverlay, focusLabel, paragraphIds, isWide, readStep } from '../lib/store';
 import { ListenWave } from './Transcript';
 import { LayerCard, type LayerCardAt } from './LayerCard';
@@ -22,7 +23,6 @@ import { seek, toggle, pause } from '../lib/player';
 import { VoiceCard } from './VoiceCard';
 import { usePeaks, PEAKS_PER_SECOND } from '../lib/peaks';
 import { overlayLength, type AudioOverlay } from '../lib/types';
-import { AgentLogo } from '../ui/AgentLogos';
 import { askClaude, layerRef } from '../lib/context';
 import { addFiles, kindOf, pathsOf } from '../lib/drops';
 import { Filmstrip, useFilmstripView } from './Filmstrip';
@@ -39,15 +39,19 @@ const ROW = 28, ROW_GAP = 4;
 // frames above the reel's own for each that plays at the same time as another, and the reel's row is marked where one
 // plays over it. VIDEO_TOP is where the reel's own row starts.
 const WROW = 48, MAIN_H = 72;
-function lanesFor(voiceRows: number, windowRows = 0) {
+// The Animation lane, at the top as in the Mac app (Sankalp, 9 Dec 2026): a bar for each text layer and other animation,
+// a row for each that plays at the same time as another. LANES[4].
+function lanesFor(voiceRows: number, windowRows = 0, animRows = 1) {
   const voiceH = voiceRows * ROW + (voiceRows - 1) * ROW_GAP;
   const winH = windowRows ? windowRows * WROW + windowRows * ROW_GAP : 0;
-  const voiceTop = RULER + 8 + winH + MAIN_H + 8, audioTop = voiceTop + voiceH + 8;
+  const animTop = RULER + 8, animH = animRows * ROW + (animRows - 1) * ROW_GAP, videoTop = animTop + animH + 8;
+  const voiceTop = videoTop + winH + MAIN_H + 8, audioTop = voiceTop + voiceH + 8;
   return [
-    { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: RULER + 8, h: winH + MAIN_H },
+    { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: videoTop, h: winH + MAIN_H },
     { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: audioTop, h: 36 }, // under Voice: the sound taken from the videos
     { key: 'voice', label: 'Voice', icon: <Microphone size={16} weight="bold" />, top: voiceTop, h: voiceH }, // above Audio: what is recorded and laid over it (Sankalp, 5 Dec 2026)
     { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: audioTop + 36 + 8, h: 28 },
+    { key: 'anim', label: 'Animation', icon: <MagicWand size={16} weight="bold" />, top: animTop, h: animH },
   ];
 }
 const mainTop = (lanes: ReturnType<typeof lanesFor>) => lanes[0].top + lanes[0].h - MAIN_H;
@@ -142,6 +146,9 @@ export function Timeline({ height }: { height: number }) {
   // A layer dragged along the Voice lane (Sankalp, 6 Dec 2026): where it started and where it is now (edit seconds), the
   // edge it snaps to (the timeline's own seconds) for the guide line, and whether it has moved yet (a press that never
   // moves is a click, which moves the playhead as anywhere else). Let go, it goes to update_audio_overlay.
+  // A bar dragged on the Animation lane: moved whole, or by an end to trim it (edit seconds), let go it goes to
+  // update_text_layer (update_animation for the Mac app's other kinds). A press that never moves is a click: its card.
+  const [anDrag, setAnDrag] = useState<{ id: string; mode: 'move' | 'start' | 'end'; x0: number; s: number; e: number; snap: number | null; moved: boolean; saving?: boolean } | null>(null);
   const [ovDrag, setOvDrag] = useState<{ id: string; x0: number; from: number; start: number; snap: number | null; moved: boolean; saving?: boolean } | null>(null);
   // Add layer, at the top of the lane names as in the Mac app; for now its menu has one choice, Voice layer, which
   // records a voice onto the Voice lane (Sankalp, 5 Dec 2026). The other layers wait for his say.
@@ -236,7 +243,11 @@ export function Timeline({ height }: { height: number }) {
   const span = (o: AudioOverlay) => ({ id: o.id, s: startOf(o), e: startOf(o) + overlayLength(o) });
   const rowOf = packRows(overlays.filter((o) => !o.window).map(span), ovDrag?.moved ? ovDrag.id : undefined);
   const winRowOf = packRows(overlays.filter((o) => o.window).map(span), ovDrag?.moved ? ovDrag.id : undefined);
-  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)), winRowOf.size ? Math.max(...[...winRowOf.values()].map((r) => r + 1)) : 0);
+  const anims = project.animations ?? [];
+  const animSpan = (a: { id: string; start: number; end: number }) => (anDrag?.id === a.id ? { id: a.id, s: anDrag.s, e: anDrag.e } : { id: a.id, s: a.start, e: a.end });
+  const animRowOf = packRows(anims.map(animSpan), anDrag?.moved ? anDrag.id : undefined);
+  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)), winRowOf.size ? Math.max(...[...winRowOf.values()].map((r) => r + 1)) : 0,
+    Math.max(1, ...[...animRowOf.values()].map((r) => r + 1)));
   const contentH = LANES[3].top + LANES[3].h + 16;
   // The clips, or in Final view each kept piece of them end to end: drawn on the Video lane, and on the Voice lane as the
   // video's own voice.
@@ -317,7 +328,6 @@ export function Timeline({ height }: { height: number }) {
           <span className="tl-pill done" title={notice}><CheckCircle size={12} weight="bold" /><span>{notice}</span></span>
         )}
         <span className="grow" />
-        {range && <button className="btn ghost sm ask-btn" onClick={() => askClaude(layerRef(project, 'range', undefined, range))} title="Put this range in the message box, for Claude to work on"><AgentLogo id="claude" size={12} />Ask Claude</button>}
         <span className="meta meta-time"><PlayCircle size={12} weight="bold" />Current: {timecode(playhead / speed)}</span>
         <span className="meta" style={{ color: 'var(--ghost)' }}>/</span>
         <span className="meta"><Scissors size={12} weight="bold" />Trimmed: {timecode(project.duration / speed)}</span>
@@ -347,6 +357,17 @@ export function Timeline({ height }: { height: number }) {
             </button>
             {adding && (
               <div className="dd-menu add-layer-menu" role="menu">
+                <button role="menuitem" className="dd-item" onClick={async (e) => {
+                  // a text layer at the playhead for three seconds, its card open to write its words (Sankalp, 9 Dec 2026)
+                  setAdding(false); pause();
+                  const y = e.currentTarget.getBoundingClientRect().top;
+                  const at = Math.max(0, Math.min(edit, project.editDuration - 0.5));
+                  // its start rounded down, so it starts at or before the playhead and shows there
+                  const r = await run('add_text_layer', { text: 'Your text here', start: Math.floor(at * 100) / 100, end: Math.round(Math.min(project.editDuration, at + 3) * 100) / 100 });
+                  if (r?.created) setCard({ kind: 'text', id: r.created, x: e.clientX + 200, y });
+                }}>
+                  <TextT size={14} weight="bold" /><span className="dd-item-text"><span>Text layer</span><span className="dd-note">Words over the picture at the playhead, in their own font and place</span></span>
+                </button>
                 <button role="menuitem" className="dd-item" onClick={() => { setAdding(false); pause(); setVoice(true); }}>
                   <Microphone size={14} weight="bold" /><span className="dd-item-text"><span>Voice layer</span><span className="dd-note">Record a voice at the playhead</span></span>
                 </button>
@@ -497,6 +518,69 @@ export function Timeline({ height }: { height: number }) {
               );
             })()}
             {/* the Voice lane, above Audio: each part recorded and laid over the video's sound, a new take or a voice over, in green */}
+            {/* the Animation lane: each text layer (and the Mac app's other animations) as a bar, drag to move, its ends to trim */}
+            {anims.map((a) => {
+              const sp2 = animSpan(a), l = X(sp2.s), w = Math.max(6, X(sp2.e) - l - 1);
+              const top = LANES[4].top + (animRowOf.get(a.id) ?? 0) * (ROW + ROW_GAP);
+              const text = isTextLayer(a);
+              const sec = (clientX: number) => (clientX - (anDrag?.x0 ?? clientX)) / zoom;
+              const press = (mode: 'move' | 'start' | 'end') => (e: React.PointerEvent<HTMLElement>) => {
+                if (e.button !== 0 || anDrag) return;
+                e.stopPropagation();
+                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                setAnDrag({ id: a.id, mode, x0: e.clientX, s: a.start, e: a.end, snap: null, moved: false });
+              };
+              const moveTo = (e: React.PointerEvent<HTMLElement>) => {
+                const d = anDrag;
+                if (!d || d.id !== a.id || d.saving) return;
+                if (!d.moved && Math.abs(e.clientX - d.x0) < 3) return;
+                if (busy) return;
+                if (useStore.getState().playing) pause();
+                // in the timeline's own seconds, snapped to the playhead, the clips' edges and the other bars' ends
+                const s0 = X(a.start) / zoom, e0 = X(a.end) / zoom, dx = sec(e.clientX);
+                let ns = d.mode === 'end' ? s0 : Math.max(0, s0 + dx), ne = d.mode === 'start' ? e0 : Math.min(total, e0 + dx);
+                if (d.mode === 'move') { const len = e0 - s0; if (ns + len > total) ns = total - len; ne = ns + len; }
+                let snap: number | null = null;
+                if (!e.altKey) {
+                  const edges = [0, now, total, ...blocks.flatMap((b) => [b.left / zoom, (b.left + b.w) / zoom]), ...anims.filter((x) => x.id !== a.id).flatMap((x) => [X(x.start) / zoom, X(x.end) / zoom])];
+                  let best = 8 / zoom, shift = 0;
+                  const ends = d.mode === 'move' ? [ns, ne] : d.mode === 'start' ? [ns] : [ne];
+                  for (const t of edges) for (const v of ends) if (Math.abs(t - v) < best) { best = Math.abs(t - v); shift = t - v; snap = t; }
+                  if (d.mode !== 'end') ns += shift; if (d.mode !== 'start') ne += shift;
+                }
+                if (d.mode === 'start') ns = Math.min(ns, ne - 0.5);
+                if (d.mode === 'end') ne = Math.max(ne, ns + 0.5);
+                setAnDrag({ ...d, s: Math.max(0, toEdit(Math.max(0, ns))), e: toEdit(Math.max(0, ne)), snap, moved: true });
+              };
+              const letGo = async (e: React.PointerEvent<HTMLElement>) => {
+                const d = anDrag;
+                if (!d || d.id !== a.id || d.saving) return;
+                if (!d.moved) {
+                  setAnDrag(null);
+                  const out = toOutput(shownAt(e.clientX)); if (out !== null) seek(out);
+                  setCard({ kind: 'text', id: a.id, x: e.clientX, y: (e.currentTarget as HTMLElement).closest('.anim-block')!.getBoundingClientRect().top });
+                  return;
+                }
+                if (Math.abs(d.s - a.start) < 0.0005 && Math.abs(d.e - a.end) < 0.0005) { setAnDrag(null); return; }
+                setAnDrag({ ...d, snap: null, saving: true });
+                await run(text ? 'update_text_layer' : 'update_animation', { id: a.id, start: Math.round(d.s * 1000) / 1000, end: Math.round(Math.max(d.e, d.s + 0.5) * 1000) / 1000 });
+                setAnDrag(null);
+              };
+              const handlers = { onPointerMove: moveTo, onPointerUp: letGo, onPointerCancel: () => setAnDrag(null) };
+              return (
+                <div key={a.id} data-layer="text" data-id={a.id}
+                  className={'anim-block' + (text ? ' text' : '') + (anDrag?.id === a.id && anDrag.moved ? ' dragging' : '') + (busy ? '' : ' movable') + (card?.kind === 'text' && card.id === a.id ? ' selected' : '')}
+                  title={`${text ? 'Text layer' : 'Animation'}: ${animName(a)}, ${timecode(a.start).split('.')[0]} to ${timecode(a.end).split('.')[0]}. Click for its settings` + (busy ? (lock ? `. ${lock}` : '') : '; drag to move it, drag an end to make it longer or shorter, hold Option to move it freely')}
+                  style={{ left: l, width: w, top, height: ROW }} onPointerDown={press('move')} {...handlers}>
+                  {w > 24 && <span className="anim-name">{text ? <TextT size={12} weight="bold" /> : <MagicWand size={12} weight="bold" />}<span>{animName(a)}</span></span>}
+                  {!busy && w > 16 && <>
+                    <span className="anim-edge start" onPointerDown={press('start')} />
+                    <span className="anim-edge end" onPointerDown={press('end')} />
+                  </>}
+                </div>
+              );
+            })}
+            {anDrag?.snap != null && <div className="snap-guide" style={{ left: anDrag.snap * zoom }} />}
             {overlays.map((o) => {
               const at = startOf(o);
               const w = Math.max(1, X(at + overlayLength(o)) - X(at) - 1); // never wider than its time, so short pieces never overlap (7 Dec 2026)
@@ -616,6 +700,10 @@ export function Timeline({ height }: { height: number }) {
             {ovDrag?.snap != null && <div className="snap-guide" style={{ left: ovDrag.snap * zoom }} />}
             {dropAt != null && <div className="snap-guide drop-guide" style={{ left: X(dropAt) }} />}
             {range && <div className="range-sel" style={{ left: X(range[0]), width: Math.max(1, X(range[1]) - X(range[0])) }} />}
+            {/* Ask agent sits right above the selection, centred on it over the ruler, and moves with it (Sankalp, 9 Dec 2026) */}
+            {range && <button className="btn ghost sm ask-btn range-ask" style={{ left: (X(range[0]) + X(range[1])) / 2 }}
+              onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); askClaude(layerRef(project, 'range', undefined, range)); }}
+              title="Put this range in the message box, for the agent to work on"><ChatCircleText size={12} weight="bold" />Ask agent</button>}
             <div className="playhead" style={{ left: now * zoom }} />
           </div>
         </div>

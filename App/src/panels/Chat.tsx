@@ -3,17 +3,18 @@
 // A message runs a turn of Claude's on the reel in front (lib/agent.ts, server/chat.ts), sent with what is on screen and
 // the chips; while it works the send button is Stop, and with words in the box a clock that schedules the message to go
 // when Claude finishes (lib/chats.ts queue): the scheduled ones show as cards above the box, each with an X.
+import { ChatText } from '../ui/ChatText';
 import { useEffect, useRef, useState } from 'react';
 import { ChatCircleText, X, CaretDown, BookOpenText, ArrowsClockwise, FolderOpen, Paperclip,
-  ArrowUp, Stop, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa, Wrench, Waveform, CircleNotch, FilmStrip, ArrowsHorizontal, ClosedCaptioning, Clock } from '@phosphor-icons/react';
+  ArrowUp, Stop, Scissors, MagnifyingGlass, Check, SealCheck, User, CheckCircle, TextAa, Wrench, Waveform, CircleNotch, FilmStrip, ArrowsHorizontal, ClosedCaptioning, Clock, Quotes } from '@phosphor-icons/react';
 import { useStore, focusLabel } from '../lib/store';
 import { ListenWave } from './Transcript';
 import { UsageCard } from './UsageCard';
 import { ChatTabs } from './ChatTabs';
 import { getAccounts, type ClaudeAccount } from '../lib/api';
 import { AgentLogo } from '../ui/AgentLogos';
-import { useChats, activeChat, addRows, setChatAccount, timeNow, queueMessage, unqueueMessage, type ToolIcon } from '../lib/chats';
-import { useAsk, dropRef, withContext, screenContext, type ChatRef } from '../lib/context';
+import { useChats, activeChat, addRows, setChatAccount, timeNow, queueMessage, unqueueMessage, projectOf, type ToolIcon } from '../lib/chats';
+import { useAsk, dropRef, withContext, screenContext, askClaude, quoteRef, type ChatRef } from '../lib/context';
 import { runTurn, stopTurn } from '../lib/agent';
 
 // The conversation as Canvas Studio's chat timeline draws it (DesignApp/MacApp/src/claude/Timeline.tsx): your
@@ -104,7 +105,7 @@ function ModelEffortMenu({ accounts, account, setAccount, model, effort, setMode
 
 /** A selection put in the message box by Ask Claude: what it is, and a cross to take it out. */
 function AskChip({ r }: { r: ChatRef }) {
-  const Icon = r.kind === 'words' ? TextAa : r.kind === 'clip' ? FilmStrip : r.kind === 'range' ? ArrowsHorizontal : r.kind === 'captions' ? ClosedCaptioning : Waveform;
+  const Icon = r.kind === 'words' ? TextAa : r.kind === 'clip' ? FilmStrip : r.kind === 'range' ? ArrowsHorizontal : r.kind === 'captions' ? ClosedCaptioning : r.kind === 'quote' ? Quotes : Waveform;
   return (
     <span className="ask-chip" title={'Claude gets: ' + r.text}><Icon size={12} weight="bold" /><span className="ask-chip-label">{r.label}</span>
       <button onClick={() => dropRef(r.key)} title="Take it out"><X size={10} weight="bold" /></button>
@@ -117,6 +118,8 @@ export function Chat() {
   const inReel = useStore((s) => !!s.front); // on Open a reel there is no reel yet: the agent is asked to find one
   const tab = useChats(activeChat);
   const fresh = useChats((s) => s.fresh);
+  const chatProject = projectOf(tab);
+  const chatProjectTitle = useStore((s) => (chatProject && s.project?.project === chatProject ? s.project.projectTitle || chatProject : chatProject ?? 'Open a reel'));
   const msgs = tab.rows;
   const [draft, setDraft] = useState('');
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
@@ -130,6 +133,26 @@ export function Chat() {
   const busy = useChats((s) => s.busy); // a turn runs, from this tab or another
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Text selected anywhere in the chat gets an Ask agent button just above it, which quotes it in the message box with
+  // the message it is from (Sankalp, 9 Dec 2026). Drawn fixed at the selection, and kept with it as the list scrolls.
+  const [quote, setQuote] = useState<{ text: string; x: number; y: number; from: 'agent' | 'you' | null; whole: string | null } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const s = getSelection(), el = list.current;
+      if (!s || s.isCollapsed || !s.rangeCount || !el) { setQuote(null); return; }
+      const r = s.getRangeAt(0), text = s.toString().trim();
+      const at = (n: Node | null) => (n instanceof Element ? n : n?.parentElement) ?? null;
+      if (!text || !el.contains(r.commonAncestorContainer)) { setQuote(null); return; }
+      const bubble = at(r.startContainer)?.closest('.ctl-bubble, .ctl-you-bubble') ?? null;
+      const rect = r.getBoundingClientRect(), box = el.getBoundingClientRect();
+      if (rect.bottom < box.top || rect.top > box.bottom) { setQuote(null); return; } // scrolled out of sight
+      setQuote({ text, x: rect.left + rect.width / 2, y: Math.max(rect.top, box.top), from: bubble ? (bubble.classList.contains('ctl-you-bubble') ? 'you' : 'agent') : null, whole: (bubble as HTMLElement | null)?.innerText ?? null });
+    };
+    const el = list.current;
+    document.addEventListener('selectionchange', read);
+    el?.addEventListener('scroll', read);
+    return () => { document.removeEventListener('selectionchange', read); el?.removeEventListener('scroll', read); };
+  }, [tab.id]);
   // While Claude works from this chat, a last row with a spinner says what it is on, as the Mac app's chat does
   const working = useStore((s) => s.claudeWorking && s.workingChat === tab.id);
   const focus = useStore((s) => s.agentFocus);
@@ -172,6 +195,10 @@ export function Chat() {
         <button className="btn ghost icon sm" onClick={() => setSetting({ chat: false })} title="Close the chat"><X size={14} weight="bold" /></button>
       </div>
 
+      {/* the project this chat belongs to: its chats are for this reel only (lib/chats.ts, Sankalp, 9 Dec 2026) */}
+      <div className="chat-for" title={chatProject ? `These chats are for ${chatProject} only` : 'These chats are for finding and starting a reel'}>
+        <FilmStrip size={12} weight="bold" /><span>{chatProject ? 'For' : 'On'}</span><b>{chatProjectTitle}</b>
+      </div>
       <div className="chat-rules">
         {/* the rule books, a button beside them to pick another folder, and Open folder on the right (Sankalp, 5 Dec 2026) */}
         <span className="chat-rules-count"><BookOpenText size={14} weight="bold" />2 rule books</span>
@@ -182,6 +209,12 @@ export function Chat() {
 
       <ChatTabs />
 
+      {quote && (
+        <button className="btn sm ask-btn quote-ask" style={{ left: quote.x, top: quote.y }}
+          onMouseDown={(e) => e.preventDefault()} // the selection stays while the button is pressed
+          onClick={() => { askClaude(quoteRef(quote.text, quote.from, quote.whole)); getSelection()?.removeAllRanges(); setQuote(null); }}
+          title="Quote this in the message box, with the message it is from, for the agent to work on"><ChatCircleText size={12} weight="bold" />Ask agent</button>
+      )}
       <div className="chat-list" ref={list}>
         {msgs.length === 0 && (
           <div className="chat-empty">
@@ -208,7 +241,7 @@ export function Chat() {
             );
             if (r.kind === 'claude') return (
               <TLRow key={k} first={first} last={last} markTop={8} mark={<AgentLogo id="claude" size={14} />} /* the agent that wrote the reply, by its logo */>
-                <div className="ctl-claude"><div className="ctl-bubble">{r.text}</div><span className="ctl-time ctl-under-left">{r.t}</span></div>
+                <div className="ctl-claude"><div className="ctl-bubble"><ChatText text={r.text} /></div><span className="ctl-time ctl-under-left">{r.t}</span></div>
               </TLRow>
             );
             return (
@@ -244,7 +277,7 @@ export function Chat() {
       )}
       {/* the usage card and the message box share one shell, as in Canvas Studio's chat */}
       <div className="composer-shell">
-        <UsageCard email={account?.email} />
+        <UsageCard accounts={accounts} account={account} setAccount={setChatAccount} tab={tab.id} busy={!!busy} />
         <div className="chat-composer">
           {refs.length > 0 && (
             <div className="ask-chips">

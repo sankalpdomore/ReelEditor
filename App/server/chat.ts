@@ -21,10 +21,18 @@ You have no shell and no file reader, only these tools: get_project leaves out a
 
 The app shows him live what you work on: the paragraphs your tools touch light up in the transcript with what you are doing. So for a pass through the reel: call get_paragraphs, then go paragraph by paragraph in order, reading each with get_words paragraph n. Use set_focus to show anything else you are doing, such as listening to the voice over or checking the joins. A reel can be made of several videos and voice layers (audio overlays, o1 and on, named Voice 1 and on): get_project lists the voice layers, and get_words gives their words with the clip words, each tagged with where it was heard. When he asks to mute words or a stretch, use mute_range with their times: their sound goes silent but nothing is cut, so the picture stays and the reel keeps its length; muted false unmutes. When he wants the captions to follow the voice over (or the clips' own speech), use set_caption_source: auto, clips, or voice with a layer; get_project shows captionSource. When he says a voice layer sounds echoey or was recorded in a hall, use reduce_echo on it: gentle first, strong only if he asks for more; off puts the recording back, and its volume is matched for him. When he sends a new message or stops you, do what the new message says.
 
+Three different things put words on the video, and they are never swapped for one another:
+- A text layer: free floating words he places over the picture, on the Animation layer (the Animation lane at the top of the timeline). Add one with add_text_layer (text, start and end in edit seconds or whole true, and its look: font, weight, italic, size, uppercase, letterSpacing, lineHeight, color, strokeWidth and strokeColor for the outline, shadow and shadowColor, box with boxColor, boxOpacity, boxRadius, boxPadX and boxPadY, x across from the frame's centre and y down from the top in frame pixels, maxWidth for the widest line, align, enter and exit). It returns the new layer's id; change it with update_text_layer and that id (only the fields you pass change), and take it away with remove_animation. get_project lists the text layers under animations (kind text) with their ids; read it first to find the one he means. Sizes, x and y are frame pixels, whatever the video's own size: a tall reel's frame is 1080 wide and 1920 tall, a wide one's (get_project size wider than tall) 1920 wide and 1080 tall. So on a wide reel the top is near y 100, the middle y 540 and the bottom near y 980, and the left edge x -960; on a tall reel the bottom is near y 1800.
+- The captions: the burned-in subtitles of what is said, made from the transcript (set_captions, set_caption_style, set_caption_position, set_caption_source).
+- The title: the single title over a clip or the reel (set_title, set_title_text, set_clip_title).
+When he says text, a text layer, words on the video, or a font for some words, he means a text layer: never change the captions or the title for it. Ask him only if it is truly unclear which one he means. The fonts Advercase (the reels' font, which he may spell adverse case) and Inter are always there; list_fonts lists the rest.
+
+If a tool call fails or does not do what he asked, tell him in plain words what failed and why, and what you can do instead; never quietly switch to another tool or undo your own work to cover it.
+
 When he asks for a caption or other text to paste somewhere, write it inside one fenced code block with no language after the fence.`;
 
 /** The claude command line: where Claude Code installs it, or REEL_CLAUDE. */
-function claudeBinary(): string | null {
+export function claudeBinary(): string | null {
   const home = os.homedir();
   const list = [process.env.REEL_CLAUDE, path.join(home, '.local/bin/claude'), path.join(home, '.claude/local/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
   return list.find((p): p is string => !!p && fs.existsSync(p)) ?? null;
@@ -32,7 +40,7 @@ function claudeBinary(): string | null {
 
 /** The environment for the account a chat tab runs on: its config folder, and nothing of a Claude Code session this
  *  server may have been started from (as AccountLimits.environment in the Mac app). */
-function claudeEnv(account: string | null): NodeJS.ProcessEnv {
+export function claudeEnv(account: string | null): NodeJS.ProcessEnv {
   const home = os.homedir();
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.CLAUDE_CONFIG_DIR;
@@ -46,6 +54,23 @@ function claudeEnv(account: string | null): NodeJS.ProcessEnv {
   return env;
 }
 
+// The check run before each engine tool (see chatRoutes): exit 2 turns the call away, its message going to Claude.
+const ONE_PROJECT_HOOK = `let input = '';
+process.stdin.on('data', (d) => { input += d; });
+process.stdin.on('end', () => {
+  const own = process.env.REEL_CHAT_PROJECT;
+  let call = {};
+  try { call = JSON.parse(input).tool_input || {}; } catch { process.exit(0); }
+  const named = [call.project, call.reel].filter((v) => typeof v === 'string' && v);
+  const other = named.find((v) => v !== own);
+  if (own && other) {
+    process.stderr.write('This chat belongs to the reel "' + own + '" only, so a call on "' + other + '" was turned away. Work on "' + own + '"; for another reel, Sankalp opens its tab and its own chat.');
+    process.exit(2);
+  }
+  process.exit(0);
+});
+`;
+
 const MODELS = new Set(['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
 const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 
@@ -54,17 +79,23 @@ type Session = {
   key: string; // account, model, effort, projects folder: a change starts a new Claude
   proc: ChildProcessWithoutNullStreams;
   buffer: string;
-  turn: { send: Send; end: () => void; started: number; steps: number; focusTimer?: ReturnType<typeof setInterval>; focusFile?: string; lastFocus?: string } | null;
+  turn: { send: Send; end: () => void; started: number; steps: number; measure?: (tokens: number) => void; focusTimer?: ReturnType<typeof setInterval>; focusFile?: string; lastFocus?: string } | null;
   stopping?: ReturnType<typeof setTimeout>;
   idle?: ReturnType<typeof setTimeout>;
   stopped?: boolean;
   afterStop?: boolean; // a turn was stopped: anything Claude does before the next message is work he stopped
 };
 
-export function chatRoutes(app: express.Express, opts: { engineBin: string; homeFor: (project: string | null) => Promise<string> }) {
+export function chatRoutes(app: express.Express, opts: { engineBin: string; homeFor: (project: string | null) => Promise<string>; fileFor?: (project: string) => Promise<string | null>; usage?: { begin: (tab: string, account: string | null) => (tokens: number) => void } }) {
   const sessions = new Map<string, Session>();
   const promptFile = path.join(os.tmpdir(), `reel-editor-app-system-prompt-${process.pid}.md`);
   fs.writeFileSync(promptFile, SYSTEM_PROMPT);
+  // A chat belongs to one project (Sankalp, 9 Dec 2026): a check before each of the engine's tools turns away a call
+  // that names another project (its project or reel field), so a chat can never edit another reel by mistake. Claude
+  // Code runs it (a PreToolUse hook) with the chat's project in REEL_CHAT_PROJECT; it reads only the call's input.
+  const hookFile = path.join(os.tmpdir(), `reel-editor-app-one-project-${process.pid}.cjs`);
+  fs.writeFileSync(hookFile, ONE_PROJECT_HOOK);
+  const hookSettings = JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'mcp__reel-editor__.*', hooks: [{ type: 'command', command: `"${process.execPath}" "${hookFile}"`, timeout: 10 }] }] } });
 
   function end(tab: string, s: Session) {
     if (sessions.get(tab) === s) sessions.delete(tab);
@@ -73,7 +104,7 @@ export function chatRoutes(app: express.Express, opts: { engineBin: string; home
     try { s.proc.kill(); } catch { /* gone */ }
   }
 
-  function start(tab: string, key: string, account: string | null, model: string, effort: string, home: string): Session | string {
+  function start(tab: string, key: string, account: string | null, model: string, effort: string, home: string, project: string | null, file: string | null): Session | string {
     const bin = claudeBinary();
     if (!bin) return 'The claude command line was not found on this Mac. Install Claude Code and sign in, then send again.';
     const mcp = { mcpServers: { 'reel-editor': { command: opts.engineBin, env: { ...helperScripts(), REEL_EDITOR_HOME: home, REEL_EDITOR_NO_OPEN: '1', REEL_MCP_SESSION_NAME: 'Reel Editor app chat' } } } };
@@ -82,7 +113,14 @@ export function chatRoutes(app: express.Express, opts: { engineBin: string; home
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', model,
       '--mcp-config', JSON.stringify(mcp), '--strict-mcp-config', '--allowedTools', 'mcp__reel-editor', '--tools', '',
       '--setting-sources', '', '--no-session-persistence', '--system-prompt-file', promptFile, '--effort', effort];
-    const proc = spawn(bin, args, { cwd: dir, env: claudeEnv(account), stdio: ['pipe', 'pipe', 'pipe'] });
+    // the chat's own project: named in its instructions, and the only one its tools may touch
+    if (project) {
+      args.push('--append-system-prompt', `This chat belongs to one reel: the project "${project}"${file ? ` (its file: ${file})` : ''}. Work on this reel only: every tool call that takes a project names "${project}". Never read or change another project from this chat; if Sankalp asks about another reel, tell him to open that reel's tab, where it has its own chat.`,
+        '--settings', hookSettings);
+    }
+    const env = claudeEnv(account);
+    if (project) env.REEL_CHAT_PROJECT = project;
+    const proc = spawn(bin, args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] });
     const s: Session = { key, proc, buffer: '', turn: null };
     proc.stdout.setEncoding('utf8');
     proc.stdout.on('data', (d: string) => {
@@ -129,6 +167,7 @@ export function chatRoutes(app: express.Express, opts: { engineBin: string; home
     clearInterval(t.focusTimer); clearTimeout(s.stopping); s.stopping = undefined;
     if (t.focusFile) { try { fs.rmSync(t.focusFile, { force: true }); } catch { /* gone */ } } // the turn is over: nothing is worked on
     t.send({ type: 'focus', focus: null });
+    t.measure?.(Number(o.tokens) || 0); // the Usage card's share: the 5 hour limit read again now (usage.ts)
     t.send({ type: 'done', ms: Date.now() - t.started, steps: t.steps, ...o });
     t.end();
     clearTimeout(s.idle);
@@ -149,7 +188,8 @@ export function chatRoutes(app: express.Express, opts: { engineBin: string; home
     } else if (o.type === 'result' && t) {
       const stopped = !!s.stopping;
       s.afterStop = stopped;
-      finish(s, { ok: !o.is_error || stopped, stopped, error: o.is_error && !stopped ? String(o.result ?? 'Claude stopped with an error') : undefined, cost: typeof o.total_cost_usd === 'number' ? o.total_cost_usd : undefined });
+      finish(s, { ok: !o.is_error || stopped, stopped, error: o.is_error && !stopped ? String(o.result ?? 'Claude stopped with an error') : undefined, cost: typeof o.total_cost_usd === 'number' ? o.total_cost_usd : undefined,
+        tokens: (o.usage?.input_tokens ?? 0) + (o.usage?.cache_creation_input_tokens ?? 0) + (o.usage?.output_tokens ?? 0) });
     }
   }
 
@@ -164,18 +204,19 @@ export function chatRoutes(app: express.Express, opts: { engineBin: string; home
     res.setHeader('Cache-Control', 'no-cache');
     const send: Send = (o) => { if (!res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
     const home = await opts.homeFor(project);
-    const key = `${account ?? 'default'}|${model}|${effort}|${home}`;
+    // the project is part of the key: a chat's Claude never carries on in another project
+    const key = `${account ?? 'default'}|${model}|${effort}|${home}|${project ?? ''}`;
     let s = sessions.get(tab);
     if (s?.turn) { send({ type: 'done', ok: false, error: 'Claude is still working on the last message. Stop it first.' }); res.end(); return; }
     if (s && s.key !== key) { end(tab, s); s = undefined; }
     if (!s) {
-      const made = start(tab, key, account, model, effort, home);
+      const made = start(tab, key, account, model, effort, home, project, project ? await opts.fileFor?.(project) ?? null : null);
       if (typeof made === 'string') { send({ type: 'done', ok: false, error: made }); res.end(); return; }
       s = made;
     }
     clearTimeout(s.idle);
     s.afterStop = false;
-    s.turn = { send, end: () => res.end(), started: Date.now(), steps: 0 };
+    s.turn = { send, end: () => res.end(), started: Date.now(), steps: 0, measure: opts.usage?.begin(tab, account) };
     if (project) watchFocus(s, path.join(home, '_cache', project, 'focus.json'));
     s.proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
     send({ type: 'started' });
@@ -199,5 +240,5 @@ export function chatRoutes(app: express.Express, opts: { engineBin: string; home
     res.json({ ok: true });
   });
 
-  return { close: () => { for (const [k, s] of sessions) end(k, s); try { fs.rmSync(promptFile, { force: true }); } catch { /* gone */ } } };
+  return { close: () => { for (const [k, s] of sessions) end(k, s); try { fs.rmSync(promptFile, { force: true }); fs.rmSync(hookFile, { force: true }); } catch { /* gone */ } } };
 }

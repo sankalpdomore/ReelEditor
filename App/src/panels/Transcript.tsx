@@ -13,6 +13,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { TextAlignLeft, Scissors, ArrowCounterClockwise, Check, CheckCircle, Microphone, Eye, EyeSlash, FilmStrip, FilmSlate, DotsSixVertical, Clock, Palette, CircleNotch, Waveform, SpeakerSlash, SpeakerHigh } from '@phosphor-icons/react';
 import { RetakeCard } from './RetakeCard';
 import { EditableTitle } from '../ui/EditableTitle';
+import { InlineTitle } from '../ui/InlineTitle';
 import { clipColour } from '../lib/clipColour';
 import { Switch } from '../ui/Switch';
 import { clipName } from '../lib/clipName';
@@ -26,7 +27,7 @@ import { rewriteMap, shownWord } from '../lib/rewrites';
 import { allWords, cutWords, restoreWords, muteWords, selectedWords, wordRange, voicePieces, type AnyWord, type VoicePiece } from '../lib/words';
 
 export function Transcript() {
-  const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode, job, watchJob, agentFocus, reviewed, reviewStarted, claudeWorking, claudeDone, justIn } = useStore();
+  const { project, paragraphs, playhead, selected, set, run, busy, finalView, setSetting, colourCode, job, watchJob, agentFocus, reviewed, reviewStarted, claudeWorking, claudeDone, justIn, playing, follow: followOn } = useStore();
   // a transcription runs: what has no words yet says it is being transcribed, as in the Mac app
   const transcribing = job?.state === 'transcribing';
   // while editing goes on (Claude's turn, a simulation, a new take transcribed) the word menu, the clip drags and the
@@ -61,6 +62,16 @@ export function Transcript() {
     const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
     if (r.top < b.top + 40 || r.bottom > b.bottom - 16) box.scrollTo({ top: r.top - b.top + box.scrollTop - 48, behavior: 'smooth' });
   }, [agentFocus]);
+  // Follow, while playing, keeps the word being heard in view, as the timeline keeps the playhead (Sankalp, 9 Dec 2026):
+  // the voice over's word first, since the voice over is what is heard over the clips, then the clip's own word.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !playing || !followOn) return;
+    const el = (box.querySelector('.voice-words .word.now:not(.muted)') ?? box.querySelector('.word.now:not(.muted)') ?? box.querySelector('.word.now')) as HTMLElement | null;
+    if (!el) return;
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < b.top + 40 || r.bottom > b.bottom - 40) box.scrollTo({ top: r.top - b.top + box.scrollTop - b.height / 3, behavior: 'smooth' });
+  }, [playhead, playing, followOn]);
   // A press on a head is only a drag once the pointer has moved 4px (live), so a double click on the clip's name opens
   // its name field and never moves the clip, and a drag never opens the field.
   const [drag, setDrag] = useState<{ id: string; i: number; y0: number; dy: number; t: number; spans: number[]; mids: number[]; live: boolean } | null>(null);
@@ -230,7 +241,7 @@ export function Transcript() {
       <div className={'transcript' + (claudeWorking ? ' claude-editing' : '') + (claudeDone && !agentFocus ? ' claude-done' : '')} ref={scroller}>
         {agentFocus && wide && <div className="focus-top"><FocusTag text={focusLabel(agentFocus, true)} /></div>}
         {claudeDone && !agentFocus && <div className="focus-top"><FocusTag text="Claude is done" done /></div>}
-        <div className="reel-title"><EditableTitle value={project.projectTitle} /></div>
+        <div className="reel-title"><InlineTitle value={project.projectTitle} /></div>
         {/* With more than one clip, the reel is read clip by clip, each starting with its video's name and its part, as
             the Mac app's transcript does (ClipHeader); a clip of a video with no words yet says so (Sankalp, 5 Dec 2026). */}
         {(project.clips.length > 1 ? project.clips : [null]).map((clip, ci) => {
@@ -377,7 +388,7 @@ export function Transcript() {
         )}
         {words.length === 0 && (transcribing
           ? <div className="note transcribing-row" style={{ padding: 8 }}><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">{job?.message ?? 'Transcribing'}</span></div>
-          : <div className="note" style={{ padding: 8 }}>No transcript yet. <button className="btn xs" disabled={busy || !!lock} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
+          : <div className="note" style={{ padding: 8, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>No transcript yet.<button className="btn xs" style={{ marginLeft: 0 }} disabled={busy || !!lock} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
         {selected.length > 0 && (
           <div className="sel-menu" style={menuAt ? { left: menuAt.x, top: menuAt.y, maxWidth: menuAt.max } : { visibility: 'hidden' }}>
             <div className="inner">

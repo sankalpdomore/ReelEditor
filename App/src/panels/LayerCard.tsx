@@ -13,9 +13,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { X, FilmStrip, Waveform, Microphone, SpeakerHigh, ClosedCaptioning, ArrowsSplit, Trash, ChatText, ChatCircleDots, Crosshair,
   Eye, EyeSlash, ArrowCounterClockwise, BookmarkSimple, TextAa, Palette, Rectangle, ArrowsOutCardinal, SlidersHorizontal, Swatches,
-  Sparkle, Aperture, Equalizer, TextT, CaretUp, CaretDown, UserFocus, SealCheck, Waves, CircleNotch } from '@phosphor-icons/react';
+  Sparkle, Aperture, Equalizer, TextT, CaretUp, CaretDown, UserFocus, SealCheck, Waves, CircleNotch, MagicWand, Clock, SignIn, SignOut, ChatCircleText,
+  TextItalic, ArrowsHorizontal, ArrowsVertical, CornersOut, TextAlignLeft, TextAlignCenter, TextAlignRight } from '@phosphor-icons/react';
+import { ENTERS, EXITS, MOTION_NAME, EXIT_NAME, animName, frameOf, isTextLayer, landscapeOf, textLook } from '../lib/textLayers';
 import { lockReason, useStore } from '../lib/store';
-import { AgentLogo } from '../ui/AgentLogos';
 import { askClaude, layerRef } from '../lib/context';
 import { tool } from '../lib/api';
 import { timecode, editToOutput } from '../lib/time';
@@ -25,6 +26,7 @@ import { Switch } from '../ui/Switch';
 import { Seg } from '../ui/Seg';
 import { Inset } from '../ui/Inset';
 import { Dropdown } from '../ui/Dropdown';
+import { NumberField, Segmented, Select, Section, PropRow, ColorField } from '../ui/Controls';
 import { overlayLength, type Clip, type AudioOverlay } from '../lib/types';
 import { selectedWords } from '../lib/words';
 import { voiceLayers, captionSourceLabel } from '../lib/captions';
@@ -34,7 +36,7 @@ import { KIND_NAME, windowKind, type CropFocus, type WindowKind } from '../lib/f
 import { SquareSplitVertical, PictureInPicture, Square } from '@phosphor-icons/react';
 
 // voices: the Voice lane's name, every voice layer's volume at once; pieces: overlays picked with Cmd or Shift click (ids)
-export type LayerCardAt = { kind: 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces'; id?: string; ids?: string[]; x: number; y: number };
+export type LayerCardAt = { kind: 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces' | 'text'; id?: string; ids?: string[]; x: number; y: number };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -49,7 +51,7 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
   // card or another layer (which opens its own card)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !box.current?.querySelector('.dd-menu')) onClose(); };
-    const away = (e: PointerEvent) => { const t = e.target as HTMLElement; if (!box.current?.contains(t) && !t.closest('[data-layer]')) onClose(); };
+    const away = (e: PointerEvent) => { const t = e.target as HTMLElement; if (!box.current?.contains(t) && !t.closest('[data-layer], .pf-popover')) onClose(); };
     window.addEventListener('keydown', esc);
     document.addEventListener('pointerdown', away, true);
     return () => { window.removeEventListener('keydown', esc); document.removeEventListener('pointerdown', away, true); };
@@ -66,7 +68,7 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
   }, []);
   if (!project) return null;
 
-  const width = at.kind === 'captions' ? 420 : 380;
+  const width = at.kind === 'captions' || at.kind === 'text' ? 420 : 380;
   const left = Math.min(Math.max(16, at.x - width / 2), window.innerWidth - width - 16);
   // at most half the window high, its controls scrolling past that, its bottom 100px above the window's bottom
   // (Sankalp, 7 Dec 2026)
@@ -74,7 +76,9 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
   const clip = at.kind === 'clip' ? project.clips.find((c) => c.id === at.id) : undefined;
   const ov = at.kind === 'overlay' ? project.audioOverlays?.find((o) => o.id === at.id) : undefined;
   const wk = ov ? windowKind(ov) : null;
+  const anim = at.kind === 'text' ? project.animations?.find((a) => a.id === at.id) : undefined;
   const title: [string, ReactNode] =
+    at.kind === 'text' ? [anim ? `${isTextLayer(anim) ? 'Text layer' : 'Animation'}, ${animName(anim)}` : 'Text layer', anim && !isTextLayer(anim) ? <MagicWand size={16} weight="bold" /> : <TextT size={16} weight="bold" />] :
     wk && ov ? [`${KIND_NAME[wk]}, ${ov.label}`, wk === 'split' ? <SquareSplitVertical size={16} weight="bold" /> : wk === 'pip' ? <PictureInPicture size={16} weight="bold" /> : <Square size={16} weight="bold" />]
     : at.kind === 'clip' ? [clip ? `Clip ${clip.id.replace(/^c/, '')}, ${clipName(clip)}` : 'Clip', <FilmStrip size={16} weight="bold" />]
     : at.kind === 'overlay' ? [ov ? `${ov.replaces ? 'New audio' : ov.sound ? 'Sound' : 'Voice over'}, ${ov.replaces ? 'over the video' : ov.label}` : 'Layer', ov?.replaces ? <Waveform size={16} weight="bold" /> : <Microphone size={16} weight="bold" />]
@@ -90,7 +94,7 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
       style={{ left, width, top: Math.max(16, window.innerHeight - 100 - (h || 0)), visibility: h ? 'visible' : 'hidden' }}>
       <div className="lc-head">{title[1]}<span className="lc-title">{title[0]}</span>
         {/* this block in the message box, for Claude to work on (Sankalp, 6 Dec 2026) */}
-        <button className="btn ghost sm ask-btn" onClick={() => { askClaude(layerRef(project, at.kind, at.id, undefined, at.ids)); onClose(); }} title="Put this in the message box, for Claude to work on"><AgentLogo id="claude" size={12} />Ask Claude</button>
+        <button className="btn ghost sm ask-btn" onClick={() => { askClaude(layerRef(project, at.kind, at.id, undefined, at.ids)); onClose(); }} title="Put this in the message box, for the agent to work on"><ChatCircleText size={12} weight="bold" />Ask agent</button>
         <button className="btn ghost icon sm" onClick={onClose} title="Close (Escape)"><X size={14} weight="bold" /></button>
       </div>
       <fieldset className="lc-body" disabled={locked} title={locked ? lockReason({ claudeWorking, sim, takeWaiting }) ?? undefined : undefined} style={{ maxHeight: maxHeight - 49 }}>
@@ -101,6 +105,7 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
         {at.kind === 'voices' && <LayerVolumeCard />}
         {at.kind === 'pieces' && <LayerVolumeCard ids={at.ids ?? []} />}
         {at.kind === 'captions' && <CaptionsCard />}
+        {at.kind === 'text' && (anim ? <TextLayerCard id={anim.id} onClose={onClose} /> : <p className="note">This layer is gone.</p>)}
       </fieldset>
     </div>
   );
@@ -749,3 +754,133 @@ function CaptionsCard() {
   );
 }
 
+
+// ------------------------------------------------------------------------------------------------ Text layer
+
+/** A text layer's card (Sankalp, 9 Dec 2026): its words, then its font, colours, box, place and times, how it comes in
+ *  and goes out, and Delete. Its numbers are DesignApp's compact number fields (type, maths, arrows, Shift, scrub the
+ *  label) and its colours a swatch with its hex (ui/Controls.tsx). A value moving shows on the video at once and is saved
+ *  once it settles, as one update_text_layer call (one undo step). A Mac app animation of another kind shows its times
+ *  and Delete only. */
+function TextLayerCard({ id, onClose }: { id: string; onClose: () => void }) {
+  const { project, run } = useStore();
+  const [fonts, setFonts] = useState<string[]>(fontsCache ?? []);
+  useEffect(() => { if (!fontsCache) void tool('list_fonts').then((d) => { fontsCache = d.families; setFonts(d.families); }).catch(() => {}); }, []);
+  const a = project?.animations?.find((x) => x.id === id);
+  const [words, setWords] = useState(a?.text ?? '');
+  useEffect(() => setWords(a?.text ?? ''), [a?.text]);
+  if (!project || !a) return <p className="note">This layer is gone.</p>;
+  const text = isTextLayer(a), land = landscapeOf(project), F = frameOf(land), s = textLook(a, land);
+  const set = (args: Record<string, unknown>) => run(text ? 'update_text_layer' : 'update_animation', { id, ...args });
+  // a value moving (a drag, the arrows) shows on the video straight away, in the project in memory only; the save
+  // that follows reads the project back
+  const preview = (args: Record<string, unknown>) => useStore.setState((st) => {
+    if (!st.project?.animations) return {};
+    const { start, end, ...look } = args;
+    return { project: { ...st.project, animations: st.project.animations.map((x) => x.id !== id ? x
+      : { ...x, ...(start != null ? { start: start as number } : {}), ...(end != null ? { end: end as number } : {}), style: { ...(x.style ?? {}), ...look } }) } };
+  });
+  const num = (key: string) => ({ onPreview: (v: number) => preview({ [key]: v }), onCommit: (v: number) => set({ [key]: v }) });
+  const colour = (key: string) => ({ onPreview: (c: string) => preview({ [key]: c }), onCommit: (c: string) => set({ [key]: c }) });
+  const len = project.editDuration;
+  const saveWords = () => { const t = words.trim(); if (t && t !== a.text) void set({ text: t }); };
+  const remove = async () => { await run('remove_animation', { id }); onClose(); };
+  const times = (
+    <Section title="Time" icon={<Clock size={14} weight="bold" />}>
+      <PropRow label="Shows">
+        <NumberField label="From" suffix="s" step={0.1} bigStep={1} precision={2} min={0} max={r2(a.end - 0.5)} value={a.start} title="When it starts, in seconds" {...num('start')} />
+        <NumberField label="To" suffix="s" step={0.1} bigStep={1} precision={2} min={r2(a.start + 0.5)} max={len} value={a.end} title="When it ends, in seconds" {...num('end')} />
+      </PropRow>
+      <div className="lc-actions">
+        <button type="button" className="btn xs ghost" title="Go to where it starts" onClick={() => { pause(); seek(editToOutput(project, a.start) ?? 0); }}><Crosshair size={12} weight="bold" />Go to it</button>
+        {text && <button type="button" className="btn xs ghost" title="Show it over the whole reel" onClick={() => set({ whole: true })}>Whole reel</button>}
+      </div>
+    </Section>
+  );
+  const del = (
+    <div className="lc-actions">
+      <button type="button" className="btn xs danger" onClick={() => void remove()} title="Take this layer away (Undo brings it back)"><Trash size={12} weight="bold" />Delete</button>
+      <span className="grow" />
+      {text && <button type="button" className="btn xs ghost" onClick={() => set({ reset: true })} title="Back to the text layer's default look, its words and times kept"><ArrowCounterClockwise size={12} weight="bold" />Reset look</button>}
+    </div>
+  );
+  if (!text) return <div className="pf-props">{<p className="note">A {a.kind.replace(/-/g, ' ')} animation from the Mac app. Its look is set there; here you can move it, trim it or delete it.</p>}{times}{del}</div>;
+  const boxed = (s.box ?? 'none') !== 'none';
+  return (
+    <div className="pf-props">
+      <Field label="Words">
+        <textarea className="lc-input lc-text" rows={Math.min(5, Math.max(2, words.split('\n').length))} value={words} onChange={(e) => setWords(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveWords(); if (e.key === 'Escape') { e.stopPropagation(); setWords(a.text ?? ''); } }} onBlur={saveWords}
+          placeholder="Words on the video" title="Return starts a new line; Cmd Return or clicking away saves" />
+      </Field>
+      <Section title="Font" icon={<TextAa size={14} weight="bold" />}>
+        <Select icon={<TextT size={14} weight="bold" />} title="Font" value={s.font ?? 'Advercase'} options={(fonts.length ? fonts : [s.font ?? 'Advercase']).map((f) => ({ value: f, label: f }))} onChange={(v) => set({ font: v })} />
+        <div className="pf-pair">
+          <Select title="Weight" value={String(Math.round((s.weight ?? 700) / 100) * 100)} options={WEIGHTS.map(([v, l]) => ({ value: v, label: l }))} onChange={(v) => set({ weight: Number(v) })} />
+          <NumberField label="Size" suffix="px" min={8} max={600} value={s.size ?? 90} title="Size, in frame pixels" {...num('size')} />
+        </div>
+        <div className="pf-pair">
+          <Segmented value={s.uppercase ? 'upper' : 'normal'} onChange={(v) => set({ uppercase: v === 'upper' })}
+            options={[{ value: 'normal', label: 'Aa', title: 'As typed' }, { value: 'upper', label: 'AA', title: 'All capitals' }]} />
+          <Segmented value={s.italic ? 'italic' : 'roman'} onChange={(v) => set({ italic: v === 'italic' })}
+            options={[{ value: 'roman', icon: <TextT size={14} weight="bold" />, title: 'Upright' }, { value: 'italic', icon: <TextItalic size={14} weight="bold" />, title: 'Italic' }]} />
+        </div>
+        <div className="pf-pair">
+          <NumberField icon={<ArrowsHorizontal size={12} weight="bold" />} suffix="px" min={-50} max={200} value={s.letterSpacing ?? 0} title="Letter spacing, in pixels" {...num('letterSpacing')} />
+          <NumberField icon={<ArrowsVertical size={12} weight="bold" />} suffix="x" step={0.05} bigStep={0.5} precision={2} min={0.5} max={4} value={s.lineHeight ?? 1.1} title="Line height, times the size" {...num('lineHeight')} />
+        </div>
+      </Section>
+      <Section title="Colours" icon={<Palette size={14} weight="bold" />}>
+        <PropRow label="Text"><ColorField value={s.color} title="The words' colour" {...colour('color')} /></PropRow>
+        <PropRow label="Outline">
+          <ColorField value={s.strokeColor} title="The outline's colour" {...colour('strokeColor')} />
+          <NumberField label="Width" suffix="px" min={0} max={60} width={112} value={s.strokeWidth ?? 0} title="Outline width, in pixels (0 for none)" {...num('strokeWidth')} />
+        </PropRow>
+        <PropRow label="Shadow">
+          <ColorField value={s.shadowColor} title="The shadow's colour" {...colour('shadowColor')} />
+          <NumberField label="Blur" suffix="px" min={0} max={120} width={112} value={s.shadow ?? 0} title="Shadow blur, in pixels (0 for none)" {...num('shadow')} />
+        </PropRow>
+      </Section>
+      <Section title="Box" icon={<Rectangle size={14} weight="bold" />}>
+        <Segmented value={boxed ? 'line' : 'none'} onChange={(v) => set({ box: v })}
+          options={[{ value: 'none', label: 'None', title: 'No box' }, { value: 'line', label: 'Behind the text', title: 'A box behind each line' }]} />
+        {boxed && (
+          <>
+            <PropRow label="Fill">
+              <ColorField value={s.boxColor} opacity={s.boxOpacity ?? 0.8} title="The box's colour and opacity"
+                onPreview={(c, o) => preview({ boxColor: c, ...(o != null ? { boxOpacity: o } : {}) })}
+                onCommit={(c, o) => set({ boxColor: c, ...(o != null ? { boxOpacity: r2(o) } : {}) })} />
+            </PropRow>
+            <PropRow label="Padding">
+              <NumberField icon={<ArrowsHorizontal size={12} weight="bold" />} suffix="px" min={0} max={200} value={s.boxPadX ?? 16} title="Padding across, in pixels" {...num('boxPadX')} />
+              <NumberField icon={<ArrowsVertical size={12} weight="bold" />} suffix="px" min={0} max={200} value={s.boxPadY ?? 10} title="Padding up and down, in pixels" {...num('boxPadY')} />
+            </PropRow>
+            <PropRow label="Corner">
+              <NumberField icon={<CornersOut size={12} weight="bold" />} suffix="px" min={0} max={200} value={s.boxRadius ?? 18} title="Corner radius, in pixels" {...num('boxRadius')} />
+              <span className="pf-spacer" />
+            </PropRow>
+          </>
+        )}
+      </Section>
+      <Section title="Place" icon={<ArrowsOutCardinal size={14} weight="bold" />} actions={<span className="pf-hint">Or drag it on the video</span>}>
+        <PropRow label="Position">
+          <NumberField label="X" suffix="px" min={-F.w} max={F.w} value={s.x ?? 0} title="Left and right from the middle, in frame pixels" {...num('x')} />
+          <NumberField label="Y" suffix="px" min={0} max={F.h} value={s.y ?? F.h / 2} title="Down from the top, in frame pixels" {...num('y')} />
+        </PropRow>
+        <PropRow label="Lines">
+          <NumberField icon={<ArrowsHorizontal size={12} weight="bold" />} suffix="px" min={100} max={F.w} step={10} bigStep={100} value={s.maxWidth ?? 900} title="The widest a line can be, in frame pixels" {...num('maxWidth')} />
+          <Segmented value={(s.align ?? 'center') as string} onChange={(v) => set({ align: v })}
+            options={[{ value: 'left', icon: <TextAlignLeft size={14} weight="bold" />, title: 'Lines aligned left' }, { value: 'center', icon: <TextAlignCenter size={14} weight="bold" />, title: 'Lines centred' }, { value: 'right', icon: <TextAlignRight size={14} weight="bold" />, title: 'Lines aligned right' }]} />
+        </PropRow>
+      </Section>
+      {times}
+      <Section title="In and out" icon={<Sparkle size={14} weight="bold" />}>
+        <div className="pf-pair">
+          <Select icon={<SignIn size={14} weight="bold" />} title="How it comes in" value={a.enter ?? 'fade'} options={ENTERS.map((v) => ({ value: v, label: MOTION_NAME[v] }))} onChange={(v) => set({ enter: v })} />
+          <Select icon={<SignOut size={14} weight="bold" />} title="How it goes out" value={a.exit ?? 'fade'} options={EXITS.map((v) => ({ value: v, label: EXIT_NAME[v] }))} onChange={(v) => set({ exit: v })} />
+        </div>
+      </Section>
+      {del}
+    </div>
+  );
+}

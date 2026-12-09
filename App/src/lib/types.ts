@@ -21,7 +21,12 @@ export type Project = {
   pendingWords: number[]; waitingCuts: number; mutes?: Range[]; /* muted stretches of the clips' own sound, edit seconds (mute_range) */ duration: number; editDuration: number; speed: number; size: [number, number];
   captions: boolean; captionSource?: import('./captions').CaptionSource; video: string; files: { project: string; exports: string }; audioOverlays?: AudioOverlay[];
   extraWords?: { w: string; s: number; e: number; from: string }[]; // the words of added videos (s1) and audio overlays (o1), in edit time
+  animations?: Anim[]; // the Animation layer: text layers and the Mac app's other animations, edit seconds
 };
+// One animation on the Animation layer (get_project animations). A text layer (kind text) is free words placed over the
+// picture in its own style (lib/textLayers.ts); the other kinds come from the Mac app's Add layer menu.
+export type Anim = { id: string; kind: string; start: number; end: number; outStart?: number; outEnd?: number; text?: string;
+  style?: Record<string, any>; enter?: string; exit?: string; side?: string; position?: string };
 // What runs on a project (get_status): a transcription or an export, with what it is doing now.
 export type JobStatus = { state: 'ready' | 'transcribing' | 'exporting' | 'error' | string; kind?: string; message?: string };
 // A paragraph of the project's own video points at its words by index; one of another video carries its words itself

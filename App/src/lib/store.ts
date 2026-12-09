@@ -53,7 +53,7 @@ type State = {
   justIn: string[]; // the clips whose words have just come in, which fade in
   playhead: number; playing: boolean; selected: number[]; range: [number, number] | null; settingsOpen: boolean;
   // the block selected on the timeline, whose card is open: a clip, an overlay (voice, take, sound or image), the voice or the captions
-  layer: { kind: 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces'; id?: string } | null;
+  layer: { kind: 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces' | 'text'; id?: string } | null;
   load: () => Promise<void>;
   listProjects: () => Promise<void>;
   set: (patch: Partial<State>) => void;

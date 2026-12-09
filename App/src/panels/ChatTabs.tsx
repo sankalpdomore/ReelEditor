@@ -5,13 +5,14 @@
 // in a tab, when the reel in front has one.
 import { useEffect, useRef, useState } from 'react';
 import { Plus, X, ClockCounterClockwise } from '@phosphor-icons/react';
-import { useChats, chatLabel, newChat, switchChat, closeChat, openMacChat } from '../lib/chats';
+import { useChats, chatLabel, newChat, switchChat, closeChat, openMacChat, projectOf } from '../lib/chats';
 import { useStore } from '../lib/store';
 import { getChatHistory } from '../lib/api';
 import { AgentLogo } from '../ui/AgentLogos';
 
 export function ChatTabs() {
-  const { tabs, activeId } = useChats();
+  const { tabs: every, activeId, scope } = useChats();
+  const tabs = every.filter((t) => projectOf(t) === scope); // the open project's chats only
   const front = useStore((s) => s.front);
   const title = useStore((s) => s.project?.projectTitle ?? s.front ?? '');
   const [history, setHistory] = useState<{ role: string; text: string; t: number }[]>([]);

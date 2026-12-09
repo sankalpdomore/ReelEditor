@@ -12,7 +12,7 @@ import { selectedWords, wordsSpan } from './words';
 import { clipName } from './clipName';
 import { voiceLayerGroups } from './layers';
 
-export type ChatRef = { key: string; kind: 'words' | 'range' | 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces'; label: string; text: string };
+export type ChatRef = { key: string; kind: 'words' | 'range' | 'clip' | 'overlay' | 'voice' | 'captions' | 'voices' | 'pieces' | 'text' | 'quote'; label: string; text: string };
 
 export const useAsk = create<{ refs: ChatRef[] }>(() => ({ refs: [] }));
 
@@ -65,7 +65,25 @@ export function layerRef(p: Project, kind: ChatRef['kind'], id?: string, range?:
   }
   if (kind === 'pieces' && ids?.length) return { key: `p:${ids.join(',')}`, kind, label: `${ids.length} voice pieces`, text: `the voice layer pieces ${ids.join(', ')}; set their volume together with set_layer_volume ids` };
   if (kind === 'captions') return { key: 'captions', kind, label: 'Captions', text: "the reel's captions and their style" };
+  // a text layer: free words over the picture on the Animation layer, not the captions or the title (lib/textLayers.ts)
+  if (kind === 'text') {
+    const a = (p.animations ?? []).find((x) => x.id === id);
+    if (!a) return null;
+    const words = (a.text ?? '').replace(/\s+/g, ' ').trim();
+    return a.kind === 'text'
+      ? { key: `t:${a.id}`, kind, label: `Text, ${short(words || a.id, 22)}`, text: `the text layer ${a.id} ("${words}"), ${tc(a.start)} to ${tc(a.end)} in edit time; change it with update_text_layer id ${a.id}, not the captions or the title` }
+      : { key: `t:${a.id}`, kind, label: short(a.kind, 22), text: `the ${a.kind} animation ${a.id}, ${tc(a.start)} to ${tc(a.end)} in edit time; change it with update_animation id ${a.id}` };
+  }
   return null;
+}
+
+/** A part of the chat selected and quoted (Sankalp, 9 Dec 2026: "I can select anything and there's a follow up button
+ *  called Ask agent and this part gets quoted with context"): the words, who wrote them, and the message they are from. */
+export function quoteRef(text: string, from: 'agent' | 'you' | null, whole: string | null): ChatRef {
+  const words = text.replace(/\s+/g, ' ').trim(), msg = whole?.replace(/\s+/g, ' ').trim() ?? '';
+  const where = from === 'agent' ? 'your earlier reply in this chat' : from === 'you' ? 'my earlier message in this chat' : 'this chat';
+  const ctx = msg && msg !== words ? `, from the message that reads: "${short(msg, 600)}"` : '';
+  return { key: `q:${words.slice(0, 60)}`, kind: 'quote', label: `"${short(words, 32)}"`, text: `this part of ${where}: "${words}"${ctx}` };
 }
 
 /** Puts a chip in the message box and opens the chat. */

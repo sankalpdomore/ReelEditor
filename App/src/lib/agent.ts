@@ -3,7 +3,7 @@
 // rest, named as the Mac app's chat names them), and while it works the transcript shows what it is on (agentFocus,
 // claudeWorking: the Karaoke look) and the chat its working line. Stop interrupts the turn and keeps the conversation.
 import { useStore } from './store';
-import { addRowsTo, useChats, timeNow, type ChatRow, type ToolIcon } from './chats';
+import { addRowsTo, useChats, timeNow, projectOf, showChatsFor, type ChatRow, type ToolIcon } from './chats';
 import { timecode } from './time';
 
 const tc = (x: number) => timecode(x).split('.')[0];
@@ -52,8 +52,8 @@ export const turnRunning = () => running;
 
 /** Sends a message from a chat tab and follows Claude's turn to its end. */
 export async function runTurn(tab: string, sent: string, opts: { account: string | null; model: string; effort: string }) {
-  const st = useStore.getState();
-  const project = st.project?.project ?? null;
+  // the chat's own project, whatever is in front now (a message scheduled before he changed tabs stays with its chat)
+  const project = (() => { const c = useChats.getState().tabs.find((t) => t.id === tab); return c ? projectOf(c) : useStore.getState().front; })();
   const abort = new AbortController();
   running = { tab, abort };
   useStore.setState({ claudeWorking: true, workingChat: tab, reviewed: [], reviewStarted: false });
@@ -137,3 +137,7 @@ function sendNext() {
 }
 useChats.subscribe((s, prev) => { if ((!s.busy && prev.busy) || (s.queue !== prev.queue && !s.busy)) setTimeout(sendNext, 0); });
 setTimeout(sendNext, 0); // a queue kept from before a reload
+
+// The chat panel follows the project in front: its own chats only (lib/chats.ts showChatsFor).
+showChatsFor(useStore.getState().front);
+useStore.subscribe((s, prev) => { if (s.front !== prev.front) showChatsFor(s.front); });

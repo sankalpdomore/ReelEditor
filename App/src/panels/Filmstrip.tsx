@@ -6,7 +6,57 @@
 // that is never longer than one frame's time, so a frame made at one zoom is used again at the next.
 // Lazy: only the frames in view, and a screen to either side, are asked for (/api/thumb, which makes each once with
 // ffmpeg and keeps it in the reel's cache). A still image added as a clip is one picture, so it asks for one frame.
-import { useEffect, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
+
+// At most two frames are asked for at a time (Sankalp, 9 Dec 2026: a reel opened black for 20 to 30 s). A browser keeps
+// six connections to the server, the event stream holds one, and each new frame waits on ffmpeg there: a lane of new
+// frames asked for at once took every connection, so the video's own file waited behind them and the player stayed
+// black until the frames were made. The rest wait here, in order, and a frame scrolled away before its turn is dropped.
+const MAX_AT_ONCE = 2;
+let active = 0;
+const waiting = new Set<() => void>();
+const seen = new Set<string>(); // frames the browser already has: shown at once, no turn needed
+function pump() {
+  while (active < MAX_AT_ONCE && waiting.size) {
+    const go = waiting.values().next().value!;
+    waiting.delete(go);
+    active++;
+    go();
+  }
+}
+/** A turn to load one frame: start runs when it is this frame's turn; the function returned ends the turn (loaded,
+ *  failed or gone), or takes it out of the queue before it started. */
+function turn(start: () => void): () => void {
+  let state: 'waiting' | 'running' | 'over' = 'waiting';
+  const go = () => { state = 'running'; start(); };
+  waiting.add(go);
+  pump();
+  return () => {
+    if (state === 'waiting') waiting.delete(go);
+    else if (state === 'running') { active--; pump(); }
+    state = 'over';
+  };
+}
+
+function Frame({ url, left, width, height }: { url: string; left: number; width: number; height: number }) {
+  const [src, setSrc] = useState<string | null>(seen.has(url) ? url : null);
+  const [end, setEnd] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (seen.has(url)) { setSrc(url); return; }
+    setSrc(null);
+    const over = turn(() => setSrc(url));
+    setEnd(() => over);
+    return over;
+  }, [url]);
+  const finish = (ok: boolean) => { if (ok) seen.add(url); end?.(); };
+  if (!src) return null;
+  return (
+    <img className="film-frame" draggable={false} alt="" decoding="async" src={src}
+      style={{ left, width, height }}
+      onLoad={(e) => { e.currentTarget.style.visibility = ''; e.currentTarget.classList.add('in'); finish(true); }}
+      onError={(e) => { e.currentTarget.style.visibility = 'hidden'; finish(false); }} />
+  );
+}
 
 // What part of the canvas is in view, in canvas x (0 is 0:00): set by the timeline's scroll, read by every strip, so a
 // scroll redraws the strips and not the whole timeline. Rounded to 64 px so a slow scroll does not redraw on each pixel.
@@ -66,11 +116,7 @@ export function Filmstrip({ project, file, from, to, left, w, h, aspect }: Props
   return (
     <div className="filmstrip" aria-hidden>
       {frames.map(({ k, t }) => (
-        <img key={k} className="film-frame" draggable={false} alt="" decoding="async"
-          src={`/api/thumb?${new URLSearchParams({ project, path: file, t: String(t) })}`}
-          style={{ left: k * tw, width: tw, height: h }}
-          onLoad={(e) => { e.currentTarget.style.visibility = ''; e.currentTarget.classList.add('in'); }}
-          onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
+        <Frame key={k} url={`/api/thumb?${new URLSearchParams({ project, path: file, t: String(t) })}`} left={k * tw} width={tw} height={h} />
       ))}
     </div>
   );

@@ -15,7 +15,8 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { Engine } from './engine';
-import { chatRoutes } from './chat';
+import { chatRoutes, claudeEnv, claudeBinary } from './chat';
+import { usageRoutes } from './usage';
 
 export const HOME = path.join(os.homedir(), 'Movies/Reel Editor');
 const APP_SUPPORT = path.join(os.homedir(), 'Library/Application Support/Reel Editor Web');
@@ -113,7 +114,9 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
   });
 
   // The chat's Claude (chat.ts), on the projects folder of the reel in front: a test reel's is the test folder.
-  const chat = chatRoutes(app, { engineBin, homeFor: async (project) => (project && testEngine && (await engineFor(project)) === testEngine ? testHome! : home) });
+  const usage = usageRoutes(app, { env: claudeEnv, bin: claudeBinary, dir: APP_SUPPORT });
+  const fileFor = async (project: string) => { const l = await listAll().catch(() => null); return (l?.data?.projects ?? []).find((p: { name: string; file?: string }) => p.name === project)?.file ?? null; };
+  const chat = chatRoutes(app, { engineBin, usage, fileFor, homeFor: async (project) => (project && testEngine && (await engineFor(project)) === testEngine ? testHome! : home) });
 
   // Every engine tool, by its MCP name, with its arguments as the JSON body.
   app.post('/api/tool/:name', async (req, res) => {
