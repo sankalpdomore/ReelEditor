@@ -124,7 +124,7 @@ public enum Jobs {
 
   // report false leaves the status at transcribing when it is done, for transcribeAll to say how the whole run went.
   static func words(_ name: String, of file: String, script: String?, what: String, report: Bool = true) async throws -> [Word] {
-    guard let wx = whisperx() else { throw ToolError("no_transcriber", "WhisperX was not found. Set whisperxPython (and whisperxScript) in \(Store.root.path)/settings.json, or import a transcript with import_transcript") }
+    guard let wx = whisperx() else { throw ToolError("no_transcriber", "The transcriber was not found on this Mac. Set whisperxPython (and whisperxScript) in \(Store.root.path)/settings.json, or import a transcript with import_transcript") }
     let media = Store.dir(name).appendingPathComponent("media", isDirectory: true)
     try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
     let key = UUID().uuidString.prefix(8)
@@ -137,7 +137,7 @@ public enum Jobs {
     do {
       try await Media.writeWav(URL(fileURLWithPath: file), to: wav)
       if let script { try script.write(to: scriptFile, atomically: true, encoding: .utf8) }
-      Store.setStatus(name, ["state": "transcribing", "kind": "transcribe", "message": .string(script == nil ? "WhisperX is listening to \(what), a minute or two" : "Placing the script on \(what)"), "pid": .number(Double(getpid()))])
+      Store.setStatus(name, ["state": "transcribing", "kind": "transcribe", "message": .string(script == nil ? "Listening to \(what), a minute or two" : "Placing the script on \(what)"), "pid": .number(Double(getpid()))])
       // WhisperX now and then dies on a signal (an abort, code 6, or a segfault, code 11) on a video it transcribes
       // the next time (Sankalp, 4 Nov 2026), so a run that crashed is tried once more; a real error is not.
       let args = [wx.script, wav.path, out.path] + (script == nil ? [] : [scriptFile.path])
@@ -146,7 +146,7 @@ public enum Jobs {
         Log.write("core", "transcribe_retry", args: ["file": .string(file), "signal": .number(Double(code))])
         (code, stderr, crashed) = try await run(wx.python, args)
       }
-      guard code == 0 else { throw ToolError("transcribe_failed", "WhisperX stopped with code \(code): \(lastLine(stderr))") }
+      guard code == 0 else { throw ToolError("transcribe_failed", "The transcriber stopped with code \(code): \(lastLine(stderr))") }
       let words = try Store.read([Word].self, out)
       if report { Store.setStatus(name, ["state": "ready", "kind": "transcribe", "message": .string("\(words.count) words from \(what)")]) }
       return words

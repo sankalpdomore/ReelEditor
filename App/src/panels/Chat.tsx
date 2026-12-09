@@ -119,7 +119,6 @@ export function Chat() {
   const tab = useChats(activeChat);
   const fresh = useChats((s) => s.fresh);
   const chatProject = projectOf(tab);
-  const chatProjectTitle = useStore((s) => (chatProject && s.project?.project === chatProject ? s.project.projectTitle || chatProject : chatProject ?? 'Open a reel'));
   const msgs = tab.rows;
   const [draft, setDraft] = useState('');
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
@@ -195,10 +194,6 @@ export function Chat() {
         <button className="btn ghost icon sm" onClick={() => setSetting({ chat: false })} title="Close the chat"><X size={14} weight="bold" /></button>
       </div>
 
-      {/* the project this chat belongs to: its chats are for this reel only (lib/chats.ts, Sankalp, 9 Dec 2026) */}
-      <div className="chat-for" title={chatProject ? `These chats are for ${chatProject} only` : 'These chats are for finding and starting a reel'}>
-        <FilmStrip size={12} weight="bold" /><span>{chatProject ? 'For' : 'On'}</span><b>{chatProjectTitle}</b>
-      </div>
       <div className="chat-rules">
         {/* the rule books, a button beside them to pick another folder, and Open folder on the right (Sankalp, 5 Dec 2026) */}
         <span className="chat-rules-count"><BookOpenText size={14} weight="bold" />2 rule books</span>

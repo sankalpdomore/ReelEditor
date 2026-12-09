@@ -67,7 +67,7 @@ struct TranscriptView: View {
         Text(model.loaded.project.main.hasAudio ? "No transcript yet" : "This video has no sound").font(.inter(16, .semibold)).foregroundStyle(Ink.strong)
         Text("Transcribe the speech to cut by words. The video can still be cut on the timeline.").font(.inter(14)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
         if model.loaded.project.main.hasAudio {
-          Button { model.transcribe() } label: { IconLabel("Transcribe with WhisperX", icon: "microphone", size: 14) }
+          Button { model.transcribe() } label: { IconLabel("Transcribe", icon: "microphone", size: 14) }
             .pill(.primary, .md).disabled(model.status["state"]?.string == "transcribing")
         }
         if let m = model.status["message"]?.string, model.status["kind"]?.string == "transcribe" { Note(m) }
@@ -539,7 +539,7 @@ struct TranscribeBar: View {
       Text("Transcribe the speech to cut by words and show captions. The clips can still be cut and moved on the timeline.")
         .font(.inter(14)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
       if sound {
-        Button { model.transcribe() } label: { IconLabel(busy ? "Transcribing" : "Transcribe with WhisperX", icon: "microphone", size: 14) }
+        Button { model.transcribe() } label: { IconLabel(busy ? "Transcribing" : "Transcribe", icon: "microphone", size: 14) }
           .pill(.primary, .md).disabled(busy)
       }
       if let m = model.status["message"]?.string, model.status["kind"]?.string == "transcribe" { Note(m) }

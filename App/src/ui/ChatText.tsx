@@ -59,5 +59,5 @@ export function ChatText({ text }: { text: string }) {
     while (i < lines.length && lines[i].trim() && !BULLET.test(lines[i]) && !NUMBER.test(lines[i]) && !HEADING.test(lines[i]) && !lines[i].trim().startsWith('```')) para.push(lines[i++]);
     blocks.push(<p key={key}>{para.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l, `${key}-${j}`)}</Fragment>)}</p>);
   }
-  return <div className="md">{blocks}</div>;
+  return <div className="chat-md">{blocks}</div>;
 }

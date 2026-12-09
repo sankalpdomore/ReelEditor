@@ -64,6 +64,9 @@ export async function runTurn(tab: string, sent: string, opts: { account: string
   // say it (get_words, audit_audio, cuts), else the whole reel under what Claude did last, so a turn that only reads the
   // reel or thinks still shows it working (Sankalp, 7 Dec 2026)
   let lastStep = 'Reading the reel';
+  // open_in_app from the chat opens the reel in a tab here once the turn ends (the engine itself opens nothing in the chat,
+  // REEL_EDITOR_NO_OPEN; Sankalp, 9 Dec 2026)
+  let openAfter: string | null = null;
   const whole = () => {
     const p = useStore.getState().project;
     if (p && p.project === project) useStore.getState().setFocus({ action: lastStep, start: 0, end: p.editDuration });
@@ -93,6 +96,11 @@ export async function runTurn(tab: string, sent: string, opts: { account: string
             reply = { id: o.id ?? null, at: rows.length };
           }
         } else if (o.type === 'tool') {
+          if (o.tool === 'open_in_app') {
+            const i = o.input ?? {};
+            const name = typeof i.project === 'string' && i.project ? i.project : typeof i.path === 'string' ? (i.path.split('/').pop() ?? '').replace(/\.reel\.json$/, '') : '';
+            if (name) openAfter = name;
+          }
           const step = toolStep(o.tool, o.input ?? {});
           add({ kind: 'tool', ...step, t: timeNow() });
           reply = null;
@@ -113,6 +121,7 @@ export async function runTurn(tab: string, sent: string, opts: { account: string
   } finally {
     if (running?.abort === abort) running = null;
     useStore.setState({ claudeWorking: false, workingChat: null, agentFocus: null });
+    if (openAfter && useStore.getState().front !== openAfter) void useStore.getState().open(openAfter);
     useChats.setState({ busy: null });
   }
 }

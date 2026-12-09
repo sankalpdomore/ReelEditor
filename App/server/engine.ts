@@ -47,7 +47,7 @@ export class Engine {
   private start(): Promise<void> {
     if (this.ready) return this.ready;
     const proc = spawn(this.bin, [], {
-      env: { ...helperScripts(), ...process.env, REEL_EDITOR_HOME: this.home, REEL_EDITOR_NO_OPEN: '1', REEL_MCP_SESSION_NAME: 'Reel Editor web' },
+      env: { ...helperScripts(), ...process.env, REEL_EDITOR_HOME: this.home, REEL_EDITOR_NO_OPEN: '1', REEL_EDITOR_FINDER: '1', REEL_MCP_SESSION_NAME: 'Reel Editor web' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.proc = proc;

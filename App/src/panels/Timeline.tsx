@@ -39,19 +39,25 @@ const ROW = 28, ROW_GAP = 4;
 // frames above the reel's own for each that plays at the same time as another, and the reel's row is marked where one
 // plays over it. VIDEO_TOP is where the reel's own row starts.
 const WROW = 48, MAIN_H = 72;
-// The Animation lane, at the top as in the Mac app (Sankalp, 9 Dec 2026): a bar for each text layer and other animation,
-// a row for each that plays at the same time as another. LANES[4].
-function lanesFor(voiceRows: number, windowRows = 0, animRows = 1) {
+// At the top, as in the Mac app: the Text lane, a bar for each text layer (Sankalp, 9 Dec 2026: "text layer should have
+// been added as a text layer"), then the Animation lane, a bar for each of the Mac app's other animations ("animation
+// layer should only bring something there once it animates"). Each has a row for each that plays at the same time as
+// another, and shows only when the reel has one. LANES[4] is Animation, LANES[5] Text.
+function lanesFor(voiceRows: number, windowRows = 0, animRows = 0, textRows = 0, captions = true) {
   const voiceH = voiceRows * ROW + (voiceRows - 1) * ROW_GAP;
   const winH = windowRows ? windowRows * WROW + windowRows * ROW_GAP : 0;
-  const animTop = RULER + 8, animH = animRows * ROW + (animRows - 1) * ROW_GAP, videoTop = animTop + animH + 8;
+  const rowsH = (n: number) => (n ? n * ROW + (n - 1) * ROW_GAP : 0);
+  const textTop = RULER + 8, textH = rowsH(textRows);
+  const animTop = textTop + (textH ? textH + 8 : 0), animH = rowsH(animRows);
+  const videoTop = animTop + (animH ? animH + 8 : 0);
   const voiceTop = videoTop + winH + MAIN_H + 8, audioTop = voiceTop + voiceH + 8;
   return [
     { key: 'video', label: 'Video', icon: <FilmStrip size={16} weight="bold" />, top: videoTop, h: winH + MAIN_H },
     { key: 'audio', label: 'Audio', icon: <Waveform size={16} weight="bold" />, top: audioTop, h: 36 }, // under Voice: the sound taken from the videos
     { key: 'voice', label: 'Voice', icon: <Microphone size={16} weight="bold" />, top: voiceTop, h: voiceH }, // above Audio: what is recorded and laid over it (Sankalp, 5 Dec 2026)
-    { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: audioTop + 36 + 8, h: 28 },
+    { key: 'words', label: 'Captions', icon: <ClosedCaptioning size={16} weight="bold" />, top: audioTop + 36 + 8, h: captions ? 28 : 0 }, // no words to caption yet: no Captions lane (Sankalp, 9 Dec 2026)
     { key: 'anim', label: 'Animation', icon: <MagicWand size={16} weight="bold" />, top: animTop, h: animH },
+    { key: 'text', label: 'Text', icon: <TextT size={16} weight="bold" />, top: textTop, h: textH },
   ];
 }
 const mainTop = (lanes: ReturnType<typeof lanesFor>) => lanes[0].top + lanes[0].h - MAIN_H;
@@ -131,7 +137,7 @@ export function Timeline({ height }: { height: number }) {
   // while a new take's words are transcribed, or Claude edits, the edits wait, as in the Mac app; play, read and select
   // still work
   const busy = working || !!takeWaiting || claudeWorking || !!sim;
-  const lock = lockReason({ claudeWorking, sim, takeWaiting }); // why the edit controls are off, shown on hover (Sankalp, 7 Dec 2026)
+  const lock = lockReason({ claudeWorking, sim, takeWaiting, job }); // why the edit controls are off, shown on hover (Sankalp, 7 Dec 2026)
   const transcribing = job?.state === 'transcribing';
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<number | null>(null);
@@ -245,10 +251,14 @@ export function Timeline({ height }: { height: number }) {
   const winRowOf = packRows(overlays.filter((o) => o.window).map(span), ovDrag?.moved ? ovDrag.id : undefined);
   const anims = project.animations ?? [];
   const animSpan = (a: { id: string; start: number; end: number }) => (anDrag?.id === a.id ? { id: a.id, s: anDrag.s, e: anDrag.e } : { id: a.id, s: a.start, e: a.end });
-  const animRowOf = packRows(anims.map(animSpan), anDrag?.moved ? anDrag.id : undefined);
-  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)), winRowOf.size ? Math.max(...[...winRowOf.values()].map((r) => r + 1)) : 0,
-    Math.max(1, ...[...animRowOf.values()].map((r) => r + 1)));
-  const contentH = LANES[3].top + LANES[3].h + 16;
+  // text layers and the other animations packed in their own lanes
+  const animRowOf = packRows(anims.filter((a) => !isTextLayer(a)).map(animSpan), anDrag?.moved ? anDrag.id : undefined);
+  const textRowOf = packRows(anims.filter(isTextLayer).map(animSpan), anDrag?.moved ? anDrag.id : undefined);
+  const rowsIn = (m: Map<string, number>) => (m.size ? Math.max(...[...m.values()].map((r) => r + 1)) : 0);
+  const hasCaptions = (capKeep.clips && ((project.words?.length ?? 0) > 0 || paragraphs.some((g) => (g.extra?.length ?? 0) > 0)))
+    || (project.extraWords ?? []).some((w) => w.from.startsWith('o') && capKeep.layer(w.from));
+  const LANES = lanesFor(Math.max(1, ...[...rowOf.values()].map((r) => r + 1)), rowsIn(winRowOf), rowsIn(animRowOf), rowsIn(textRowOf), hasCaptions);
+  const contentH = (LANES[3].h ? LANES[3].top + LANES[3].h : LANES[1].top + LANES[1].h) + 16;
   // The clips, or in Final view each kept piece of them end to end: drawn on the Video lane, and on the Voice lane as the
   // video's own voice.
   const blocks = fin
@@ -518,11 +528,12 @@ export function Timeline({ height }: { height: number }) {
               );
             })()}
             {/* the Voice lane, above Audio: each part recorded and laid over the video's sound, a new take or a voice over, in green */}
-            {/* the Animation lane: each text layer (and the Mac app's other animations) as a bar, drag to move, its ends to trim */}
+            {/* the Text lane, each text layer as a bar, and the Animation lane, each of the Mac app's other animations; drag
+                to move, the ends to trim */}
             {anims.map((a) => {
               const sp2 = animSpan(a), l = X(sp2.s), w = Math.max(6, X(sp2.e) - l - 1);
-              const top = LANES[4].top + (animRowOf.get(a.id) ?? 0) * (ROW + ROW_GAP);
               const text = isTextLayer(a);
+              const top = text ? LANES[5].top + (textRowOf.get(a.id) ?? 0) * (ROW + ROW_GAP) : LANES[4].top + (animRowOf.get(a.id) ?? 0) * (ROW + ROW_GAP);
               const sec = (clientX: number) => (clientX - (anDrag?.x0 ?? clientX)) / zoom;
               const press = (mode: 'move' | 'start' | 'end') => (e: React.PointerEvent<HTMLElement>) => {
                 if (e.button !== 0 || anDrag) return;

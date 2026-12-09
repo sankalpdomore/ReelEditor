@@ -28,7 +28,7 @@ export type Project = {
 export type Anim = { id: string; kind: string; start: number; end: number; outStart?: number; outEnd?: number; text?: string;
   style?: Record<string, any>; enter?: string; exit?: string; side?: string; position?: string };
 // What runs on a project (get_status): a transcription or an export, with what it is doing now.
-export type JobStatus = { state: 'ready' | 'transcribing' | 'exporting' | 'error' | string; kind?: string; message?: string };
+export type JobStatus = { state: 'ready' | 'transcribing' | 'exporting' | 'error' | string; kind?: string; message?: string; progress?: number };
 // A paragraph of the project's own video points at its words by index; one of another video carries its words itself
 // (extra, edit seconds), read with get_words.
 export type ExtraWord = { w: string; s: number; e: number };

@@ -15,6 +15,9 @@ public enum ToolContext {
   public static var cutsWaitForApproval: Bool { Log.source == "mcp" }
   // REEL_EDITOR_NO_OPEN=1 keeps the tools that open Finder or the app from opening anything (for tests).
   public static var mayOpen: Bool { ProcessInfo.processInfo.environment["REEL_EDITOR_NO_OPEN"] != "1" }
+  // REEL_EDITOR_FINDER=1 lets Finder open even then: the web app and its chat keep the Mac app shut but show exports in
+  // Finder (Sankalp, 9 Dec 2026).
+  public static var mayOpenFinder: Bool { mayOpen || ProcessInfo.processInfo.environment["REEL_EDITOR_FINDER"] == "1" }
 }
 
 public struct ReelTool: Sendable {
@@ -209,7 +212,7 @@ let coreTools: [ReelTool] = [
       return ["name": .string(n), "title": .string(l.project.title ?? n), "file": .string(Store.document(n)?.path ?? ""), "video": .string(l.project.main.file), "editDuration": s["editDuration"]!, "duration": s["duration"]!, "clips": .number(Double(l.plan.clips.count)), "cuts": .number(Double(l.plan.cuts.count)), "animations": .number(Double(l.animations.animations.count)), "hasWords": .bool(!l.words.isEmpty), "status": Store.status(n)["state"] ?? "ready", "reelStatus": .string(l.project.edits.status ?? "draft"), "draft": .bool(Drafts.read(n) != nil)]
     } + Drafts.names().map { n in ["name": .string(n), "title": .string(Drafts.read(n)?.title ?? n), "video": .null, "editDuration": .null, "duration": .null, "clips": 0, "cuts": 0, "animations": 0, "hasWords": false, "status": "draft", "reelStatus": "draft", "draft": true] })])
   },
-  ReelTool(name: "create_project", description: "Opens a video file as a new project. The video stays where it is and is only ever read (link false copies it beside the project file instead). The project is one JSON file, <name>.reel.json, holding everything: the edits, the animations, the transcript, the undo history, comments and the draft; it is saved in folder (an absolute path) or, by default, in the Reel Editor folder, and put on the list the app and list_projects read. Transcribes the speech with WhisperX unless transcribe is false", inputSchema: obj([
+  ReelTool(name: "create_project", description: "Opens a video file as a new project. The video stays where it is and is only ever read (link false copies it beside the project file instead). The project is one JSON file, <name>.reel.json, holding everything: the edits, the animations, the transcript, the undo history, comments and the draft; it is saved in folder (an absolute path) or, by default, in the Reel Editor folder, and put on the list the app and list_projects read. Transcribes the speech unless transcribe is false", inputSchema: obj([
     "path": ["type": "string", "minLength": 1, "maxLength": 2048, "description": "Absolute path of a video (mp4, mov, m4v)."],
     "videos": ["type": "array", "items": ["type": "string", "minLength": 1, "maxLength": 2048], "minItems": 1, "maxItems": 100, "description": "Several videos for one project, instead of path: laid out one after another in the order they were recorded (order given keeps this order), the first as the project's own video and each of the others as a clip, every one transcribed in turn."],
     "order": ["type": "string", "enum": ["recorded", "given"], "default": "recorded", "description": "With videos: by when each was recorded, or as listed."],
@@ -336,7 +339,7 @@ let coreTools: [ReelTool] = [
   ReelTool(name: "reorder_clips", description: "Puts the clips in a new order. order lists every clip id exactly once, first to play first.", inputSchema: obj(["project": projectArg, "order": ["type": "array", "items": clipArg, "minItems": 1, "maxItems": 500]], ["project", "order"])) { i in
     try edit(i, "reorder_clips") { e, _, m in e = try reorderClips(e, m, i["order"]!.array!.compactMap(\.string)).edl; return [:] }
   },
-  ReelTool(name: "add_clip", description: "Adds a clip of another video (path) or of the project's own video (no path), at the end, at index, after or before a clip (an id, a place such as 3, or a name), or at an edit time at (the clip there is split and it goes between the halves). in and out pick the part of it, source seconds, default all of it. The added video is only read; a different size is fitted into the frame.", inputSchema: obj(["project": projectArg, "path": ["type": "string", "minLength": 1, "maxLength": 2048], "in": sec("Start in the added video."), "out": sec("End in the added video."), "index": ["type": "integer", "minimum": 0], "at": sec("An edit time to put it in at: the clip playing there is split and it goes between the halves."), "after": clipArg, "before": clipArg, "label": ["type": "string", "maxLength": 120, "description": "Its name on the timeline. Default the file's name."], "transcribe": ["type": "boolean", "default": true, "description": "Get the added video's words in the background (WhisperX), for the captions."]], ["project"])) { i in
+  ReelTool(name: "add_clip", description: "Adds a clip of another video (path) or of the project's own video (no path), at the end, at index, after or before a clip (an id, a place such as 3, or a name), or at an edit time at (the clip there is split and it goes between the halves). in and out pick the part of it, source seconds, default all of it. The added video is only read; a different size is fitted into the frame.", inputSchema: obj(["project": projectArg, "path": ["type": "string", "minLength": 1, "maxLength": 2048], "in": sec("Start in the added video."), "out": sec("End in the added video."), "index": ["type": "integer", "minimum": 0], "at": sec("An edit time to put it in at: the clip playing there is split and it goes between the halves."), "after": clipArg, "before": clipArg, "label": ["type": "string", "maxLength": 120, "description": "Its name on the timeline. Default the file's name."], "transcribe": ["type": "boolean", "default": true, "description": "Get the added video's words in the background, for the captions."]], ["project"])) { i in
     var src: Source? = nil
     if let p = i["path"]?.string {
       let url = try Store.videoURL(p)
@@ -370,7 +373,7 @@ let coreTools: [ReelTool] = [
     "gain": ["type": "number", "minimum": 0, "maximum": 20, "description": "Volume, 1 is the file as it is, up to 20 (2000 percent), above 1 limited so it does not clip."],
     "label": ["type": "string", "maxLength": 80],
     "mute_clip": ["type": "string", "minLength": 1, "maxLength": 40, "description": "A clip id whose own sound is muted at the same time."],
-    "transcribe": ["type": "boolean", "default": true, "description": "Get its words (WhisperX in the background) for the captions. False for music or sound with no speech."],
+    "transcribe": ["type": "boolean", "default": true, "description": "Get its words (transcribed in the background) for the captions. False for music or sound with no speech."],
     "script": ["type": "string", "maxLength": 6000, "description": "The exact words spoken, placed on the audio instead of transcribing."],
   ], ["project", "path"])) { i in
     let url = URL(fileURLWithPath: (i["path"]!.string! as NSString).expandingTildeInPath).resolvingSymlinksInPath()
@@ -469,7 +472,7 @@ let coreTools: [ReelTool] = [
     let muted = i["muted"]?.bool ?? true
     return try edit(i, muted ? "mute_range" : "unmute_range") { e, _, m in let r = try muteRange(e, m, i["start"]!.double!, i["end"]!.double!, muted); e = r.edl; return r.info }
   },
-  ReelTool(name: "transcribe_source", description: "Gets the words of an added video (source, an id like s1 from get_project) or of an audio overlay (overlay, like o1), for the captions and the timeline. WhisperX runs in the background; get_status shows how far it is. With script (the exact words spoken) they are placed on the audio instead, which spells names right and is much faster. The project's own video is transcribed with transcribe.", inputSchema: obj(["project": projectArg, "source": ["type": "string", "pattern": "^s[0-9]{1,3}$"], "overlay": ["type": "string", "pattern": "^o[0-9]{1,3}$"], "script": ["type": "string", "maxLength": 6000], "wait": ["type": "boolean", "default": false]], ["project"])) { i in
+  ReelTool(name: "transcribe_source", description: "Gets the words of an added video (source, an id like s1 from get_project) or of an audio overlay (overlay, like o1), for the captions and the timeline. It is transcribed in the background; get_status shows how far it is. With script (the exact words spoken) they are placed on the audio instead, which spells names right and is much faster. The project's own video is transcribed with transcribe.", inputSchema: obj(["project": projectArg, "source": ["type": "string", "pattern": "^s[0-9]{1,3}$"], "overlay": ["type": "string", "pattern": "^o[0-9]{1,3}$"], "script": ["type": "string", "maxLength": 6000], "wait": ["type": "boolean", "default": false]], ["project"])) { i in
     let n = try name(i)
     let l = try Store.load(n)
     let target: (file: String, what: String)
@@ -566,7 +569,7 @@ let coreTools: [ReelTool] = [
       return ["animations": .number(Double(list.count))]
     }
   },
-  ReelTool(name: "transcribe", description: "Transcribes the project's speech with WhisperX for word timings, in the background (a minute or two a video): the project's own video again, then every added video that has no words yet, one after another; one that fails or has no speech does not stop the rest. Poll get_status, which says how far it is. Replaces the project's own transcript; word cuts are word indexes, so cut words of an old transcript may no longer match. wait true answers when every video is done, with the words and the videos done and failed.", inputSchema: obj(["project": projectArg, "wait": ["type": "boolean", "default": false]], ["project"])) { i in
+  ReelTool(name: "transcribe", description: "Transcribes the project's speech for word timings, in the background (a minute or two a video): the project's own video again, then every added video that has no words yet, one after another; one that fails or has no speech does not stop the rest. Poll get_status, which says how far it is. Replaces the project's own transcript; word cuts are word indexes, so cut words of an old transcript may no longer match. wait true answers when every video is done, with the words and the videos done and failed.", inputSchema: obj(["project": projectArg, "wait": ["type": "boolean", "default": false]], ["project"])) { i in
     let n = try name(i)
     let todo = try Jobs.pendingVideos(n, redoMain: true)
     if todo.isEmpty {
@@ -592,14 +595,21 @@ let coreTools: [ReelTool] = [
     try Store.saveWords(n, words, engine: "imported")
     return ["project": .string(n), "words": .number(Double(words.count))]
   },
-  ReelTool(name: "get_status", description: "What is running on a project: state (ready, transcribing, exporting, error), a message, progress for an export (0 to 1), and for a finished export its result (file, seconds).", inputSchema: obj(["project": projectArg], ["project"])) { i in
+  ReelTool(name: "get_status", description: "What is running on a project now: state (ready, transcribing, exporting, error), running (true only while a job really runs), a message, progress for an export (0 to 1), and for a finished export its result (file, seconds). A finished export reads state ready, running false, message Exported. Read it again before saying a job is still going: an answer from earlier in the chat is out of date.", inputSchema: obj(["project": projectArg], ["project"])) { i in
     let n = try name(i)
     var s = Store.status(n).object ?? [:]
+    // a job whose process has gone (the app quit or crashed mid export) is not running, so nothing waits on it for ever
+    // (Sankalp, 9 Dec 2026)
+    for kind in ["export", "transcribe"] where Jobs.interrupted(n, kind: kind) {
+      s["state"] = "error"; s["message"] = .string(kind == "export" ? "The export stopped before it finished" : "The transcription stopped before it finished")
+    }
+    let st = s["state"]?.string ?? "ready"
+    s["running"] = .bool(st == "exporting" || st == "transcribing" || st == "auditing")
     s["project"] = .string(n)
     s["rev"] = .number(Double(Store.revs(n).0))
     return .object(s)
   },
-  ReelTool(name: "export", description: "Renders the edit to an MP4: the kept ranges of the clips joined, at the speed, with the look, the placed clips, the face windows, the voice overs, the music, the voice volume and bass and treble, the animation layer and the captions and title when they are on (captions and title here override the setting for this export only). The source video is never written. Default file: exports/<project>-edited.mp4 in the project folder. Returns at once; poll get_status, or pass wait true.", inputSchema: obj(["project": projectArg, "path": ["type": "string", "minLength": 1, "maxLength": 2048, "description": "Where to write the MP4 instead of the default."], "wait": ["type": "boolean", "default": false],
+  ReelTool(name: "export", description: "Renders the edit to an MP4: the kept ranges of the clips joined, at the speed, with the look, the placed clips, the face windows, the voice overs, the music, the voice volume and bass and treble, the animation layer and the captions and title when they are on (captions and title here override the setting for this export only). The source video is never written. Default file: exports/<project>-edited.mp4 in the project folder. Returns at once with started true, which only says it began: call get_status for whether it still runs (a short reel takes seconds), or pass wait true to get the file when it is done. It renders the reel as it was when it began, so edits never need to wait for it.", inputSchema: obj(["project": projectArg, "path": ["type": "string", "minLength": 1, "maxLength": 2048, "description": "Where to write the MP4 instead of the default."], "wait": ["type": "boolean", "default": false],
     "captions": ["type": "boolean", "description": "Override the captions setting for this export."], "title": ["type": "boolean", "description": "Override the title setting for this export."]], ["project"])) { i in
     let n = try name(i)
     _ = try Store.load(n)
@@ -735,7 +745,7 @@ let coreTools: [ReelTool] = [
 
 // Every tool: the Mac app's own, the ones ported from the web editor (ToolsWeb.swift) and the web editor's names for the
 // Mac tools that do the same thing (list_reels, get_timeline, import_video).
-public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools + echoTools + frameTools; return base + webAliases(base) }()
+public let reelTools: [ReelTool] = { let base = coreTools + webTools + auditTools + focusTools + captionTools + ruleCheckTools + findTools + agentTools + echoTools + frameTools + soundTools; return base + webAliases(base) }()
 
 public let toolByName: [String: ReelTool] = Dictionary(uniqueKeysWithValues: reelTools.map { ($0.name, $0) })
 

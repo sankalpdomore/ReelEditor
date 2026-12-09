@@ -14,12 +14,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { X, FilmStrip, Waveform, Microphone, SpeakerHigh, ClosedCaptioning, ArrowsSplit, Trash, ChatText, ChatCircleDots, Crosshair,
   Eye, EyeSlash, ArrowCounterClockwise, BookmarkSimple, TextAa, Palette, Rectangle, ArrowsOutCardinal, SlidersHorizontal, Swatches,
   Sparkle, Aperture, Equalizer, TextT, CaretUp, CaretDown, UserFocus, SealCheck, Waves, CircleNotch, MagicWand, Clock, SignIn, SignOut, ChatCircleText,
-  TextItalic, ArrowsHorizontal, ArrowsVertical, CornersOut, TextAlignLeft, TextAlignCenter, TextAlignRight } from '@phosphor-icons/react';
+  TextItalic, ArrowsHorizontal, ArrowsVertical, CornersOut, TextAlignLeft, TextAlignCenter, TextAlignRight, FileAudio } from '@phosphor-icons/react';
 import { ENTERS, EXITS, MOTION_NAME, EXIT_NAME, animName, frameOf, isTextLayer, landscapeOf, textLook } from '../lib/textLayers';
-import { lockReason, useStore } from '../lib/store';
+import { isExporting, lockReason, useStore } from '../lib/store';
 import { askClaude, layerRef } from '../lib/context';
-import { tool } from '../lib/api';
-import { timecode, editToOutput } from '../lib/time';
+import { pick, tool } from '../lib/api';
+import { timecode, editToOutput, outputToEdit } from '../lib/time';
 import { clipName } from '../lib/clipName';
 import { seek, pause } from '../lib/player';
 import { Switch } from '../ui/Switch';
@@ -44,7 +44,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 const short = (t: number) => timecode(t).split('.')[0];
 
 export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose: () => void; onRecord: () => void }) {
-  const { project, takeWaiting, claudeWorking, sim } = useStore();
+  const { project, takeWaiting, claudeWorking, sim, job } = useStore();
   const box = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(0);
   // Escape puts it away, unless a menu inside it is open (Escape closes that first); so does a click anywhere but the
@@ -87,7 +87,7 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
     : at.kind === 'pieces' ? [`${at.ids?.length ?? 0} voice pieces`, <Microphone size={16} weight="bold" />]
     : ['Captions', <ClosedCaptioning size={16} weight="bold" />];
   // while Claude edits, a new take is transcribed or a simulation runs, the edits wait: the controls show, greyed
-  const locked = !!takeWaiting || claudeWorking || !!sim;
+  const locked = !!takeWaiting || claudeWorking || !!sim || isExporting({ job });
 
   return (
     <div ref={box} className="card layer-card" role="dialog" aria-label={title[0]}
@@ -97,12 +97,12 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
         <button className="btn ghost sm ask-btn" onClick={() => { askClaude(layerRef(project, at.kind, at.id, undefined, at.ids)); onClose(); }} title="Put this in the message box, for the agent to work on"><ChatCircleText size={12} weight="bold" />Ask agent</button>
         <button className="btn ghost icon sm" onClick={onClose} title="Close (Escape)"><X size={14} weight="bold" /></button>
       </div>
-      <fieldset className="lc-body" disabled={locked} title={locked ? lockReason({ claudeWorking, sim, takeWaiting }) ?? undefined : undefined} style={{ maxHeight: maxHeight - 49 }}>
-        {locked && <p className="note lc-locked">{lockReason({ claudeWorking, sim, takeWaiting })}.</p>}
+      <fieldset className="lc-body" disabled={locked} title={locked ? lockReason({ claudeWorking, sim, takeWaiting, job }) ?? undefined : undefined} style={{ maxHeight: maxHeight - 49 }}>
+        {locked && <p className="note lc-locked">{lockReason({ claudeWorking, sim, takeWaiting, job })}.</p>}
         {at.kind === 'clip' && (clip ? <ClipCard c={clip} onClose={onClose} onRecord={onRecord} /> : <p className="note">This clip is gone.</p>)}
         {at.kind === 'overlay' && (ov ? (wk ? <WindowCard o={ov} kind={wk} onClose={onClose} /> : <OverlayCard o={ov} onClose={onClose} />) : <p className="note">This layer is gone.</p>)}
         {at.kind === 'voice' && <VoiceCardBody />}
-        {at.kind === 'voices' && <LayerVolumeCard />}
+        {at.kind === 'voices' && <LayerVolumeCard onRecord={() => { onClose(); onRecord(); }} />}
         {at.kind === 'pieces' && <LayerVolumeCard ids={at.ids ?? []} />}
         {at.kind === 'captions' && <CaptionsCard />}
         {at.kind === 'text' && (anim ? <TextLayerCard id={anim.id} onClose={onClose} /> : <p className="note">This layer is gone.</p>)}
@@ -509,7 +509,51 @@ const LAYER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20]; // up 
 /** The volume of whole voice layers (Sankalp, 7 Dec 2026), each one step through set_layer_volume: from the Voice lane's
  *  name, every voice layer with its own volume and, with more than one, all of them together; from pieces picked with
  *  Cmd or Shift click, those pieces. The loudest piece goes to the volume and the others keep their share of it. */
-function LayerVolumeCard({ ids }: { ids?: string[] }) {
+/** With no voice layer yet, the card offers the two ways to make one (Sankalp, 9 Dec 2026): record at the playhead, or
+ *  lay a sound file there, a voice recording or a video for its sound (add_audio_overlay, one undo step each). */
+function NoVoiceLayer({ onRecord }: { onRecord?: () => void }) {
+  const { project, busy } = useStore();
+  const lock = useStore((s) => lockReason(s));
+  const [adding, setAdding] = useState(false);
+  if (!project) return null;
+  const at = outputToEdit(project, useStore.getState().playhead);
+  const addSound = async () => {
+    const paths = await pick({ kind: 'sound' }).catch((e) => { useStore.setState({ error: (e as Error).message }); return [] as string[]; });
+    if (!paths.length) return;
+    setAdding(true);
+    try {
+      let t = at;
+      for (const p of paths) {
+        const r = await tool<{ created: string }>('add_audio_overlay', { project: project.project, path: p, start: t });
+        const pr = await tool<{ audioOverlays?: { id: string; start: number; in?: number; out?: number; duration: number }[] }>('get_project', { project: project.project, words: false });
+        const o = pr.audioOverlays?.find((x) => x.id === r.created);
+        if (o) t = o.start + ((o.out ?? o.duration) - (o.in ?? 0));
+      }
+      useStore.setState({ notice: paths.length === 1 ? `Added ${paths[0].split('/').pop()} as a voice layer` : `Added ${paths.length} voice layers` });
+    } catch (e) {
+      useStore.setState({ error: (e as Error).message });
+    } finally {
+      setAdding(false);
+      await useStore.getState().refresh();
+      useStore.getState().watchJob(3000); // its words come in the background
+    }
+  };
+  return (
+    <>
+      <p className="note">No voice layer yet. Record one, or add a voice recording or a video's sound, at the playhead.</p>
+      <div className="lc-row" style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="btn md" style={{ flex: 1, justifyContent: 'center' }} disabled={busy || !!lock || !onRecord} title={lock ?? 'Record a voice at the playhead'} onClick={() => onRecord?.()}>
+          <Microphone size={14} weight="bold" />Record
+        </button>
+        <button type="button" className="btn md" style={{ flex: 1, justifyContent: 'center' }} disabled={busy || adding || !!lock} title={lock ?? 'Choose a voice recording or other sound, or a video to take its sound, and lay it at the playhead'} onClick={() => void addSound()}>
+          {adding ? <CircleNotch size={14} weight="bold" className="spin" /> : <FileAudio size={14} weight="bold" />}{adding ? 'Adding' : 'Add from a file'}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function LayerVolumeCard({ ids, onRecord }: { ids?: string[]; onRecord?: () => void }) {
   const { project, run } = useStore();
   if (!project) return null;
   const volume = (args: Record<string, unknown>) => (g: number) => run('set_layer_volume', { ...args, gain: r2(g) });
@@ -528,7 +572,7 @@ function LayerVolumeCard({ ids }: { ids?: string[] }) {
     );
   }
   const layers = voiceLayerGroups(project);
-  if (!layers.length) return <p className="note">No voice layer yet. Add layer, Voice layer records one at the playhead.</p>;
+  if (!layers.length) return <NoVoiceLayer onRecord={onRecord} />;
   const all = volumeOf(layers.flatMap((l) => l.pieces)), master = volume({ all: true });
   return (
     <>

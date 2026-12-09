@@ -1234,6 +1234,36 @@ ok("undo", {"project": A}, "undo the mute")
 check("undo of the mute leaves nothing muted and no clips stored", ok("get_project", {"project": A}).get("mutes") == [] and pj(A)["edits"].get("clips") is None, pj(A)["edits"].get("clips"))
 bad("mute_range", {"project": A, "start": 2, "end": 2}, "invalid_range", "mute_range with no length")
 bad("mute_range", {"project": A, "start": 50, "end": 60}, "invalid_time", "mute_range past the end")
+# Where the sounds are (find_sounds, 9 Dec 2026: "keep the sound of the video me zipping up and then mute the rest"): a
+# video with no transcript says a line from 0.3 s, then a zip like burst of noise from 4.5 to 4.95 s and a 0.15 s beep
+# at 6.5 s, over a quiet room. Each is found in edit seconds, the speech as speech and the others as sounds, then the zip
+# is kept and the rest muted around it.
+slen = say("Hi, this is me getting ready for the day.", os.path.join(SCRATCH, "snd-speech.aiff"))
+sfile = os.path.join(SCRATCH, "sounds.mp4")
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=320x568:d=8:r=30", "-f", "lavfi", "-i", "anoisesrc=d=8:c=white:a=0.003:r=48000",
+                "-i", os.path.join(SCRATCH, "snd-speech.aiff"), "-f", "lavfi", "-i", "anoisesrc=d=0.45:c=pink:a=0.6:r=48000", "-f", "lavfi", "-i", "sine=f=880:d=0.15:r=48000",
+                "-filter_complex", "[2]aresample=48000,adelay=300|300,apad=whole_dur=8[s];[3]adelay=4500|4500,apad=whole_dur=8[z];[4]volume=0.5,adelay=6500|6500,apad=whole_dur=8[b];[1][s][z][b]amix=inputs=4:normalize=0[a]",
+                "-map", "0", "-map", "[a]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "1", "-shortest", sfile], check=True)
+ok("create_project", {"videos": [sfile], "name": "sounds", "transcribe": False}, "create_project for find_sounds")
+fs = ok("find_sounds", {"project": "sounds", "step": 0.5}, "find_sounds on a line, a zip and a beep")
+ev = fs.get("events", [])
+heard = "speechDetector" not in fs # the speech detector runs where the transcriber's Python is
+zp = [e for e in ev if abs(e["start"] - 4.5) < 0.15]
+bp = [e for e in ev if abs(e["start"] - 6.5) < 0.1]
+check("find_sounds finds the zip at 4.5 s, about half a second long, as a sound", len(zp) == 1 and abs(zp[0]["end"] - 4.95) < 0.15 and zp[0]["kind"] == ("sound" if heard else "sound or speech") and zp[0]["clip"] == "c1", ev)
+check("find_sounds finds the 0.15 s beep at 6.5 s, as a sound", len(bp) == 1 and abs(bp[0]["length"] - 0.15) < 0.06 and bp[0]["kind"] == ("sound" if heard else "sound or speech"), ev)
+check("find_sounds marks the line said before them as speech", not heard or (any(e["kind"] == "speech" and e["start"] < 1 for e in ev) and all(e["kind"] == "speech" for e in ev if e["end"] <= 0.3 + slen + 0.2)), ev)
+check("find_sounds gives the loudness every step, loud at the zip and quiet after the beep", fs["envelope"]["step"] == 0.5 and len(fs["envelope"]["db"]) == 16 and fs["envelope"]["db"][9] > -30 and fs["envelope"]["db"][15] < -45, fs.get("envelope"))
+check("find_sounds changes nothing in the reel", not pj("sounds")["edits"].get("clips") and past("sounds") == 0, past("sounds"))
+if zp:
+    ok("mute_range", {"project": "sounds", "start": 0, "end": zp[0]["start"]}, "mute up to the zip")
+    ok("mute_range", {"project": "sounds", "start": zp[0]["end"], "end": 8}, "mute after the zip")
+    fs2 = ok("find_sounds", {"project": "sounds", "envelope": False}, "find_sounds after muting around the zip")
+    check("only the zip is left unmuted, and envelope false leaves the loudness out", [round(e["start"], 1) for e in fs2["events"] if not e.get("muted")] == [round(zp[0]["start"], 1)] and "envelope" not in fs2, fs2["events"])
+fs3 = ok("find_sounds", {"project": "sounds", "from": 6, "to": 7, "envelope": False}, "find_sounds over one part")
+check("from and to look at one part only", [round(e["start"], 1) for e in fs3["events"]] == [6.5], fs3["events"])
+bad("find_sounds", {"project": "sounds", "from": 5, "to": 4}, "invalid_input", "find_sounds with to before from")
+bad("find_sounds", {"project": "sounds", "clip": "c9"}, "not_found", "find_sounds of a clip the reel does not have")
 ok("mute_clip_audio", {"project": A, "clip": "c1"}, "audio: mute the clip")
 ok("add_audio_overlay", {"project": A, "path": f"{MEDIA}/tone8k.m4a", "start": 0, "transcribe": False, "sound": False}, "audio: 8 kHz overlay")
 export(A, path=f"{base}/tone.mp4")

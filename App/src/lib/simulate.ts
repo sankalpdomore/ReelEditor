@@ -1,5 +1,5 @@
 // Dev only: the Simulate menu in the browser copy (Sankalp, 6 Dec 2026) plays transcribing and an audit on the reel in
-// front, so their look can be judged without WhisperX or Claude. Both work on a copy of the reel held in the store:
+// front, so their look can be judged without the transcriber or Claude. Both work on a copy of the reel held in the store:
 // nothing is read from or written to its file while one runs (refresh and every edit wait, see store.ts), and when it
 // ends the reel is read again as it is. The steps and their words are the Mac app's: the job messages of Jobs.swift
 // and Audit.swift, the focus actions of Focus.set ("Reading paragraph 3 of 10", "Auditing the sound", "Checking the
@@ -61,7 +61,7 @@ export async function simulateTranscribing() {
       const slow = k === 0 ? 1 : 0.6; // the first video at full length, the rest quicker
       job(`Reading the sound of ${v.name}`);
       await later(id, 1400 * slow);
-      job(`WhisperX is listening to ${v.name}, a minute or two`);
+      job(`Listening to ${v.name}, a minute or two`);
       await later(id, 2400 * slow);
       job(`Lining up each word of ${v.name} with the sound`);
       await later(id, 1000 * slow);
@@ -70,7 +70,7 @@ export async function simulateTranscribing() {
       await later(id, 900);
     }
     for (const o of voices) {
-      job(`WhisperX is listening to ${o.label}, a minute or two`);
+      job(`Listening to ${o.label}, a minute or two`);
       await later(id, 1800);
     }
     useStore.setState({ justIn: [], ...show(true), job: { state: 'ready', kind: 'transcribe', message: 'Transcription done' }, notice: 'Transcription done' });
@@ -149,6 +149,29 @@ export async function simulateAudit() {
       : 'The audit found nothing to cut, and the rules check found nothing to fix.', t: timeNow() });
     row({ kind: 'done', text: `Done in ${((Date.now() - began) / 1000).toFixed(1)}s · 5 steps`, t: timeNow() });
     await later(id, 6000);
+    stopSimulation();
+  } catch (e) { if (!(e instanceof Ended)) throw e; }
+}
+
+/** An export, as Jobs.swift reports one (Sankalp, 9 Dec 2026): it builds the composition, renders with its percent
+ *  climbing, then says Exported. The reel's editor is locked under its card the whole time (ExportLock); nothing is
+ *  written and no MP4 is made. */
+export async function simulateExport() {
+  const s = useStore.getState();
+  if (!s.project) return;
+  stopSimulation();
+  const id = ++run;
+  const job = (progress: number, message: string) => useStore.setState({ job: { state: 'exporting', kind: 'export', progress, message } });
+  useStore.setState({ sim: 'export', selected: [], range: null, notice: null });
+  try {
+    job(0, 'Building the composition');
+    await later(id, 1200);
+    for (let p = 0; p <= 100; p += 4) {
+      job(p / 100, `Rendering ${p}%`);
+      await later(id, 240);
+    }
+    useStore.setState({ job: { state: 'ready', kind: 'export', progress: 1, message: 'Exported' }, notice: 'Exported' });
+    await later(id, 3000);
     stopSimulation();
   } catch (e) { if (!(e instanceof Ended)) throw e; }
 }

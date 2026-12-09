@@ -31,7 +31,7 @@ private func setting(_ i: JSON, _ label: String, _ fn: @escaping (inout Edl) thr
 }
 
 private func openInFinder(_ args: [String]) throws -> Bool {
-  guard ToolContext.mayOpen else { return false }
+  guard ToolContext.mayOpenFinder else { return false }
   let p = Process()
   p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
   p.arguments = args
@@ -130,7 +130,7 @@ let webTools: [ReelTool] = [
     "label": ["type": "string", "maxLength": 80, "description": "The name shown on the layer. Default the file's name."],
     "window": windowSchema,
     "mute_clip": ["type": "string", "minLength": 1, "maxLength": 40, "description": "A clip id whose own sound is muted at the same time."],
-    "transcribe": ["type": "boolean", "default": true, "description": "Get the words of its sound for the captions (WhisperX in the background)."],
+    "transcribe": ["type": "boolean", "default": true, "description": "Get the words of its sound for the captions (transcribed in the background)."],
     "script": ["type": "string", "maxLength": 6000, "description": "The exact words spoken, placed on the sound instead of transcribing."],
     "layer": ["type": "string", "enum": ["face", "video"], "default": "face"],
   ], ["project", "path", "window"])) { i in

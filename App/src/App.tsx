@@ -4,7 +4,8 @@
 // restores it, S splits at the playhead, the arrows step a frame (a second with Shift), Cmd Z and Shift Cmd Z undo
 // and redo, Escape closes App settings or lets go of the selection.
 import { useEffect, useRef, useState } from 'react';
-import { paneSizes, useStore } from './lib/store';
+import { isExporting, paneSizes, useStore } from './lib/store';
+import { ExportLock } from './panels/ExportLock';
 import { onProjectChange } from './lib/api';
 import { TopBar } from './panels/TopBar';
 import { TabStrip } from './panels/TabStrip';
@@ -32,7 +33,14 @@ export function App() {
     const onMq = () => setSystemDark(mq.matches);
     mq.addEventListener('change', onMq);
     // A project file changed on disk (here, in the Mac app or by Claude over MCP): read it again if it is in front.
-    const off = onProjectChange((p) => { if (p && p === useStore.getState().front) void useStore.getState().refresh(); void listProjects(); });
+    // Its status changing (an export started by the agent in the chat, or by the Mac app) is followed too, so the
+    // export's lock comes up whoever started it.
+    const off = onProjectChange((p, status) => {
+      const st = useStore.getState();
+      if (status) { if (p === st.front) st.watchJob(); return; }
+      if (p && p === st.front) void st.refresh();
+      void listProjects();
+    });
     return () => { off(); mq.removeEventListener('change', onMq); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -85,6 +93,7 @@ function ChatSide() {
 // the layout for its video's shape (store.open), and each layout keeps the sizes its dividers were dragged to.
 function Editor({ loading = false }: { loading?: boolean }) {
   const { layout, panes, setPane, error, set } = useStore();
+  const exporting = useStore((s) => !loading && isExporting(s));
   const { videoW, tlH } = paneSizes(panes, layout);
   const setVideoW = (w: number) => setPane({ videoW: w }), setTlH = (h: number) => setPane({ tlH: h });
   const box = useRef<HTMLDivElement>(null);
@@ -114,10 +123,15 @@ function Editor({ loading = false }: { loading?: boolean }) {
   );
 
   // the chat sits on the right of every layout, as in the Mac app
+  // while the reel exports its editor and its chat are covered and nothing in them can be changed; the tabs and Open a
+  // reel stay free, so another reel can be opened and chatted with (Sankalp, 9 Dec 2026)
   const withChat = (body: React.ReactNode) => (
-    <div className="editor" ref={box} style={{ position: 'relative' }}>
-      {body}
-      <ChatSide />
+    <div className={'editor' + (exporting ? ' exporting' : '')} ref={box} style={{ position: 'relative' }}>
+      <div className="editor-zone">
+        <div className="editor-main" inert={exporting || undefined}>{body}</div>
+      </div>
+      <div className="chat-lockable" inert={exporting || undefined}><ChatSide /></div>
+      {exporting && <ExportLock />}
       {errorPill}
     </div>
   );
@@ -179,6 +193,7 @@ function useKeys() {
       if (e.key === 'Escape') { if (st.settingsOpen) st.set({ settingsOpen: false }); else st.set({ selected: [], range: null }); return; }
       const t = e.target as HTMLElement;
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || !st.project) return;
+      if (isExporting(st)) return; // the reel's keys wait while it exports, as its controls do
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); void st.run(e.shiftKey ? 'redo' : 'undo'); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === ' ') { e.preventDefault(); toggle(); }

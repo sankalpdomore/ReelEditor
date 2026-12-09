@@ -89,7 +89,9 @@ const pick: Picker = async (req) => {
     const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts);
     return r.canceled || !r.filePath ? [] : [r.filePath];
   }
-  const opts = req.kind === 'project'
+  const opts = req.kind === 'sound'
+    ? { message: 'Choose a voice recording or other sound, or a video to take its sound. It is only read, never changed.', defaultPath: req.folder, filters: [{ name: 'Sound', extensions: ['m4a', 'mp3', 'wav', 'aif', 'aiff', 'caf', 'aac', 'flac', 'mp4', 'mov', 'm4v'] }], properties: ['openFile' as const, 'multiSelections' as const] }
+    : req.kind === 'project'
     ? { message: 'Choose a Reel Editor project file (.reel.json).', defaultPath: req.folder, filters: [{ name: 'Reel Editor project', extensions: ['json'] }], properties: ['openFile' as const] }
     : { message: 'Choose one video, or several for one reel. They are only read, never changed.', defaultPath: req.folder, filters: [{ name: 'Videos', extensions: ['mp4', 'mov', 'm4v'] }], properties: ['openFile' as const, 'multiSelections' as const] };
   const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);

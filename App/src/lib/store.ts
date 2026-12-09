@@ -49,7 +49,7 @@ type State = {
   notice: string | null; // a short note once a job ends ("Transcription done"), as the Mac app's notification
   // A simulation of transcribing or an audit runs (the dev Simulate menu): the reel shown is a copy held here, so
   // nothing is read from or written to the real file until it ends
-  sim: 'transcribe' | 'audit' | null;
+  sim: 'transcribe' | 'audit' | 'export' | null;
   justIn: string[]; // the clips whose words have just come in, which fade in
   playhead: number; playing: boolean; selected: number[]; range: [number, number] | null; settingsOpen: boolean;
   // the block selected on the timeline, whose card is open: a clip, an overlay (voice, take, sound or image), the voice or the captions
@@ -85,6 +85,7 @@ export function paneSizes(panes: State['panes'], layout: Layout): PaneSizes { re
 // The tools that only read, or that are allowed while a new take's words are transcribed (the edits wait then, as in
 // the Mac app: Sankalp, 23 Nov 2026).
 const READS = /^(get_|list_|check_|find_)|^(add_comment|edit_comment|resolve_comment|reopen_comment|transcribe|transcribe_source)$/;
+const AFTER_EXPORT = /^(reveal_in_finder|open_project_folder)$/;
 
 export const useStore = create<State>((set, get) => ({
   ui: 'framer', scheme: 'light', layout: 'wide', follow: true, zoom: 80, chat: true, finalView: false, colourCode: true,
@@ -97,12 +98,20 @@ export const useStore = create<State>((set, get) => ({
     const s = await getSettings();
     set({ ui: s.ui ?? 'framer', scheme: s.scheme ?? 'light', layout: s.layout ?? 'wide', follow: s.follow ?? true, zoom: s.zoom ?? 80, chat: s.chat ?? true, finalView: s.finalView ?? false, colourCode: s.colourCode ?? true, opened: s.opened ?? {}, transcribeNew: s.transcribeNew ?? true, panes: s.panes ?? oldPanes(), layoutPortrait: s.layoutPortrait ?? null, layoutLandscape: s.layoutLandscape ?? null });
     // the tabs that were open, less any project no longer on the list (taken off it, or from another projects folder)
-    await get().listProjects();
+    // the server may be starting (a restart reloads this page too): wait for its list, up to 20 s, so the tabs and the
+    // reel in the address are not dropped for want of it (Sankalp, 9 Dec 2026)
+    for (let i = 0; i < 40; i++) {
+      try { const r = await getProjects(); set({ projects: r.projects, home: r.root, userHome: r.userHome }); break; }
+      catch { await new Promise((ok) => setTimeout(ok, 500)); }
+    }
     const known = new Set(get().projects.map((p) => p.name));
     const tabs = ((s.tabs ?? []) as string[]).filter((t) => known.has(t));
     set({ tabs });
-    const front = s.front && tabs.includes(s.front) ? s.front : null;
-    if (front) await get().open(front);
+    // the reel in the address (/reel/<name>) wins over the one saved, so a refresh or a shared link opens it
+    const fromUrl = reelInUrl();
+    if (fromUrl && known.has(fromUrl) && !tabs.includes(fromUrl)) { tabs.push(fromUrl); set({ tabs: [...tabs] }); }
+    const front = fromUrl && known.has(fromUrl) ? fromUrl : s.front && tabs.includes(s.front) ? s.front : null;
+    if (front) await get().open(front); else showReelInUrl(null);
   },
 
   async listProjects() {
@@ -135,6 +144,7 @@ export const useStore = create<State>((set, get) => ({
     set({ tabs, front: name, opened, project: null, paragraphs: [], selected: [], range: null, layer: null, playhead: 0, playing: false, error: null, job: null,
       sim: null, agentFocus: null, reviewed: [], reviewStarted: false, claudeWorking: false, claudeDone: false, workingChat: null, notice: null, justIn: [] });
     void saveSettings({ tabs, front: name, opened });
+    showReelInUrl(name);
     await get().refresh();
     // the layout last picked for reels of its shape (or the shape's own), each time a reel comes to the front
     const p = get().project;
@@ -146,7 +156,7 @@ export const useStore = create<State>((set, get) => ({
     const front = get().front === name ? (tabs[tabs.length - 1] ?? null) : get().front;
     set({ tabs });
     void saveSettings({ tabs, front });
-    if (front !== get().front) { if (front) void get().open(front); else set({ front: null, project: null }); }
+    if (front !== get().front) { if (front) void get().open(front); else { set({ front: null, project: null }); showReelInUrl(null); } }
   },
 
   // Reads the project in front again, with its words and paragraphs.
@@ -198,6 +208,8 @@ export const useStore = create<State>((set, get) => ({
     if (!project) return;
     if (get().sim) { set({ error: 'A simulation is running: nothing is changed in the reel. It ends by itself, or from the Simulate menu.' }); return; }
     if ((get().claudeWorking || get().takeWaiting) && !READS.test(name)) { set({ error: lockReason(get()) }); return; }
+    // while the reel exports nothing in it changes from here (Sankalp, 9 Dec 2026); showing the new MP4 still works
+    if (isExporting(get()) && !READS.test(name) && !AFTER_EXPORT.test(name)) { set({ error: lockReason(get()) }); return; }
     set({ busy: true });
     try {
       const r = await tool(name, { project, ...args });
@@ -225,6 +237,9 @@ export const useStore = create<State>((set, get) => ({
           if (get().front !== name || get().sim) return;
           const st = await tool<JobStatus>('get_status', { project: name }).catch(() => null);
           if (!st || get().front !== name || get().sim) return;
+          // an export just started here reads as the last one, finished, until the engine marks it running: the lock
+          // keeps its 0 meanwhile instead of flashing the old 100 (Sankalp, 9 Dec 2026)
+          if (!was && st.state !== 'exporting' && st.kind === 'export' && get().job?.state === 'exporting' && Date.now() < graceUntil) { await new Promise((r) => setTimeout(r, 300)); continue; }
           set({ job: st });
           const running = st.state === 'transcribing' || st.state === 'exporting';
           if (was && !running) { watching = null; await get().refresh(); return; }
@@ -287,7 +302,12 @@ useStore.subscribe((s, prev) => {
 /** Why the reel's edits are off just now, or null (Sankalp, 7 Dec 2026: "whenever editing is going on, every other action
  *  is disabled"): Claude's turn edits the reel, a simulation plays, or a new take's words are transcribed. Every edit
  *  control is disabled with this on hover; play, seeking, zoom, layouts, reading and selecting text and the chat stay. */
-export function lockReason(s: { claudeWorking: boolean; sim: unknown; takeWaiting: string | null }): string | null {
+/** Whether the reel in front is being exported, from its status (get_status), whoever started it: Export here, the
+ *  agent in the chat over MCP, or the Mac app. */
+export const isExporting = (s: { job?: JobStatus | null }) => s.job?.state === 'exporting';
+
+export function lockReason(s: { claudeWorking: boolean; sim: unknown; takeWaiting: string | null; job?: JobStatus | null }): string | null {
+  if (isExporting(s)) return 'The reel is exporting: editing comes back when the MP4 is done';
   if (s.sim) return 'A simulation is running: press Stop, or end it from the Simulate menu, to edit again';
   if (s.claudeWorking) return 'Claude is editing this reel; press Stop to take over';
   if (s.takeWaiting) return "The new take's words are being transcribed; press Stop to edit now";
@@ -317,8 +337,24 @@ export function focusLabel(f: AgentFocus, withSpan = !f.action.includes('paragra
 
 let watching: string | null = null;
 
+/** The reel in front lives in the address, /reel/<name>, so a refresh opens it again with its tabs (Sankalp, 9 Dec 2026).
+ *  The query (?takeWaiting and the like) is kept. */
+function reelInUrl(): string | null {
+  const m = location.pathname.match(/^\/reel\/([^/]+)\/?$/);
+  try { return m ? decodeURIComponent(m[1]) : null; } catch { return null; }
+}
+// the address follows the reel in front however it changes (New / Open project sets front to null directly); before
+// the first load is done it is left alone, so the reel in it can be opened
+let urlReady = false;
+setTimeout(() => useStore.subscribe((s, prev) => { if (urlReady && s.front !== prev.front) showReelInUrl(s.front); }));
+function showReelInUrl(name: string | null) {
+  urlReady = true;
+  const path = name ? `/reel/${encodeURIComponent(name)}` : '/';
+  if (location.pathname !== path) history.replaceState(history.state, '', path + location.search + location.hash);
+}
+
 /** Whether an audio overlay is the one being transcribed now: its words are not in, a transcription runs, and the job's
- *  message names it ("WhisperX is listening to Voice 1"), or names no overlay at all. Music and effects never are. */
+ *  message names it ("Listening to Voice 1"), or names no overlay at all. Music and effects never are. */
 export function transcribingOverlay(p: Project, job: JobStatus | null, o: { label: string; words?: number; sound?: boolean }): boolean {
   if (job?.state !== 'transcribing' || o.sound || o.words) return false;
   const m = job.message ?? '';

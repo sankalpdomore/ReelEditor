@@ -822,17 +822,24 @@ public enum Captions {
     let font = font(s, size: CGFloat(s.size ?? 90) * k)
     let para = NSMutableParagraphStyle()
     para.alignment = s.align == "left" ? .left : s.align == "right" ? .right : .center
-    para.lineHeightMultiple = CGFloat(s.lineHeight ?? 1.1)
+    // Line height as CSS reads it, times the size, with the glyphs centred in each line box as the preview's CSS does
+    // (lineHeightMultiple multiplied the font's own line height, so the export's lines sat further apart; Sankalp, 9 Dec 2026)
+    let lineH = font.pointSize * CGFloat(s.lineHeight ?? 1.1)
+    let natural = font.ascender - font.descender
+    para.minimumLineHeight = lineH; para.maximumLineHeight = lineH
     let body = s.uppercase == true ? text.uppercased() : text
     var attr = attributes(font, s, k, fill: ns(s.color, "#ffffff"))
     attr[.paragraphStyle] = para
+    attr[.baselineOffset] = (lineH - natural) / 2
     let maxW = CGFloat(s.maxWidth ?? 900) * k
     let r = NSAttributedString(string: body, attributes: attr).boundingRect(with: CGSize(width: maxW, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading])
     let textW = ceil(r.width), textH = ceil(r.height)
     let box = s.box ?? "none"
     let padX = CGFloat(s.boxPadX ?? 16) * k, padY = CGFloat(s.boxPadY ?? 10) * k
     let stroke = CGFloat(s.strokeWidth ?? 0) * k, shadow = CGFloat(s.shadow ?? 0) * k
-    let mx = max(box == "none" ? 0 : padX, stroke) + shadow + 2, my = max(box == "none" ? 0 : padY, stroke) + shadow + 2
+    // tight lines let the glyphs reach past the first and last line box, as in CSS: room for them so they are not clipped
+    let spill = max(0, (natural - lineH) / 2)
+    let mx = max(box == "none" ? 0 : padX, stroke) + shadow + 2, my = max(box == "none" ? 0 : padY, stroke + spill) + shadow + 2
     let size = CGSize(width: textW + mx * 2, height: textH + my * 2)
     let radius = CGFloat(s.boxRadius ?? 18) * k
     guard let img = bitmap(size, scale: scale, { ctx in

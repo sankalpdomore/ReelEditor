@@ -27,6 +27,7 @@ export const TEST_HOME = path.join(APP_SUPPORT, 'projects');
 export type PickRequest =
   | { kind: 'project'; folder?: string }
   | { kind: 'videos'; folder?: string }
+  | { kind: 'sound'; folder?: string } // a voice or any sound for the Voice lane: audio files, or a video for its sound
   | { kind: 'save'; folder?: string; name: string };
 export type Picker = (req: PickRequest) => Promise<string[]>;
 
@@ -36,6 +37,8 @@ const osaPicker: Picker = (req) => new Promise((resolve) => {
   const at = req.folder && fs.existsSync(req.folder) ? ` default location (POSIX file ${q(req.folder)})` : '';
   const script = req.kind === 'save'
     ? `POSIX path of (choose file name with prompt ${q('Save the project. It is one file holding every edit; the video stays where it is.')} default name ${q(req.name)}${at})`
+    : req.kind === 'sound'
+      ? `set fs to choose file with prompt ${q('Choose a voice recording or other sound, or a video to take its sound. It is only read, never changed.')} of type {"public.audio", "public.movie"} with multiple selections allowed${at}\nset out to ""\nrepeat with f in fs\nset out to out & POSIX path of f & linefeed\nend repeat\nout`
     : req.kind === 'project'
       ? `POSIX path of (choose file with prompt ${q('Choose a Reel Editor project file (.reel.json).')} of type {"public.json"}${at})`
       : `set fs to choose file with prompt ${q('Choose one video, or several for one reel. They are only read, never changed.')} of type {"public.movie"} with multiple selections allowed${at}\nset out to ""\nrepeat with f in fs\nset out to out & POSIX path of f & linefeed\nend repeat\nout`;
@@ -240,7 +243,7 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
   app.post('/api/pick', async (req, res) => {
     try {
       const b = req.body ?? {};
-      const kind = b.kind === 'save' ? 'save' : b.kind === 'videos' ? 'videos' : 'project';
+      const kind = b.kind === 'save' ? 'save' : b.kind === 'videos' ? 'videos' : b.kind === 'sound' ? 'sound' : 'project';
       const folder = typeof b.folder === 'string' && path.isAbsolute(b.folder) ? b.folder : home;
       const paths = await pick(kind === 'save' ? { kind, folder, name: String(b.name ?? 'reel.reel.json') } : { kind, folder });
       res.json({ ok: true, data: { paths } });
@@ -420,10 +423,12 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
     req.on('close', () => clients.delete(res));
   });
   const timers = new Map<string, NodeJS.Timeout>();
-  const tell = (name: string) => {
-    clearTimeout(timers.get(name));
-    timers.set(name, setTimeout(() => {
-      for (const c of clients) c.write(`data: ${JSON.stringify({ project: name })}\n\n`);
+  // status: only its job status changed (no need to read the project again, only to follow the job)
+  const tell = (name: string, status = false) => {
+    const key = (status ? 'status:' : '') + name;
+    clearTimeout(timers.get(key));
+    timers.set(key, setTimeout(() => {
+      for (const c of clients) c.write(`data: ${JSON.stringify(status ? { project: name, status: true } : { project: name })}\n\n`);
     }, 120));
   };
   // each folder a project file is saved in, home first; projects.json changing (a project added, opened or taken
@@ -441,6 +446,22 @@ export async function startServer(opts: ServerOptions): Promise<{ port: number; 
   }
   watchDir(home);
   if (testHome) watchDir(testHome);
+  // A reel's job status (_cache/<name>/status.json, written by the engine as an export or a transcription runs) sends
+  // its name too, so the page sees an export the agent in the chat or the Mac app started and locks the reel while it
+  // runs (Sankalp, 9 Dec 2026). Watched from the start, made if missing, so the first export is not missed.
+  function watchStatus(dir: string) {
+    const cache = path.join(dir, '_cache');
+    if (watchers.has(cache)) return;
+    try {
+      fs.mkdirSync(cache, { recursive: true });
+      watchers.set(cache, fs.watch(cache, { recursive: true }, (_event, file) => {
+        const parts = String(file ?? '').split(path.sep);
+        if (parts.length === 2 && parts[1] === 'status.json') tell(parts[0], true);
+      }));
+    } catch { /* without it an export started elsewhere shows once the reel is read again */ }
+  }
+  watchStatus(home);
+  if (testHome) watchStatus(testHome);
 
   // The built interface, in the Electron app: its files, and index.html for any other page.
   if (opts.staticDir) {

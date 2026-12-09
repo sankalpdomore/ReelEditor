@@ -244,7 +244,8 @@ export function Transcript() {
         <div className="reel-title"><InlineTitle value={project.projectTitle} /></div>
         {/* With more than one clip, the reel is read clip by clip, each starting with its video's name and its part, as
             the Mac app's transcript does (ClipHeader); a clip of a video with no words yet says so (Sankalp, 5 Dec 2026). */}
-        {(project.clips.length > 1 ? project.clips : [null]).map((clip, ci) => {
+        {/* no words at all: no clip groups, so no empty time and line above No transcript yet (Sankalp, 9 Dec 2026) */}
+        {(words.length === 0 ? [] : project.clips.length > 1 ? project.clips : [null]).map((clip, ci) => {
           // where this clip is drawn while one is dragged: the dragged one under the pointer, the ones it passes moved aside
           let shift = 0;
           if (live && clip) {
@@ -388,7 +389,7 @@ export function Transcript() {
         )}
         {words.length === 0 && (transcribing
           ? <div className="note transcribing-row" style={{ padding: 8 }}><CircleNotch size={12} weight="bold" className="spin" /><span className="shimmer-text">{job?.message ?? 'Transcribing'}</span></div>
-          : <div className="note" style={{ padding: 8, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>No transcript yet.<button className="btn xs" style={{ marginLeft: 0 }} disabled={busy || !!lock} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe with WhisperX</button></div>)}
+          : <div className="note note-empty"><span className="note-empty-text">No transcript yet.</span><button className="btn md" style={{ marginLeft: 0, width: '100%', justifyContent: 'center' }} disabled={busy || !!lock} onClick={() => transcribe({}, 'transcribe')}><Waveform size={12} weight="bold" />Transcribe</button></div>)}
         {selected.length > 0 && (
           <div className="sel-menu" style={menuAt ? { left: menuAt.x, top: menuAt.y, maxWidth: menuAt.max } : { visibility: 'hidden' }}>
             <div className="inner">

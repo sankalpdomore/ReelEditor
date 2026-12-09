@@ -40,7 +40,7 @@ export async function getProjects(): Promise<{ root: string; userHome: string; p
 }
 
 /** A Finder window: a project file, videos, or where to save a new project. Cancelled, it gives none. */
-export async function pick(req: { kind: 'project' | 'videos' } | { kind: 'save'; name: string; folder?: string }): Promise<string[]> {
+export async function pick(req: { kind: 'project' | 'videos' | 'sound' } | { kind: 'save'; name: string; folder?: string }): Promise<string[]> {
   const r = await fetch('/api/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) });
   const j = await r.json();
   if (!j.ok) throw new Error(String(j.data));
@@ -51,9 +51,10 @@ export function mediaUrl(file: string): string {
   return `/api/media?path=${encodeURIComponent(file)}`;
 }
 
-// Calls back with a project's name each time its file changes on disk, from anywhere.
-export function onProjectChange(cb: (project: string) => void): () => void {
+// Calls back with a project's name each time its file changes on disk, from anywhere; status is true when only its job
+// status changed (an export or a transcription moving on).
+export function onProjectChange(cb: (project: string, status: boolean) => void): () => void {
   const es = new EventSource('/api/events');
-  es.onmessage = (e) => { try { cb(JSON.parse(e.data).project); } catch { /* a keepalive */ } };
+  es.onmessage = (e) => { try { const d = JSON.parse(e.data); cb(d.project, !!d.status); } catch { /* a keepalive */ } };
   return () => es.close();
 }
