@@ -70,9 +70,16 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
 
   const width = at.kind === 'captions' || at.kind === 'text' ? 420 : 380;
   const left = Math.min(Math.max(16, at.x - width / 2), window.innerWidth - width - 16);
-  // at most half the window high, its controls scrolling past that, its bottom 100px above the window's bottom
-  // (Sankalp, 7 Dec 2026)
-  const maxHeight = window.innerHeight * 0.5;
+  // Above the timeline, never over it (Sankalp, 10 Dec 2026: "the layer option modal should come above it and not cover
+  // it"): its bottom 8px above the top of the timeline's panel, its toolbar row included, or of what was clicked when
+  // that is higher (the caption on the video), so the block stays in sight to drag; as high as the room there, its
+  // controls scrolling past that. With the timeline at the top of the window and little room above it, it goes above
+  // what was clicked.
+  const body = document.querySelector('.tl-body');
+  const tl = (body?.closest('.zone') ?? body)?.getBoundingClientRect().top ?? at.y;
+  const above = tl - 16 >= 240 ? Math.min(at.y, tl) : at.y;
+  const bottom = Math.max(16 + 160, above - 8);
+  const maxHeight = Math.min(bottom - 16, window.innerHeight * 0.8);
   const clip = at.kind === 'clip' ? project.clips.find((c) => c.id === at.id) : undefined;
   const ov = at.kind === 'overlay' ? project.audioOverlays?.find((o) => o.id === at.id) : undefined;
   const wk = ov ? windowKind(ov) : null;
@@ -91,7 +98,7 @@ export function LayerCard({ at, onClose, onRecord }: { at: LayerCardAt; onClose:
 
   return (
     <div ref={box} className="card layer-card" role="dialog" aria-label={title[0]}
-      style={{ left, width, top: Math.max(16, window.innerHeight - 100 - (h || 0)), visibility: h ? 'visible' : 'hidden' }}>
+      style={{ left, width, top: Math.max(16, bottom - (h || 0)), maxHeight, visibility: h ? 'visible' : 'hidden' }}>
       <div className="lc-head">{title[1]}<span className="lc-title">{title[0]}</span>
         {/* this block in the message box, for Claude to work on (Sankalp, 6 Dec 2026) */}
         <button className="btn ghost sm ask-btn" onClick={() => { askClaude(layerRef(project, at.kind, at.id, undefined, at.ids)); onClose(); }} title="Put this in the message box, for the agent to work on"><ChatCircleText size={12} weight="bold" />Ask agent</button>

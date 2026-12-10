@@ -22,7 +22,7 @@ import { clipColour } from '../lib/clipColour';
 import { seek, toggle, pause } from '../lib/player';
 import { VoiceCard } from './VoiceCard';
 import { usePeaks, PEAKS_PER_SECOND } from '../lib/peaks';
-import { overlayLength, type AudioOverlay } from '../lib/types';
+import { overlayLength, type AudioOverlay, type Project } from '../lib/types';
 import { askClaude, layerRef } from '../lib/context';
 import { addFiles, kindOf, pathsOf } from '../lib/drops';
 import { Filmstrip, useFilmstripView } from './Filmstrip';
@@ -172,6 +172,38 @@ export function Timeline({ height }: { height: number }) {
     return () => window.removeEventListener('open-layer-card', open);
   }, []);
   const pressAt = useRef<{ x: number; y: number } | null>(null);
+  // Slip (Sankalp, 10 Dec 2026: "can I slip the content here ... so I can move the video to a desired place in that
+  // timeframe"): a drag on a clip in the Video lane keeps the clip where it is and as long as it is, and moves which part
+  // of its video plays there, the frames following the hand. The filmstrip, its sound and the preview follow as it moves
+  // (the project in the store patched for the moment); let go, it is one trim_clip with in and out moved alike. A long
+  // video moves faster than the hand so all of it is within reach (at most 600px end to end), Shift moves it with the
+  // hand; Escape puts it back. A press that never moves is still a click, and Option and drag still makes a range. In
+  // Final view each piece of the clip moves with it.
+  const slip = useRef<{ clip: string; x: number; in0: number; len: number; dur: number; to: number; base: Project; moved: boolean } | null>(null);
+  const [slipView, setSlipView] = useState<{ clip: string; from: number; dur: number } | null>(null);
+  const slipTo = (to: number) => {
+    const sl = slip.current;
+    if (!sl) return;
+    sl.to = to;
+    const p = sl.base, d = to - sl.in0;
+    useStore.setState({ project: { ...p, clips: p.clips.map((c) => (c.id === sl.clip ? { ...c, in: to, out: to + sl.len } : c)), segments: p.segments.map((g) => (g.clip === sl.clip ? { ...g, in: g.in + d, out: g.out + d } : g)) } });
+    seek(useStore.getState().playhead);
+    setSlipView({ clip: sl.clip, from: to, dur: sl.dur });
+  };
+  const endSlip = async (keep: boolean) => {
+    const sl = slip.current;
+    slip.current = null; setSlipView(null); document.body.classList.remove('slipping');
+    if (!sl?.moved) return;
+    const inn = Math.round(sl.to * 1000) / 1000;
+    if (!keep || Math.abs(inn - sl.in0) < 0.001) { useStore.setState({ project: sl.base }); seek(useStore.getState().playhead); return; }
+    const r = await run('trim_clip', { clip: sl.clip, in: inn, out: Math.round((inn + sl.len) * 1000) / 1000 });
+    if (!r) { useStore.setState({ project: sl.base }); seek(useStore.getState().playhead); }
+  };
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && slip.current) { e.stopPropagation(); void endSlip(false); } };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  });
   // the block whose card is open is what is selected on the timeline, for get_app_state and Ask Claude
   useEffect(() => { set({ layer: card ? { kind: card.kind, ...(card.id ? { id: card.id } : card.ids ? { id: card.ids.join(',') } : {}) } : null }); }, [card, set]);
   // Files dragged over the lanes (Sankalp, 6 Dec 2026): where they would go, shown as a line, and the step running once
@@ -264,6 +296,12 @@ export function Timeline({ height }: { height: number }) {
   const blocks = fin
     ? project.segments.map((g, k) => ({ key: 's' + k, left: (g.outStart / sp) * zoom, w: ((g.outEnd - g.outStart) / sp) * zoom, clip: g.clip, first: k === 0 || project.segments[k - 1].clip !== g.clip, from: g.in, to: g.out }))
     : project.clips.map((c) => ({ key: c.id, left: c.editStart * zoom, w: (c.editEnd - c.editStart) * zoom, clip: c.id, first: true, from: c.in, to: c.out }));
+  // a clip that slips by a drag (see slip above): not while edits wait, and only when its video is longer than it
+  const slips = (id?: string) => {
+    const c = id && !busy && !lock ? project.clips.find((x) => x.id === id) : undefined;
+    const dur = c ? project.sources.find((x) => x.id === c.source)?.duration ?? 0 : 0;
+    return c && !c.file.includes('/_stills/') && dur - (c.out - c.in) > 0.05 ? c : undefined;
+  };
   const underTake = (s: number, e: number) => takes.some((o) => s >= o.start - 0.05 && e <= o.start + overlayLength(o) + 0.05);
   const hasSel = selected.length > 0 || range !== null;
   const cutSel = async () => {
@@ -401,8 +439,24 @@ export function Timeline({ height }: { height: number }) {
           // A click on the ruler or the lanes moves the playhead there: playing, it plays on from the new place, paused,
           // it stays paused (Sankalp, 5 Dec 2026). A drag that becomes a range pauses, so the playhead holds still while
           // the range is chosen.
-          onPointerDown={(e) => { pressAt.current = { x: e.clientX, y: e.clientY }; const s = shownAt(e.clientX); drag.current = s; set({ range: null, selected: [] }); const o = toOutput(s); if (o !== null) seek(o); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerDown={(e) => {
+            pressAt.current = { x: e.clientX, y: e.clientY }; const s = shownAt(e.clientX); drag.current = s; set({ range: null, selected: [] }); const o = toOutput(s); if (o !== null) seek(o); (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+            // a press on a clip that can slip: its video longer than the clip, not a still picture
+            const c = slips((e.target as HTMLElement).closest<HTMLElement>('.clip-block')?.dataset.id);
+            const dur = c ? project.sources.find((x) => x.id === c.source)?.duration ?? 0 : 0;
+            slip.current = c && !e.altKey ? { clip: c.id, x: e.clientX, in0: c.in, len: c.out - c.in, dur, to: c.in, base: project, moved: false } : null;
+          }}
           onPointerMove={(e) => {
+            const sl = slip.current;
+            if (sl && e.buttons === 1) {
+              if (!sl.moved && Math.abs(e.clientX - pressAt.current!.x) <= 4) return;
+              if (!sl.moved) { sl.moved = true; sl.x = e.clientX; if (useStore.getState().playing) pause(); document.body.classList.add('slipping'); }
+              const per = e.shiftKey ? 1 / zoom : Math.max(1 / zoom, (sl.dur - sl.len) / 600);
+              const to = Math.min(Math.max(0, sl.to - (e.clientX - sl.x) * per), sl.dur - sl.len);
+              sl.x = e.clientX;
+              if (to !== sl.to) slipTo(to);
+              return;
+            }
             if (drag.current === null || e.buttons !== 1) return;
             const s = shownAt(e.clientX);
             if (Math.abs(s - drag.current) * zoom > 4) {
@@ -412,6 +466,7 @@ export function Timeline({ height }: { height: number }) {
           }}
           onPointerUp={(e) => {
             drag.current = null;
+            if (slip.current) void endSlip(true);
             // a click that did not move, on a clip or the captions, opens its card above where it was clicked
             const p = pressAt.current; pressAt.current = null;
             const el = (e.target as HTMLElement).closest<HTMLElement>('[data-layer]');
@@ -434,13 +489,20 @@ export function Timeline({ height }: { height: number }) {
               const c = project.clips.find((x) => x.id === b.clip);
               return (
                 <div key={b.key}>
-                  <div data-layer="clip" data-id={b.clip} className={'clip-block' + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '') + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
-                    title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}. Click for its settings` : ''}
+                  <div data-layer="clip" data-id={b.clip} className={'clip-block' + (slips(c?.id) ? ' slips' : '') + (c && colourCode ? ' coded' : '') + (c && c.source !== 'main' ? ' other' : '') + (card?.kind === 'clip' && card.id === b.clip ? ' selected' : '')}
+                    title={c ? `Clip ${c.id.replace(/^c/, '')}: ${clipName(c)}. Click for its settings` + (slips(c.id) ? '; drag to choose which part of its video plays here (slip), hold Shift to move it slowly, Escape puts it back, hold Option to select a stretch instead' : '') : ''}
                     style={{ left: b.left, width: Math.max(1, b.w - 2), top: mainTop(LANES), height: MAIN_H, ...(c && colourCode ? { borderColor: clipColour(project.clips.indexOf(c)) } : {}) }}>
                     {/* its frames, then its name over them on a tag, as in the Mac app */}
                     {c && <Filmstrip project={project.project} file={c.file} from={b.from} to={b.to} left={b.left} w={Math.max(1, b.w - 2)} h={MAIN_H}
                       aspect={(() => { const s = project.sources.find((x) => x.id === c.source); return s && s.height ? s.width / s.height : 16 / 9; })()} />}
                     {c && b.w > 24 ? <span className="clip-tag"><FilmStrip size={12} weight="bold" /><span>{`Clip ${c.id.replace(/^c/, '')}, ${clipName(c)}`}</span></span> : null}
+                    {/* while it slips: where in its video the clip now plays, as a bar of the whole video and in time */}
+                    {c && slipView?.clip === c.id && (
+                      <span className="slip-info">
+                        <span className="slip-map"><i style={{ left: `${(slipView.from / slipView.dur) * 100}%`, width: `${((c.out - c.in) / slipView.dur) * 100}%` }} /></span>
+                        <span className="slip-time">{`${timecode(slipView.from)} to ${timecode(slipView.from + c.out - c.in)} of ${timecode(slipView.dur).replace(/\.\d\d$/, '')}`}</span>
+                      </span>
+                    )}
                   </div>
                   {(() => {
                     // drawn like a voice layer (Sankalp, 7 Dec 2026): a solid block in the clip's colour, its real sound as

@@ -1185,6 +1185,24 @@ check("the export draws the second text layer only in its own span", cyan(f"{bas
 hid, shown = band_dark(f"{base}/text.mp4", 0.6, 100, 170, 1280), band_dark(f"{base}/text.mp4", 2.2, 100, 170, 1280)
 check("the captions are left out over a hidden stretch and drawn after it", hid < 0.01 and shown > 0.02, (hid, shown))
 check("export title override off", res.get("title") is False, res)
+# A text layer's line height in the export is the preview's (Sankalp, 9 and 10 Dec 2026: "it didn't respect the
+# lineheight in export"): lines size x lineHeight apart in the reel's 1080 wide (1920 wide when landscape) units, the
+# same as CSS line-height, at any frame size. Three lines of capitals, so the tops of the yellow bands are a line apart.
+def yellow_tops(f, t, w, h):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", f, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    rows = [sum(1 for x in range(0, w, 2) if raw[(y * w + x) * 3] > 200 and raw[(y * w + x) * 3 + 1] > 200 and raw[(y * w + x) * 3 + 2] < 90) >= 3 for y in range(h)]
+    tops = [y for y in range(1, h) if rows[y] and not any(rows[max(0, y - 6):y])]
+    return tops
+for src, w, h, lh in [("portrait.mp4", 720, 1280, 1.3), ("portrait.mp4", 720, 1280, 2.0), ("blue.mp4", 1280, 720, 1.3)]:
+    LP = f"lines-{w}-{int(lh * 10)}"
+    ok("create_project", {"path": f"{MEDIA}/{src}", "name": LP, "transcribe": False}, f"create a {w} wide project for the line height")
+    ok("set_video_look", {"project": LP, "reset": True}, "line height: no look")
+    ok("add_text_layer", {"project": LP, "text": "HHHH\nHHHH\nHHHH", "whole": True, "font": "Inter", "weight": 800, "size": 66, "lineHeight": lh, "color": "#ffff00", "strokeWidth": 0, "shadow": 0, "y": 600 if h > w else 400, "enter": "none", "exit": "none"}, f"a text layer of three lines, line height {lh}")
+    export(LP, path=f"{base}/{LP}.mp4", title=False)
+    tops = yellow_tops(f"{base}/{LP}.mp4", 1.0, w, h)
+    want = 66 * (w / (1080 if h > w else 1920)) * lh
+    pitch = [b - a for a, b in zip(tops, tops[1:])]
+    check(f"the export's lines are size x lineHeight apart, {lh} at {w} by {h} ({want:.1f} px)", len(tops) == 3 and all(abs(x - want) <= 2 for x in pitch), (tops, pitch, want))
 
 # Sound: voice gain via the tap, eq, music, speed
 A = "audio"

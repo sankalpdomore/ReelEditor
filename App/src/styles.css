@@ -1327,3 +1327,12 @@ body.pf-scrubbing, body.pf-scrubbing * { cursor: ew-resize !important; user-sele
 .editor.exporting .chat-side { filter: grayscale(0.6); opacity: 0.4; pointer-events: none; user-select: none; transition: opacity 0.2s ease; }
 /* the top bar under the export lock: greyed but for Export, which shows the progress */
 .topbar.export-locked .tb-lockable, .topbar.export-locked .right > :not(.primary) { opacity: 0.4; }
+
+/* Slip on the Video lane (Sankalp, 10 Dec 2026): a clip that slips takes a grab hand, and while it moves a bar of its
+   whole video with the part that plays, and the times of that part, sit on it */
+.clip-block.slips { cursor: grab; }
+body.slipping, body.slipping * { cursor: grabbing !important; user-select: none; }
+.slip-info { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.64); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; }
+.slip-map { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.24); }
+.slip-map i { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: 2px; background: #fff; }
+.slip-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
